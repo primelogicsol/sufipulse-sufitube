@@ -149,7 +149,7 @@ const LANGUAGE_OPTIONS = [
   { key: "english", label: "English" },
 ] as const;
 
-const RTL_LANG_KEYS = new Set(["urdu", "ar", "arabic", "fa", "persian"]);
+const RTL_LANG_KEYS = new Set(["ur", "urdu", "ar", "arabic", "fa", "persian", "ks", "kashmiri"]);
 
 const formatSecondsToTimestamp = (seconds: number): string => {
   const mins = Math.floor(seconds / 60);
@@ -183,15 +183,144 @@ const parseTimestampToSeconds = (timestamp?: string): number => {
 
 const languageCandidates = (selected: string): string[] => {
   const aliases: Record<string, string[]> = {
-    roman_urdu: ["roman_urdu", "roman-urdu", "roman", "ur_roman", "ur"],
+    roman_urdu: ["roman_urdu", "en-rom", "roman-urdu", "roman", "ur_roman", "ur-latn"],
     urdu: ["urdu", "ur"],
     english: ["english", "en"],
+    hindi: ["hindi", "hi"],
     persian: ["persian", "fa", "farsi"],
     arabic: ["arabic", "ar"],
+    turkish: ["turkish", "tr"],
+    punjabi: ["punjabi", "pa"],
+    kashmiri: ["kashmiri", "ks"],
   };
 
   const mapped = aliases[selected] || [selected];
   return Array.from(new Set(mapped.map((value) => value.toLowerCase())));
+};
+
+const findMapValueByLanguage = <T = any>(
+  map: Record<string, T> | null | undefined,
+  selected: string,
+): { key: string | null; value: T | undefined } => {
+  if (!map || typeof map !== "object") return { key: null, value: undefined };
+  const candidates = languageCandidates(selected);
+  const entries = Object.entries(map);
+  for (const candidate of candidates) {
+    const match = entries.find(([k]) => String(k).toLowerCase() === candidate);
+    if (match && match[1] !== undefined && match[1] !== null) {
+      return { key: match[0], value: match[1] };
+    }
+  }
+  return { key: null, value: undefined };
+};
+
+const resolveLyricsTextForLanguage = (
+  release: any,
+  lyricsStructureMap: Record<string, any> | null | undefined,
+  editSubtitleTranslations: Record<string, Record<string, string>> | null | undefined,
+  editSubtitleCues: any[],
+  activeLanguage: string,
+  preferEditableCues = false,
+): string => {
+  if (!activeLanguage || !release) return "";
+
+  const { value: matchedStructure } = findMapValueByLanguage(
+    lyricsStructureMap,
+    activeLanguage,
+  );
+  const structuredBlocks = Array.isArray(matchedStructure)
+    ? matchedStructure.filter((block: any) => block?.isPublished !== false)
+    : [];
+  const structuredText =
+    structuredBlocks.length > 0
+      ? structuredBlocks
+          .slice()
+          .sort((a: any, b: any) => (a?.order || 0) - (b?.order || 0))
+          .map((block: any) =>
+            (Array.isArray(block.lines) ? block.lines : [])
+              .map((l: any) => String(l).replace(/\[.*?\]\s*/g, "").trim())
+              .filter(Boolean)
+              .join("\n"),
+          )
+          .filter(Boolean)
+          .join("\n\n")
+      : "";
+
+  const { value: rawLyricsEntry } = findMapValueByLanguage(
+    release?.lyrics,
+    activeLanguage,
+  );
+  const plainStringLyrics =
+    typeof rawLyricsEntry === "string"
+      ? rawLyricsEntry.replace(/\r\n/g, "\n").trim()
+      : "";
+  const legacyRows = Array.isArray(rawLyricsEntry) ? rawLyricsEntry : [];
+  const legacyRowsText =
+    legacyRows.length > 0
+      ? legacyRows
+          .map((row: any) =>
+            typeof row === "string"
+              ? row.replace(/\[.*?\]\s*/g, "").trim()
+              : String(
+                  row?.translation ||
+                    row?.transliteration ||
+                    row?.urdu ||
+                    row?.text ||
+                    "",
+                )
+                  .replace(/\[.*?\]\s*/g, "")
+                  .trim(),
+          )
+          .filter(Boolean)
+          .join("\n")
+      : "";
+
+  const { value: matchedSubtitleTrans } = findMapValueByLanguage(
+    editSubtitleTranslations,
+    activeLanguage,
+  );
+  const hiddenTranslations =
+    matchedSubtitleTrans && typeof matchedSubtitleTrans === "object"
+      ? editSubtitleCues && editSubtitleCues.length > 0
+        ? editSubtitleCues
+            .map((c: any) => matchedSubtitleTrans[c.id])
+            .filter(Boolean)
+            .join("\n")
+        : Object.values(matchedSubtitleTrans).filter(Boolean).join("\n")
+      : "";
+
+  const canonical = release?.canonicalLyrics;
+  const canonicalText =
+    canonical?.status === "APPROVED" ? String(canonical.text || "").trim() : "";
+  const isRomanScript =
+    /[A-Za-z]/.test(canonicalText) &&
+    !/[\u0600-\u06FF\u0900-\u097F]/.test(canonicalText);
+  const isUrduScript = /[\u0600-\u06FF]/.test(canonicalText);
+  const canonicalMatchesSelection =
+    Boolean(canonicalText) &&
+    ((activeLanguage === "roman_urdu" &&
+      (canonical.primaryLanguage === "ur" || canonical.primaryLanguage === "en-rom") &&
+      isRomanScript) ||
+      (activeLanguage === "urdu" && canonical.primaryLanguage === "ur" && isUrduScript) ||
+      (activeLanguage === "hindi" && canonical.primaryLanguage === "hi"));
+
+  if (preferEditableCues) {
+    return (
+      hiddenTranslations ||
+      plainStringLyrics ||
+      legacyRowsText ||
+      structuredText ||
+      (canonicalMatchesSelection ? canonicalText : "")
+    );
+  }
+
+  return (
+    plainStringLyrics ||
+    structuredText ||
+    legacyRowsText ||
+    hiddenTranslations ||
+    (canonicalMatchesSelection ? canonicalText : "")
+  );
 };
 
 const buildCmsCaptionTrack = (
@@ -630,6 +759,7 @@ function Release() {
   const [showCopyModal, setShowCopyModal] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [copySuccess, setCopySuccess] = useState(false);
+  const [lyricsCopied, setLyricsCopied] = useState(false);
   const [selectedSubtitleLanguage, setSelectedSubtitleLanguage] =
     useState<string>("roman_urdu");
   const [selectedLyricsLanguage, setSelectedLyricsLanguage] =
@@ -846,9 +976,10 @@ function Release() {
 
   // Memoized format functions
   const formatDuration = useCallback((totalSeconds: number) => {
-    const h = Math.floor(totalSeconds / 3600);
-    const m = Math.floor((totalSeconds % 3600) / 60);
-    const s = totalSeconds % 60;
+    const safeSeconds = Math.max(0, Math.round(Number(totalSeconds) || 0));
+    const h = Math.floor(safeSeconds / 3600);
+    const m = Math.floor((safeSeconds % 3600) / 60);
+    const s = safeSeconds % 60;
     if (h > 0) {
       return `${h}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
     }
@@ -3648,7 +3779,7 @@ function Release() {
                           />
                           <span className="text-xs text-neutral-600">
                             {release.duration_seconds
-                              ? `${Math.floor(release.duration_seconds / 60)}:${(release.duration_seconds % 60).toString().padStart(2, "0")} mm:ss`
+                              ? `${Math.floor(release.duration_seconds / 60)}:${Math.floor(release.duration_seconds % 60).toString().padStart(2, "0")} mm:ss`
                               : "Set this first"}
                           </span>
                         </div>
@@ -4507,6 +4638,15 @@ function Release() {
                             key: opt.key,
                             label: opt.label,
                             status: editLanguageStatuses?.[opt.key] || "draft",
+                            hasLyrics:
+                              resolveLyricsTextForLanguage(
+                                release,
+                                lyricsStructureMap,
+                                editSubtitleTranslations,
+                                editSubtitleCues,
+                                opt.key,
+                                false,
+                              ).trim().length > 0,
                           }));
 
                           // Separate into Primary and Other
@@ -4540,15 +4680,30 @@ function Release() {
                                         opt.key as LanguageKey,
                                       );
                                       setSelectedCaptionLanguage(opt.key);
+                                      setLyricsCopied(false);
                                     }}
                                     className={`px-5 py-3 rounded-lg border font-medium transition-all text-sm min-w-[120px] relative ${
                                       isSelected
-                                        ? "bg-neutral-700 border-neutral-600 text-white shadow-lg ring-1 ring-neutral-500"
-                                        : "bg-neutral-800 border-neutral-700 text-neutral-400 hover:bg-neutral-700 hover:border-neutral-600 hover:text-neutral-200"
+                                        ? "bg-neutral-700 border-amber-500/60 text-white shadow-lg ring-1 ring-amber-500/30"
+                                        : opt.hasLyrics
+                                          ? "bg-neutral-800/90 border-neutral-700 text-neutral-200 hover:bg-neutral-700 hover:border-neutral-500 hover:text-white"
+                                          : "bg-neutral-900/70 border-neutral-800 text-neutral-500 hover:bg-neutral-800 hover:border-neutral-700 hover:text-neutral-300"
                                     }`}
                                   >
-                                    <span className="truncate">
-                                      {opt.label}
+                                    <span className="inline-flex items-center justify-center gap-2 truncate">
+                                      {opt.hasLyrics && (
+                                        <span
+                                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                            isSelected
+                                              ? "bg-amber-400"
+                                              : "bg-emerald-400/80"
+                                          }`}
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                      <span className="truncate">
+                                        {opt.label}
+                                      </span>
                                     </span>
                                     {isEditing && (
                                       <span
@@ -4616,85 +4771,69 @@ function Release() {
                           const activeLanguage = String(
                             selectedLyricsLanguage || "",
                           );
+                          const { value: matchedStructure } =
+                            findMapValueByLanguage(
+                              lyricsStructureMap,
+                              activeLanguage,
+                            );
                           const structuredBlocks = Array.isArray(
-                            lyricsStructureMap?.[activeLanguage],
+                            matchedStructure,
                           )
-                            ? lyricsStructureMap[activeLanguage].filter(
+                            ? matchedStructure.filter(
                                 (block: any) => block?.isPublished !== false,
                               )
                             : [];
-                          const legacyRows = Array.isArray(
-                            release.lyrics?.[activeLanguage],
-                          )
-                            ? release.lyrics[activeLanguage]
+                          const { value: rawLyricsEntry } =
+                            findMapValueByLanguage(
+                              release.lyrics,
+                              activeLanguage,
+                            );
+                          const legacyRows = Array.isArray(rawLyricsEntry)
+                            ? rawLyricsEntry
                             : [];
-
-                          // Support fetching cleanly from editSubtitleTranslations to surface ghost data
-                          const hiddenTranslations = editSubtitleTranslations?.[
-                            activeLanguage
-                          ]
-                            ? editSubtitleCues && editSubtitleCues.length > 0
-                              ? editSubtitleCues
-                                  .map(
-                                    (c: any) =>
-                                      editSubtitleTranslations[activeLanguage][
-                                        c.id
-                                      ],
-                                  )
-                                  .filter(Boolean)
-                                  .join("\n")
-                              : Object.values(
-                                  editSubtitleTranslations[activeLanguage],
-                                )
-                                  .filter(Boolean)
-                                  .join("\n")
-                            : "";
-
-                          // Published canonical lyrics are the source of truth when a legacy
-                          // per-language lyrics table has not been populated. Never label
-                          // an Urdu source text as an English or Hindi translation.
-                          const canonical = release.canonicalLyrics;
-                          const canonicalText = canonical?.status === "APPROVED"
-                            ? String(canonical.text || "").trim() : "";
-                          const isRomanScript = /[A-Za-z]/.test(canonicalText) &&
-                            !/[\u0600-\u06FF\u0900-\u097F]/.test(canonicalText);
-                          const isUrduScript = /[\u0600-\u06FF]/.test(canonicalText);
-                          const canonicalMatchesSelection = canonicalText &&
-                            ((activeLanguage === "roman_urdu" && canonical.primaryLanguage === "ur" && isRomanScript) ||
-                              (activeLanguage === "urdu" && canonical.primaryLanguage === "ur" && isUrduScript) ||
-                              (activeLanguage === "hindi" && canonical.primaryLanguage === "hi"));
-                          const flatLyricsText =
-                            hiddenTranslations.length > 0
-                              ? hiddenTranslations
-                              : legacyRows.length > 0
-                                ? legacyRows
-                                    .map((row: any) =>
-                                      String(
-                                        row?.translation ||
-                                          row?.transliteration ||
-                                          row?.urdu ||
-                                          "",
-                                      ).replace(/\[.*?\]\s*/g, ""),
-                                    )
-                                    .filter(Boolean)
-                                    .join("\n")
-                                : structuredBlocks.length > 0
-                                  ? structuredBlocks
-                                      .sort(
-                                        (a: any, b: any) =>
-                                          (a?.order || 0) - (b?.order || 0),
-                                      )
-                                      .flatMap((block: any) =>
-                                        Array.isArray(block.lines)
-                                          ? block.lines
-                                          : [],
-                                      )
-                                      .map((l) =>
-                                        String(l).replace(/\[.*?\]\s*/g, ""),
-                                      )
-                                      .filter(Boolean)
-                                      .join("\n")
-                                  : canonicalMatchesSelection ? canonicalText : "";
+                          const flatLyricsText = resolveLyricsTextForLanguage(
+                            release,
+                            lyricsStructureMap,
+                            editSubtitleTranslations,
+                            editSubtitleCues,
+                            activeLanguage,
+                            isEditing,
+                          );
+                          const isRtlLanguage =
+                            RTL_LANG_KEYS.has(activeLanguage.toLowerCase()) ||
+                            (activeLanguage === "urdu" ||
+                              activeLanguage === "ur") ||
+                            (/[\u0600-\u06FF]/.test(flatLyricsText) &&
+                              !/[A-Za-z]/.test(flatLyricsText));
+                          const isUrduLanguage =
+                            activeLanguage.toLowerCase() === "urdu" ||
+                            activeLanguage.toLowerCase() === "ur";
+                          const isHindiLanguage =
+                            activeLanguage.toLowerCase() === "hindi" ||
+                            activeLanguage.toLowerCase() === "hi";
+                          const scriptSubtitle = isUrduLanguage
+                            ? "اردو · نستعلیق"
+                            : activeLanguage === "roman_urdu"
+                              ? "Transliteration"
+                              : isHindiLanguage
+                                ? "हिन्दी · देवनागरी"
+                                : activeLanguage === "english"
+                                  ? "English Translation"
+                                  : isRtlLanguage
+                                    ? "Right-to-Left Script"
+                                    : "";
+                          const stanzaGroups = flatLyricsText
+                            .replace(/\r\n/g, "\n")
+                            .trim()
+                            .split(/\n\s*\n+/)
+                            .map((block) =>
+                              block
+                                .split("\n")
+                                .map((line) => line.trim())
+                                .filter(Boolean),
+                            )
+                            .filter((lines) => lines.length > 0);
+                          const hasMultipleStanzas = stanzaGroups.length > 1;
 
                           return isEditing ? (
                             <div className="space-y-4">
@@ -4836,10 +4975,134 @@ function Release() {
                           ) : (
                             <>
                               {flatLyricsText.trim().length > 0 ? (
-                                <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-8 mt-6">
-                                  <p className="text-neutral-300 whitespace-pre-wrap leading-relaxed text-base font-serif">
-                                    {flatLyricsText}
-                                  </p>
+                                <div className="bg-neutral-950/70 border border-neutral-800/90 rounded-xl mt-6 overflow-hidden">
+                                  {/* Editorial Lyrics Header Bar */}
+                                  <div className="flex flex-wrap items-center justify-between gap-3 px-6 sm:px-8 py-4 border-b border-neutral-800/80 bg-neutral-900/60">
+                                    <div className="flex items-center gap-3">
+                                      <span className="text-sm font-semibold text-neutral-100">
+                                        {getLanguageLabel(selectedLyricsLanguage)}
+                                      </span>
+                                      {scriptSubtitle && (
+                                        <span className="text-xs text-amber-300/80 bg-amber-500/10 border border-amber-500/20 px-2.5 py-0.5 rounded-full">
+                                          {scriptSubtitle}
+                                        </span>
+                                      )}
+                                      {hasMultipleStanzas && (
+                                        <span className="text-xs text-neutral-500">
+                                          {stanzaGroups.length} stanzas
+                                        </span>
+                                      )}
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (typeof navigator !== "undefined" && navigator.clipboard) {
+                                          navigator.clipboard.writeText(flatLyricsText).then(() => {
+                                            setLyricsCopied(true);
+                                            setTimeout(() => setLyricsCopied(false), 2000);
+                                          }).catch(() => {});
+                                        }
+                                      }}
+                                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-neutral-800/80 hover:bg-neutral-700 text-neutral-300 hover:text-white border border-neutral-700/80 transition-colors"
+                                    >
+                                      {lyricsCopied ? (
+                                        <>
+                                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                          <span className="text-emerald-300">Copied</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Copy className="w-3.5 h-3.5" />
+                                          <span>Copy Lyrics</span>
+                                        </>
+                                      )}
+                                    </button>
+                                  </div>
+
+                                  {/* Poetic Stanza Body */}
+                                  <div
+                                    dir={isRtlLanguage ? "rtl" : "ltr"}
+                                    className="px-6 sm:px-10 md:px-12 py-8 sm:py-10"
+                                  >
+                                    <div className="max-w-3xl mx-auto">
+                                      {hasMultipleStanzas ? (
+                                        <div className="space-y-8 sm:space-y-10">
+                                          {stanzaGroups.map((lines, stanzaIdx) => (
+                                            <div
+                                              key={`stanza-${stanzaIdx}`}
+                                              className={`group relative transition-colors ${
+                                                isRtlLanguage
+                                                  ? "border-r-2 border-amber-500/25 hover:border-amber-400/55 pr-5 sm:pr-7 text-right"
+                                                  : "border-l-2 border-amber-500/25 hover:border-amber-400/55 pl-5 sm:pl-7 text-left"
+                                              }`}
+                                            >
+                                              <div
+                                                dir="ltr"
+                                                className={`text-[10px] font-mono tracking-[0.2em] uppercase text-amber-500/55 mb-2 select-none ${
+                                                  isRtlLanguage ? "text-right" : "text-left"
+                                                }`}
+                                              >
+                                                {String(stanzaIdx + 1).padStart(2, "0")}
+                                              </div>
+                                              <div
+                                                style={
+                                                  isUrduLanguage
+                                                    ? { lineHeight: 2.85 }
+                                                    : undefined
+                                                }
+                                                className={
+                                                  isUrduLanguage
+                                                    ? "font-nastaliq text-xl sm:text-2xl text-neutral-100 space-y-2.5"
+                                                    : isRtlLanguage
+                                                      ? "font-serif text-lg sm:text-xl leading-[2.25] text-neutral-100 space-y-1.5"
+                                                      : isHindiLanguage
+                                                        ? "text-base sm:text-[18px] leading-[2.0] text-neutral-200 space-y-1.5"
+                                                        : "font-serif text-base sm:text-[17px] leading-[1.9] text-neutral-200 tracking-[0.01em] space-y-1.5"
+                                                }
+                                              >
+                                                {lines.map((line, lineIdx) => (
+                                                  <p
+                                                    key={`line-${stanzaIdx}-${lineIdx}`}
+                                                    style={isUrduLanguage ? { lineHeight: 2.6 } : undefined}
+                                                    className={isUrduLanguage ? "py-1.5" : undefined}
+                                                  >
+                                                    {line}
+                                                  </p>
+                                                ))}
+                                              </div>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      ) : (
+                                        <div
+                                          style={
+                                            isUrduLanguage
+                                              ? { lineHeight: 2.85 }
+                                              : undefined
+                                          }
+                                          className={
+                                            isUrduLanguage
+                                              ? "font-nastaliq text-xl sm:text-2xl text-neutral-100 text-right space-y-3"
+                                              : isRtlLanguage
+                                                ? "font-serif text-lg sm:text-xl leading-[2.25] text-neutral-100 text-right space-y-2"
+                                                : isHindiLanguage
+                                                  ? "text-base sm:text-[18px] leading-[2.0] text-neutral-200 text-left space-y-2"
+                                                  : "font-serif text-base sm:text-[17px] leading-[1.9] text-neutral-200 text-left space-y-2"
+                                          }
+                                        >
+                                          {(stanzaGroups[0] || []).map((line, lineIdx) => (
+                                            <p
+                                              key={`single-line-${lineIdx}`}
+                                              style={isUrduLanguage ? { lineHeight: 2.6 } : undefined}
+                                              className={isUrduLanguage ? "py-1.5" : undefined}
+                                            >
+                                              {line}
+                                            </p>
+                                          ))}
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
                                 </div>
                               ) : (
                                 <div className="bg-neutral-900/50 border border-neutral-800 rounded-xl p-10 mt-6 text-center">

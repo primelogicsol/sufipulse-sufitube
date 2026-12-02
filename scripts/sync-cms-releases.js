@@ -130,13 +130,21 @@ function syncCmsReleases() {
       const existingTime = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
 
       if (seedTime > existingTime) {
-        // Repo seed has a newer explicit editorial decision (e.g., unpublish/visibility update)
+        // Repo seed has a newer explicit editorial decision (e.g., unpublish/visibility or curated lyrics formatting update)
         if (seedRel.status && existing.status !== seedRel.status) {
           existing.status = seedRel.status;
           modified = true;
         }
         if (seedRel.visibility && existing.visibility !== seedRel.visibility) {
           existing.visibility = seedRel.visibility;
+          modified = true;
+        }
+        if (seedRel.canonicalLyrics && JSON.stringify(existing.canonicalLyrics) !== JSON.stringify(seedRel.canonicalLyrics)) {
+          existing.canonicalLyrics = seedRel.canonicalLyrics;
+          modified = true;
+        }
+        if (seedRel.lyrics && typeof seedRel.lyrics === 'object' && JSON.stringify(existing.lyrics) !== JSON.stringify(seedRel.lyrics)) {
+          existing.lyrics = { ...(existing.lyrics || {}), ...seedRel.lyrics };
           modified = true;
         }
         if (seedRel.unpublishedAt !== undefined) existing.unpublishedAt = seedRel.unpublishedAt;
