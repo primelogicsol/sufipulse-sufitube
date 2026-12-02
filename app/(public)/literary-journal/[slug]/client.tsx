@@ -375,9 +375,10 @@ export default function LiteraryArticleClient() {
             </div>
             <div style={{ position: 'relative', paddingBottom: '56.25%', height: 0, overflow: 'hidden' }}>
               <iframe
-                src={`https://www.youtube.com/embed/${article.related_youtube_id}?rel=0&modestbranding=1`}
+                src={`https://www.youtube.com/embed/${article.related_youtube_id}?autoplay=0&playsinline=1&rel=0&enablejsapi=1`}
                 title="Listen while you read"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
                 style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: 'none' }}
               />

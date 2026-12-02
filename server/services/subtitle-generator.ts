@@ -13,6 +13,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { MultilingualPackage, MultilingualLineEntry } from './multilingual-pipeline';
+import {
+  compileProgressiveQuadAss,
+  type CaptionRenderMode,
+  type CaptionIntegrityReport,
+} from './progressive-caption-engine';
+
+export type { CaptionRenderMode, CaptionIntegrityReport };
 
 export interface SubtitleCompileResult {
   vtt: string;
@@ -250,132 +257,29 @@ export function compileAss(
 
 export function compileQuadMusicAss(
   pkg: MultilingualPackage,
-  orientation: 'landscape' | 'portrait' = 'landscape'
+  orientation: 'landscape' | 'portrait' = 'landscape',
+  mode: CaptionRenderMode = 'progressive_word'
 ): string {
-  const isPortrait = orientation === 'portrait';
-  const playResX = isPortrait ? 1080 : 1920;
-  const playResY = isPortrait ? 1920 : 1080;
-  const marginH = Math.round(playResX * 0.08);
+  return compileProgressiveQuadAss(pkg, { orientation, mode }).ass;
+}
 
-  // Four-line readability-first hierarchy: Roman Urdu / Urdu / Hindi / English.
-  // English and Urdu are optically compensated so all four rows read at comparable visual weight.
-  const romanSize = isPortrait ? 50 : 40;
-  // Nastaliq has a small x-height: it needs a much larger point size than Latin/Devanagari
-  // to read at the same visual weight in the burned video.
-  const urduSize = isPortrait ? 74 : 60;
-  const hindiSize = isPortrait ? 50 : 40;
-  const englishSize = isPortrait ? 50 : 40;
-  const outline = isPortrait ? 2.4 : 2.8;
-  const shadow = isPortrait ? 0.8 : 1.0;
-
-  // Per-row heights (the Urdu row is taller) stacked and centred as one block.
-  const rowH = {
-    roman: isPortrait ? 62 : 48,
-    urdu: isPortrait ? 112 : 88,
-    hindi: isPortrait ? 62 : 48,
-    english: isPortrait ? 62 : 48,
-  };
-  const rowSpace = isPortrait ? 6 : 4;
-  const blockH = rowH.roman + rowH.urdu + rowH.hindi + rowH.english + rowSpace * 3;
-  const yCenter = Math.round(playResY * 0.52);
-  const yBlockTop = yCenter - Math.round(blockH / 2);
-  const yRoman = Math.round(yBlockTop + rowH.roman / 2);
-  const yUrdu = Math.round(yBlockTop + rowH.roman + rowSpace + rowH.urdu / 2);
-  const yHindi = Math.round(yBlockTop + rowH.roman + rowSpace + rowH.urdu + rowSpace + rowH.hindi / 2);
-  const yEnglish = Math.round(yBlockTop + rowH.roman + rowSpace + rowH.urdu + rowSpace + rowH.hindi + rowSpace + rowH.english / 2);
-
-  const doc: string[] = [
-    '[Script Info]',
-    '; SufiPulse USA - Four-Line Music Caption Master',
-    `Title: SufiPulse Quad Caption Master (Rev ${pkg.revision}) [${orientation.toUpperCase()}]`,
-    'ScriptType: v4.00+',
-    'WrapStyle: 2',
-    'ScaledBorderAndShadow: yes',
-    'YCbCr Matrix: TV.709',
-    `PlayResX: ${playResX}`,
-    `PlayResY: ${playResY}`,
-    '',
-    '[V4+ Styles]',
-    'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    `Style: RomanUrdu,Segoe UI Semibold,${romanSize},&H00FFFFFF,&H00FFFFFF,&H00101010,&H64000000,-1,0,0,0,100,100,0,0,1,${outline},${shadow},5,${marginH},${marginH},0,1`,
-    `Style: English,Segoe UI,${englishSize},&H00EAEAEA,&H00EAEAEA,&H00101010,&H64000000,0,0,0,0,100,100,0,0,1,${outline},${shadow},5,${marginH},${marginH},0,1`,
-    `Style: Urdu,Noto Nastaliq Urdu,${urduSize},&H00FFFFFF,&H00FFFFFF,&H00101010,&H64000000,-1,0,0,0,100,100,0,0,1,${outline},${shadow},5,${marginH},${marginH},0,1`,
-    `Style: Hindi,Nirmala UI,${hindiSize},&H00FFFFFF,&H00FFFFFF,&H00101010,&H64000000,-1,0,0,0,100,100,0,0,1,${outline},${shadow},5,${marginH},${marginH},0,1`,
-    '',
-    '[Events]',
-    'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
-  ];
-
-  const xCenter = Math.round(playResX * 0.50);
-
-  const balanceQuotes = (value: string) => {
-    let text = value
-      .replace(/[“”]/g, '"')
-      .replace(/[‘’]/g, "'")
-      .trim();
-
-    const doubleCount = (text.match(/"/g) || []).length;
-    if (doubleCount % 2 !== 0) {
-      text = text.startsWith('"') ? `${text}"` : `"${text}`;
-    }
-
-    const singleCount = (text.match(/'/g) || []).length;
-    if (singleCount % 2 !== 0) {
-      text = text.startsWith("'") ? `${text}'` : `'${text}`;
-    }
-
-    return text;
-  };
-
-  const sanitize = (value: string) =>
-    balanceQuotes(
-      value
-        .replace(/\\N|\r?\n/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-    );
-
-  // Readability-first line scaling. Short lines stay large. Long lines shrink before wrapping.
-  const fitSize = (text: string, base: number, min: number, softLimit: number) => {
-    const length = Array.from(text).length;
-    if (length <= softLimit) return base;
-    const ratio = softLimit / Math.max(softLimit, length);
-    return Math.max(min, Math.round(base * Math.max(0.72, ratio)));
-  };
-
-  for (const entry of pkg.lines) {
-    if (entry.isProductionDirection) continue;
-    const roman = sanitize(entry.romanUrdu || entry.originalText || '');
-    const english = sanitize(entry.englishTranslation || '');
-    const urdu = sanitize(entry.urduNastaliq || '');
-    const hindi = sanitize(entry.devanagariUrdu || entry.originalText || '');
-    if (!roman && !english && !urdu && !hindi) continue;
-
-    const start = formatAssTime(entry.startSeconds);
-    const end = formatAssTime(entry.endSeconds);
-
-    const romanFs = fitSize(roman, romanSize, isPortrait ? 40 : 32, isPortrait ? 30 : 52);
-    const urduFs = fitSize(urdu, urduSize, isPortrait ? 54 : 46, isPortrait ? 26 : 34);
-    const hindiFs = fitSize(hindi, hindiSize, isPortrait ? 40 : 32, isPortrait ? 28 : 48);
-    const englishFs = fitSize(english, englishSize, isPortrait ? 40 : 32, isPortrait ? 34 : 60);
-
-    // Exact visual order: Roman Urdu → Urdu → Hindi → English.
-    if (roman) doc.push(`Dialogue: 0,${start},${end},RomanUrdu,,0,0,0,,{\\an5\\pos(${xCenter},${yRoman})\\fs${romanFs}}${roman}`);
-    if (urdu) doc.push(`Dialogue: 1,${start},${end},Urdu,,0,0,0,,{\\an5\\pos(${xCenter},${yUrdu})\\fs${urduFs}}${urdu}`);
-    if (hindi) doc.push(`Dialogue: 2,${start},${end},Hindi,,0,0,0,,{\\an5\\pos(${xCenter},${yHindi})\\fs${hindiFs}}${hindi}`);
-    if (english) doc.push(`Dialogue: 3,${start},${end},English,,0,0,0,,{\\an5\\pos(${xCenter},${yEnglish})\\fs${englishFs}}${english}`);
-  }
-
-  return doc.join('\n');
+export interface CaptionValidationBundle {
+  mode: CaptionRenderMode;
+  landscape: CaptionIntegrityReport;
+  portrait: CaptionIntegrityReport;
+  passed: boolean;
+  updatedAt: string;
 }
 
 export function exportAllSubtitles(
   pkg: MultilingualPackage,
-  outputDir: string
-): Record<string, SubtitleCompileResult> {
+  outputDir: string,
+  options?: { captionMode?: CaptionRenderMode }
+): Record<string, SubtitleCompileResult> & { __validation?: CaptionValidationBundle } {
   fs.mkdirSync(outputDir, { recursive: true });
 
-  const results: Record<string, SubtitleCompileResult> = {};
+  const captionMode: CaptionRenderMode = options?.captionMode || 'progressive_word';
+  const results: Record<string, SubtitleCompileResult> & { __validation?: CaptionValidationBundle } = {};
   const langCodes = Object.keys(pkg.languages);
 
   for (const lang of langCodes) {
@@ -390,19 +294,49 @@ export function exportAllSubtitles(
     results[lang] = { vtt, srt, ass };
   }
 
-  // Four-Line Music Master: Roman Urdu / English / Urdu / Hindi - 16:9
-  const masterQuadAss = compileQuadMusicAss(pkg, 'landscape');
-  fs.writeFileSync(path.join(outputDir, 'master_quad_roman_english_urdu_hindi.ass'), masterQuadAss, 'utf8');
+  // SCRS v1.0 Pixel-Measured Progressive 4-Language Music Master (16:9 Landscape)
+  const landscapeCompiled = compileProgressiveQuadAss(pkg, {
+    orientation: 'landscape',
+    mode: captionMode,
+    enablePixelPreflight: true,
+  });
+  fs.writeFileSync(path.join(outputDir, 'master_quad_roman_english_urdu_hindi.ass'), landscapeCompiled.ass, 'utf8');
 
-  // Four-Line Music Master: Roman Urdu / English / Urdu / Hindi - 9:16
-  const masterQuadPortraitAss = compileQuadMusicAss(pkg, 'portrait');
-  fs.writeFileSync(path.join(outputDir, 'master_quad_roman_english_urdu_hindi_portrait.ass'), masterQuadPortraitAss, 'utf8');
+  // SCRS v1.0 Pixel-Measured Progressive 4-Language Music Master (9:16 Portrait)
+  const portraitCompiled = compileProgressiveQuadAss(pkg, {
+    orientation: 'portrait',
+    mode: captionMode,
+    enablePixelPreflight: true,
+  });
+  fs.writeFileSync(path.join(outputDir, 'master_quad_roman_english_urdu_hindi_portrait.ass'), portraitCompiled.ass, 'utf8');
 
-  // Keep older filenames synchronized so existing routes and drafts remain valid.
-  fs.writeFileSync(path.join(outputDir, 'master_triple_roman_english_hindi.ass'), masterQuadAss, 'utf8');
-  fs.writeFileSync(path.join(outputDir, 'master_triple_roman_english_hindi_portrait.ass'), masterQuadPortraitAss, 'utf8');
-  fs.writeFileSync(path.join(outputDir, 'master_dual_urdu_english.ass'), masterQuadAss, 'utf8');
-  fs.writeFileSync(path.join(outputDir, 'master_dual_urdu_english_portrait.ass'), masterQuadPortraitAss, 'utf8');
+  // Keep legacy filenames synchronized so all existing routes and drafts use the progressive engine automatically.
+  fs.writeFileSync(path.join(outputDir, 'master_triple_roman_english_hindi.ass'), landscapeCompiled.ass, 'utf8');
+  fs.writeFileSync(path.join(outputDir, 'master_triple_roman_english_hindi_portrait.ass'), portraitCompiled.ass, 'utf8');
+  fs.writeFileSync(path.join(outputDir, 'master_dual_urdu_english.ass'), landscapeCompiled.ass, 'utf8');
+  fs.writeFileSync(path.join(outputDir, 'master_dual_urdu_english_portrait.ass'), portraitCompiled.ass, 'utf8');
+
+  const validation: CaptionValidationBundle = {
+    mode: captionMode,
+    landscape: landscapeCompiled.report,
+    portrait: portraitCompiled.report,
+    passed: landscapeCompiled.report.passed && portraitCompiled.report.passed,
+    updatedAt: new Date().toISOString(),
+  };
+  fs.writeFileSync(path.join(outputDir, 'caption_validation.json'), JSON.stringify(validation, null, 2), 'utf8');
+  // Persist authoritative pixel-measured layout bundles so Cockpit Preview and FFmpeg Export share
+  // ONE single source of truth for font sizes, safe boxes, colors, and exact (x, y) coordinates.
+  fs.writeFileSync(
+    path.join(outputDir, 'caption_layout_landscape.json'),
+    JSON.stringify(landscapeCompiled.layoutBundle, null, 2),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(outputDir, 'caption_layout_portrait.json'),
+    JSON.stringify(portraitCompiled.layoutBundle, null, 2),
+    'utf8'
+  );
+  results.__validation = validation;
 
   return results;
 }

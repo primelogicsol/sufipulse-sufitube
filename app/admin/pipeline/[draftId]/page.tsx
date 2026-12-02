@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../contexts/AuthContext';
 import DashboardLayout from '../../../components/layout/DashboardLayout';
+import ProgressiveCaptionPreview from '../../../components/pipeline/ProgressiveCaptionPreview';
 import { YouTubeUploadPanel } from './YouTubeUploadPanel';
 import { SocialDistributionPanel } from './SocialDistributionPanel';
 import {
@@ -425,7 +426,7 @@ export default function PipelineCockpitPage() {
   };
 
   // One server-owned chain: auto-sync -> subtitles -> 4 verified masters. Runs even if this tab is closed.
-  const handleAutoAlign = async (masterJustRendered = false) => {
+  const handleProduceAllMasters = async (masterJustRendered = false) => {
     if (!draftId || (!hasMasterAudio && !masterJustRendered)) return;
     setAutoAligning(true);
     setProductionStage('aligning');
@@ -437,6 +438,54 @@ export default function PipelineCockpitPage() {
     } catch (err: any) {
       setProductionStage('failed');
       alert(`Could not start auto production: ${err.message}`);
+    } finally {
+      setAutoAligning(false);
+    }
+  };
+
+  // Stop any active background FFmpeg render and unlock the draft immediately.
+  const handleStopProduction = async () => {
+    if (!draftId) return;
+    try {
+      await fetch(`/api/admin/pipeline/drafts/${draftId}/produce`, { method: 'DELETE' });
+      await fetchDraft();
+    } catch (err: any) {
+      alert(`Could not stop production: ${err.message}`);
+    }
+  };
+
+  // Alignment-only action: aligns canonical lyrics to Master WAV and exports 4 subtitle tracks WITHOUT rendering videos.
+  const handleAutoAlignOnly = async () => {
+    if (!draftId || !hasMasterAudio) return;
+    const alreadyAligned =
+      Boolean(draft?.downstreamStatus?.timestampsValid) &&
+      Boolean(draft?.masterTimeline?.lines?.some((l: any) => l?.words?.length)) &&
+      (!draft?.masterTimeline?.alignedToMasterSha256 ||
+        draft.masterTimeline.alignedToMasterSha256 === draft?.masterAudio?.sha256);
+
+    if (
+      alreadyAligned &&
+      !confirm(
+        'Lyrics are already aligned to this Master WAV. Refresh the 4 subtitle tracks from the existing alignment (no video renders will run)?'
+      )
+    ) {
+      return;
+    }
+
+    setAutoAligning(true);
+    try {
+      const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/auto-align`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Auto-sync failed');
+      timelineDirtyRef.current = false;
+      setTimelineDirty(false);
+      await fetchDraft();
+    } catch (err: any) {
+      alert(`Auto-sync error: ${err.message}`);
     } finally {
       setAutoAligning(false);
     }
@@ -557,7 +606,7 @@ export default function PipelineCockpitPage() {
       // One-button Suno production chain:
       // authorized fetch -> master WAV -> high-accuracy auto-sync -> subtitles -> all four video masters.
       if (fetchedFromSuno && masterReady) {
-        await handleAutoAlign(true);
+        await handleProduceAllMasters(true);
       } else if (fetchedFromSuno) {
         setProductionStage('failed');
       }
@@ -1591,19 +1640,30 @@ export default function PipelineCockpitPage() {
                   <div className="rounded-xl border border-white/10 bg-black/30 p-3 space-y-2" role="status" aria-live="polite">
                     <div className="flex items-center justify-between gap-3 text-[11px]">
                       <span className="font-semibold text-white/80">Production Progress</span>
-                      <span className={`font-mono ${
-                        productionStage === 'failed'
-                          ? 'text-red-300'
-                          : productionStage === 'complete'
-                          ? 'text-emerald-300'
-                          : 'text-amber-300'
-                      }`}>
-                        {productionStage === 'complete'
-                          ? 'COMPLETE'
-                          : productionStage === 'failed'
-                          ? 'FAILED'
-                          : 'RUNNING'}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        {productionRunning && (
+                          <button
+                            type="button"
+                            onClick={handleStopProduction}
+                            className="rounded border border-red-400/40 bg-red-500/15 hover:bg-red-500/25 px-2 py-0.5 text-[10px] font-semibold text-red-200 transition-colors"
+                          >
+                            Stop Render
+                          </button>
+                        )}
+                        <span className={`font-mono ${
+                          productionStage === 'failed'
+                            ? 'text-red-300'
+                            : productionStage === 'complete'
+                            ? 'text-emerald-300'
+                            : 'text-amber-300'
+                        }`}>
+                          {productionStage === 'complete'
+                            ? 'COMPLETE'
+                            : productionStage === 'failed'
+                            ? (serverProduction?.state === 'cancelled' ? 'STOPPED' : 'FAILED')
+                            : 'RUNNING'}
+                        </span>
+                      </div>
                     </div>
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                       {[
@@ -1618,20 +1678,57 @@ export default function PipelineCockpitPage() {
                       ].map(([stage, label], index, all) => {
                         const order = all.map(([s]) => s);
                         const currentIndex = order.indexOf(productionStage);
-                        const isDone = productionStage === 'complete' || (currentIndex >= 0 && index < currentIndex);
+                        const failedStageMap: Record<string, string> = {
+                          align: 'aligning', subtitles: 'subtitles', render1: 'render1', render2: 'render2',
+                          render3: 'render3', render4: 'render4',
+                        };
+                        const failedUiStage = serverProduction?.failedStage
+                          ? (failedStageMap[serverProduction.failedStage] || serverProduction.failedStage)
+                          : null;
+                        const completedLabels: string[] = Array.isArray(serverProduction?.completed) ? serverProduction.completed : [];
+                        const hasImportedAudio = Boolean(
+                          draft?.masterAudio?.filePath ||
+                          Object.values(draft?.variants || {}).some((v: any) => v?.sourceType === 'audio_upload')
+                        );
+                        const inferredDone =
+                          (stage === 'fetching' && hasImportedAudio) ||
+                          (stage === 'master' && Boolean(draft?.masterAudio?.filePath)) ||
+                          (stage === 'aligning' && Boolean(draft?.downstreamStatus?.timestampsValid)) ||
+                          (stage === 'subtitles' && Boolean(draft?.downstreamStatus?.subtitlesValid)) ||
+                          (stage === 'render1' && (completedLabels.includes('Landscape Lyric') || Boolean(draft?.video?.formats?.lyric_master_landscape?.verified))) ||
+                          (stage === 'render2' && (completedLabels.includes('Landscape Clean') || Boolean(draft?.video?.formats?.clean_cinematic_landscape?.verified))) ||
+                          (stage === 'render3' && (completedLabels.includes('Portrait Lyric') || Boolean(draft?.video?.formats?.lyric_master_portrait?.verified))) ||
+                          (stage === 'render4' && (completedLabels.includes('Portrait Clean') || Boolean(draft?.video?.formats?.clean_cinematic_portrait?.verified)));
+                        const isFailed = productionStage === 'failed' && (
+                          failedUiStage === stage ||
+                          (!failedUiStage && !inferredDone && index === order.findIndex((s) => {
+                            if (s === 'fetching') return !hasImportedAudio;
+                            if (s === 'master') return !draft?.masterAudio?.filePath;
+                            if (s === 'aligning') return !draft?.downstreamStatus?.timestampsValid;
+                            if (s === 'subtitles') return !draft?.downstreamStatus?.subtitlesValid;
+                            return true;
+                          }))
+                        );
+                        const isDone = !isFailed && (
+                          productionStage === 'complete' ||
+                          (currentIndex >= 0 && index < currentIndex) ||
+                          (productionStage === 'failed' && inferredDone)
+                        );
                         const isActive = stage === productionStage;
                         return (
                           <div
                             key={stage}
                             className={`rounded-lg border px-2 py-1.5 text-[10px] font-medium ${
-                              isActive
+                              isFailed
+                                ? 'border-red-400/60 bg-red-500/15 text-red-200'
+                                : isActive
                                 ? 'border-amber-400/60 bg-amber-500/15 text-amber-200'
                                 : isDone
                                 ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
                                 : 'border-white/10 bg-white/[0.03] text-white/40'
                             }`}
                           >
-                            {isDone ? '✓ ' : isActive ? '● ' : '○ '}{label}
+                            {isFailed ? '✕ ' : isDone ? '✓ ' : isActive ? '● ' : '○ '}{label}
                           </div>
                         );
                       })}
@@ -1671,10 +1768,10 @@ export default function PipelineCockpitPage() {
                     {generatingMulti ? 'Processing...' : 'Run Multilingual Engine'}
                   </button>
                   <button
-                    onClick={() => handleAutoAlign(false)}
+                    onClick={handleAutoAlignOnly}
                     disabled={autoAligning || !hasMasterAudio}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30 text-xs font-semibold border border-cyan-500/40 disabled:opacity-50"
-                    title="Analyze the genuine master WAV and align canonical lyrics to actual vocal timestamps"
+                    title="Align canonical lyrics to the Master WAV and export 4 subtitle tracks only (does not start video renders)"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     {autoAligning ? 'Auto-Syncing...' : 'Auto-Sync Audio + Lyrics'}
@@ -1892,18 +1989,20 @@ export default function PipelineCockpitPage() {
                   </div>
                 </div>
 
-                {/* 4-Language Representation Script Tabs */}
+                {/* Vocal Synchronization Intelligence & Progressive Caption Preview */}
+                {hasMasterAudio && (
+                  <ProgressiveCaptionPreview
+                    draftId={draftId}
+                    audioCurrentTime={audioCurrentTime}
+                    isPlayingAudio={isPlayingAudio}
+                    draftUpdatedAt={draft?.updatedAt}
+                    onSeek={handleSeekAudio}
+                    onModeChanged={fetchDraft}
+                  />
+                )}
+
+                {/* 4-Language Representation Script Tabs (Permanent SufiPulse Signature Order) */}
                 <div className="flex border-b border-white/10 gap-1 overflow-x-auto">
-                  <button
-                    onClick={() => setSelectedLang('en-rom')}
-                    className={`px-4 py-2 text-xs font-semibold transition-colors border-b-2 whitespace-nowrap ${
-                      selectedLang === 'en-rom'
-                        ? 'border-amber-400 text-amber-300'
-                        : 'border-transparent text-white/50 hover:text-white'
-                    }`}
-                  >
-                    1. Roman Urdu
-                  </button>
                   <button
                     onClick={() => setSelectedLang('ur')}
                     className={`px-4 py-2 text-xs font-semibold transition-colors border-b-2 whitespace-nowrap ${
@@ -1912,7 +2011,17 @@ export default function PipelineCockpitPage() {
                         : 'border-transparent text-white/50 hover:text-white'
                     }`}
                   >
-                    2. Urdu (Nastaliq)
+                    1. Urdu (Nastaliq)
+                  </button>
+                  <button
+                    onClick={() => setSelectedLang('en-rom')}
+                    className={`px-4 py-2 text-xs font-semibold transition-colors border-b-2 whitespace-nowrap ${
+                      selectedLang === 'en-rom'
+                        ? 'border-amber-400 text-amber-300'
+                        : 'border-transparent text-white/50 hover:text-white'
+                    }`}
+                  >
+                    2. Roman Urdu
                   </button>
                   <button
                     onClick={() => setSelectedLang('ur-deva')}
@@ -2138,19 +2247,8 @@ export default function PipelineCockpitPage() {
                             <div className="mt-3 p-3 rounded-lg bg-black/60 border border-white/10 space-y-2.5 text-xs">
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                 <div>
-                                  <label className="text-[10px] font-semibold text-amber-300 block mb-1">
-                                    1. Roman Urdu
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={line.romanUrdu || ''}
-                                    onChange={(e) => handleUpdateLineField(idx, 'romanUrdu', e.target.value)}
-                                    className="w-full px-2.5 py-1.5 rounded bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-amber-300"
-                                  />
-                                </div>
-                                <div>
                                   <label className="text-[10px] font-semibold text-amber-400 block mb-1">
-                                    2. Urdu (Nastaliq)
+                                    1. Urdu (Nastaliq)
                                   </label>
                                   <input
                                     dir="rtl"
@@ -2158,6 +2256,17 @@ export default function PipelineCockpitPage() {
                                     value={line.urduNastaliq || ''}
                                     onChange={(e) => handleUpdateLineField(idx, 'urduNastaliq', e.target.value)}
                                     className="w-full px-2.5 py-1.5 rounded bg-white/5 border border-white/10 text-white font-serif text-sm focus:outline-none focus:border-amber-400"
+                                  />
+                                </div>
+                                <div>
+                                  <label className="text-[10px] font-semibold text-amber-300 block mb-1">
+                                    2. Roman Urdu
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={line.romanUrdu || ''}
+                                    onChange={(e) => handleUpdateLineField(idx, 'romanUrdu', e.target.value)}
+                                    className="w-full px-2.5 py-1.5 rounded bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-amber-300"
                                   />
                                 </div>
                                 <div>
@@ -3147,17 +3256,29 @@ export default function PipelineCockpitPage() {
                 </div>
               </div>
 
-              {/* Render Master Video Button */}
-              <button
-                onClick={handleRenderVideo}
-                disabled={renderingVideo || !hasMasterAudio}
-                className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs shadow-lg shadow-amber-500/20 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-              >
-                <Video className={`w-4 h-4 ${renderingVideo ? 'animate-spin' : ''}`} />
-                {renderingVideo
-                  ? 'Rendering MP4 Master (Part A + Part B + Part C)...'
-                  : `Render ${videoOrientation === 'portrait' ? '9:16 Portrait' : '1080p Landscape'} ${videoFormat === 'lyric_master' ? 'Lyric Master (4-Line Captions)' : 'Clean Cinematic'}`}
-              </button>
+              {/* Render Master Video Buttons */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  onClick={handleRenderVideo}
+                  disabled={renderingVideo || productionRunning || !hasMasterAudio}
+                  className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs shadow-lg shadow-amber-500/20 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  <Video className={`w-4 h-4 ${renderingVideo ? 'animate-spin' : ''}`} />
+                  {renderingVideo
+                    ? 'Rendering Selected Master...'
+                    : `Render ${videoOrientation === 'portrait' ? '9:16 Portrait' : '1080p Landscape'} ${videoFormat === 'lyric_master' ? 'Lyric Master' : 'Clean Cinematic'}`}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleProduceAllMasters(false)}
+                  disabled={renderingVideo || productionRunning || autoAligning || !hasMasterAudio}
+                  className="w-full py-3 rounded-xl border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 font-semibold text-xs transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                  title="Render any outdated masters across all 4 formats (skips masters that are already up to date)"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  {productionRunning ? 'Rendering All 4 Masters...' : 'Produce All 4 Masters (Smart Skip)'}
+                </button>
+              </div>
 
               {/* Video Player Preview / Status for Selected Combination */}
               {(() => {

@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/server/middleware/authenticate';
 import { pipelineDraftStorage, isValidDraftId } from '@/server/storage/pipeline-draft-storage';
-import { runProductionChain, isProductionRunning } from '@/server/services/production-runner';
+import { runProductionChain, isProductionRunning, cancelProductionChain } from '@/server/services/production-runner';
+import { scrapePublicSunoSong } from '@/server/integrations/suno-public-scraper';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -23,8 +24,53 @@ export async function POST(
   if (isProductionRunning(draftId)) {
     return NextResponse.json({ started: false, alreadyRunning: true, productionStatus: (draft as any).productionStatus }, { status: 202 });
   }
+
+  // Pre-flight lyrics recovery: if canonical lyrics are empty and this draft came from Suno,
+  // automatically try one fresh public scrape before failing fast.
+  if (!draft.canonicalLyrics?.text?.trim()) {
+    const activeVariant = draft.activeVariantId ? draft.variants?.[draft.activeVariantId] : undefined;
+    const sunoAssetId =
+      activeVariant?.sourceAssetId ||
+      Object.values(draft.variants || {}).find(v => v?.sourceAssetId)?.sourceAssetId;
+
+    if (sunoAssetId) {
+      try {
+        const scraped = await scrapePublicSunoSong(sunoAssetId);
+        if (scraped?.lyrics?.trim()) {
+          draft.canonicalLyrics = {
+            ...(draft.canonicalLyrics || { language: draft.primaryLanguage || 'ur', status: 'DRAFT' }),
+            text: scraped.lyrics.trim(),
+          };
+          pipelineDraftStorage.saveDraft(draft);
+        }
+      } catch (err: any) {
+        console.warn(`[produce] Pre-flight Suno lyrics recovery notice for ${draftId}: ${err?.message || err}`);
+      }
+    }
+
+    if (!draft.canonicalLyrics?.text?.trim()) {
+      return NextResponse.json(
+        { error: 'Canonical lyrics are required before auto-sync. Paste and save the song lyrics first, then retry.' },
+        { status: 422 }
+      );
+    }
+  }
+
   runProductionChain(draftId).catch((e: any) => {
     console.warn(`[produce] ${draftId} stopped: ${e?.message || e}`);
   });
   return NextResponse.json({ started: true }, { status: 202 });
+}
+
+/** DELETE: cleanly stop any running FFmpeg render and unlock the draft. */
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ draftId: string }> }
+) {
+  const auth = await requireAdmin(request);
+  if (auth instanceof NextResponse) return auth;
+  const { draftId } = await params;
+  if (!isValidDraftId(draftId)) return NextResponse.json({ error: 'Invalid draft ID' }, { status: 400 });
+  const draft = cancelProductionChain(draftId);
+  return NextResponse.json({ stopped: true, productionStatus: (draft as any)?.productionStatus });
 }

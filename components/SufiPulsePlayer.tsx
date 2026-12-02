@@ -86,6 +86,7 @@ export default function SufiPulsePlayer({
         width: "100%",
         height: "100%",
         playerVars: {
+          autoplay: 0,
           rel: 0,
           playsinline: 1,
           controls: 1,
@@ -93,6 +94,14 @@ export default function SufiPulsePlayer({
           origin: window.location.origin,
         },
         events: {
+          onReady: (ev: any) => {
+            try {
+              const iframe = ev?.target?.getIframe?.() as HTMLIFrameElement | undefined;
+              if (iframe) {
+                iframe.referrerPolicy = "strict-origin-when-cross-origin";
+              }
+            } catch {}
+          },
           onStateChange: handleStateChange,
         },
       });

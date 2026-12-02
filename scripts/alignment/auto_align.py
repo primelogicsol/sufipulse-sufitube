@@ -423,7 +423,8 @@ def main():
             beam_size=5,
             vad_filter=False,
             word_timestamps=True,
-            condition_on_previous_text=True,
+            condition_on_previous_text=False,
+            no_speech_threshold=0.85,
             initial_prompt=(lyrics[:4000] if args.use_prompt else None)
         )
         for seg in segments:
@@ -432,6 +433,65 @@ def main():
                 n=norm(w.word)
                 if not n: continue
                 asr_words.append({"text":w.word.strip(),"norm":n,"start":float(w.start),"end":float(w.end),"probability":float(getattr(w,"probability",0) or 0)})
+
+        # Automatic >12s dropped-window recovery (handles fast rhythmic Sufi/Qawwali passages
+        # where Whisper's default speech/compression filters skip a 30s window):
+        if len(asr_words) >= 2:
+            import os, subprocess, tempfile
+            gaps = []
+            for idx in range(len(asr_words) - 1):
+                g_start = float(asr_words[idx]["end"])
+                g_end = float(asr_words[idx + 1]["start"])
+                if g_end - g_start >= 12.0:
+                    gaps.append((g_start, g_end))
+            if gaps:
+                ffmpeg_bin = os.environ.get("FFMPEG_BIN", "ffmpeg")
+                recovered_all = []
+                with tempfile.TemporaryDirectory(prefix="align-gap-") as td:
+                    for gi, (gs, ge) in enumerate(gaps):
+                        # Slice into <= 12s windows so Whisper cannot drop a 30s chunk
+                        cur = max(0.0, gs - 0.3)
+                        while cur < ge - 0.5:
+                            win_dur = min(12.0, (ge + 0.3) - cur)
+                            clip = str(Path(td) / f"gap_{gi}_{int(cur)}.wav")
+                            try:
+                                subprocess.run(
+                                    [ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-y", "-ss", str(cur), "-t", str(win_dur), "-i", str(asr_audio), clip],
+                                    check=True,
+                                )
+                                g_segs, _ = model.transcribe(
+                                    clip,
+                                    language=args.language,
+                                    beam_size=5,
+                                    vad_filter=False,
+                                    word_timestamps=True,
+                                    condition_on_previous_text=False,
+                                    no_speech_threshold=1.0,
+                                    log_prob_threshold=-10.0,
+                                    compression_ratio_threshold=10.0,
+                                )
+                                for seg in g_segs:
+                                    for w in (seg.words or []):
+                                        n = norm(w.word)
+                                        if not n:
+                                            continue
+                                        ws = round(float(w.start) + cur, 3)
+                                        we = round(float(w.end) + cur, 3)
+                                        if ws >= gs + 0.05 and we <= ge - 0.05:
+                                            recovered_all.append({
+                                                "text": w.word.strip(),
+                                                "norm": n,
+                                                "start": ws,
+                                                "end": we,
+                                                "probability": float(getattr(w, "probability", 0) or 0),
+                                            })
+                            except Exception as rec_err:
+                                print(f"[auto_align] gap recovery skipped ({cur:.1f}s): {rec_err}", file=sys.stderr)
+                            cur += 11.5
+                if recovered_all:
+                    asr_words.extend(recovered_all)
+                    asr_words.sort(key=lambda x: (float(x["start"]), float(x["end"])))
+                    print(f"[auto_align] recovered {len(recovered_all)} words across {len(gaps)} dropped Whisper window(s).", file=sys.stderr)
         detected_language=getattr(info,"language",args.language)
         language_probability=float(getattr(info,"language_probability",0) or 0)
         duration=float(getattr(info,"duration",0) or 0)

@@ -73,20 +73,10 @@ const CONSONANTS: Record<string, string> = {
   'ष': 'sh', 'स': 's', 'ह': 'h', 'क्ष': 'ksh', 'त्र': 'tr', 'ज्ञ': 'gy',
 };
 
-export function devanagariWordToRoman(rawWord: string): string {
-  if (!rawWord || !/[\u0900-\u097F]/.test(rawWord)) return rawWord;
-
-  // Extract punctuation boundaries, including Hindi danda \u0964 and \u0965
-  const match = rawWord.match(/^([^a-zA-Z0-9\u0900-\u0963\u0966-\u097F]*)([\u0900-\u0963\u0966-\u097F]+)([^a-zA-Z0-9\u0900-\u0963\u0966-\u097F]*)$/);
-  if (!match) return rawWord.replace(/।/g, '.');
-  const lead = match[1] || '';
-  const rawCore = match[2];
-  let trail = match[3] || '';
-  trail = trail.replace(/।/g, '.');
-
+function devanagariCoreToRoman(rawCore: string): string {
   // Direct lexicon check with normalized core
   if (COMMON_DEVANAGARI_URDU_LEXICON[rawCore]) {
-    return lead + COMMON_DEVANAGARI_URDU_LEXICON[rawCore] + trail;
+    return COMMON_DEVANAGARI_URDU_LEXICON[rawCore];
   }
 
   let res = '';
@@ -152,12 +142,26 @@ export function devanagariWordToRoman(rawWord: string): string {
       res += 'n';
     } else if (ch === 'ः') {
       res += 'h';
-    } else if (ch !== '\u094D' && ch !== '\u093C') {
+    } else if (ch === 'ॉ' || ch === 'ऑ') {
+      res += 'o';
+    } else if (ch === 'ॅ' || ch === 'ऍ') {
+      res += 'e';
+    } else if (ch !== '\u094D' && ch !== '\u093C' && !/[\u0900-\u097F]/.test(ch)) {
       res += ch;
     }
   }
 
-  return lead + res + trail;
+  return res;
+}
+
+export function devanagariWordToRoman(rawWord: string): string {
+  if (!rawWord || !/[\u0900-\u097F]/.test(rawWord)) return rawWord;
+
+  // Transliterate every Devanagari run individually so hyphenated Urdu compounds
+  // like "आब-ओ-हवा", "असरार-ए-फ़ितरत", or "साहिब-ए-इल्म" never leak raw script.
+  return rawWord
+    .replace(/[\u0900-\u0963\u0966-\u097F]+/g, (segment) => devanagariCoreToRoman(segment))
+    .replace(/[।॥]/g, '.');
 }
 
 export function devanagariToRoman(text: string): string {
@@ -175,7 +179,7 @@ export function urduToRomanUrdu(text: string): string {
   const charRomanMap: Record<string, string> = {
     'ا': 'a', 'آ': 'aa', 'ب': 'b', 'پ': 'p', 'ت': 't', 'ٹ': 't', 'ث': 's',
     'ج': 'j', 'چ': 'ch', 'ح': 'h', 'خ': 'kh', 'د': 'd', 'ڈ': 'd', 'ذ': 'z',
-    'ر': 'r', 'ڑ': 'r', 'ز': 'z', 'ژ': 'zh', 'س': 's', 'श': 'sh', 'ص': 's',
+    'ر': 'r', 'ڑ': 'r', 'ز': 'z', 'ژ': 'zh', 'س': 's', 'ش': 'sh', 'ص': 's',
     'ض': 'z', 'ط': 't', 'ظ': 'z', 'ع': 'a', 'غ': 'gh', 'ف': 'f', 'ق': 'q',
     'ک': 'k', 'گ': 'g', 'ل': 'l', 'م': 'm', 'ن': 'n', 'ں': 'n', 'و': 'o',
     'ہ': 'h', 'ھ': 'h', 'ی': 'i', 'ے': 'e',
@@ -237,44 +241,62 @@ export const COMMON_DEVANAGARI_TO_URDU_WORDS: Record<string, string> = {
   'बक़ा': 'بقا', 'ज़िक्र': 'ذکر', 'हक़': 'حق', 'نूर': 'نور', 'तस्बीह': 'تسبیح'
 };
 
+const PRECOMPOSED_NUKTA_TO_URDU: Record<string, string> = {
+  '\u0958': 'ق', // क़
+  '\u0959': 'خ', // ख़
+  '\u095A': 'غ', // ग़
+  '\u095B': 'ز', // ज़
+  '\u095C': 'ڑ', // ड़
+  '\u095D': 'ڑھ', // ढ़
+  '\u095E': 'ف', // फ़
+};
+
+function devanagariCoreToUrdu(rawCore: string): string {
+  if (COMMON_DEVANAGARI_TO_URDU_WORDS[rawCore]) {
+    return COMMON_DEVANAGARI_TO_URDU_WORDS[rawCore];
+  }
+
+  let out = '';
+  const len = rawCore.length;
+  for (let i = 0; i < len; i++) {
+    const ch = rawCore[i];
+    const nextIdx = i + 1;
+    if (PRECOMPOSED_NUKTA_TO_URDU[ch] !== undefined) {
+      out += PRECOMPOSED_NUKTA_TO_URDU[ch];
+      continue;
+    }
+    if (nextIdx < len && rawCore[nextIdx] === '\u093C') {
+      const pair = ch + '\u093C';
+      if (DEVANAGARI_TO_URDU_CHAR_MAP[pair] !== undefined) {
+        out += DEVANAGARI_TO_URDU_CHAR_MAP[pair];
+        i++;
+        continue;
+      }
+    }
+    if (DEVANAGARI_TO_URDU_CHAR_MAP[ch] !== undefined) {
+      out += DEVANAGARI_TO_URDU_CHAR_MAP[ch];
+    } else if (ch === 'ॉ' || ch === 'ऑ') {
+      out += 'و';
+    } else if (ch === 'ॅ' || ch === 'ऍ') {
+      out += 'ے';
+    } else if (ch === 'ृ') {
+      out += 'ر';
+    } else if (ch !== '\u094D' && ch !== '\u093C' && !/[\u0900-\u097F]/.test(ch)) {
+      out += ch;
+    }
+  }
+  return out;
+}
+
 export function devanagariToUrdu(text: string): string {
   if (!text) return '';
-  const parts = text.split(/(\s+)/);
-  return parts.map(part => {
-    if (!part || !/[\u0900-\u097F]/.test(part)) {
-      return part.replace(/।/g, '۔').replace(/,/g, '،').replace(/\?/g, '؟');
-    }
-    const match = part.match(/^([^a-zA-Z0-9\u0900-\u0963\u0966-\u097F]*)([\u0900-\u0963\u0966-\u097F]+)([^a-zA-Z0-9\u0900-\u0963\u0966-\u097F]*)$/);
-    if (!match) return part;
-    const lead = match[1] || '';
-    const rawCore = match[2];
-    const trail = (match[3] || '').replace(/।/g, '۔').replace(/,/g, '،').replace(/\?/g, '؟');
-
-    if (COMMON_DEVANAGARI_TO_URDU_WORDS[rawCore]) {
-      return lead + COMMON_DEVANAGARI_TO_URDU_WORDS[rawCore] + trail;
-    }
-
-    let out = '';
-    const len = rawCore.length;
-    for (let i = 0; i < len; i++) {
-      const ch = rawCore[i];
-      const nextIdx = i + 1;
-      if (nextIdx < len && rawCore[nextIdx] === '\u093C') {
-        const pair = ch + '\u093C';
-        if (DEVANAGARI_TO_URDU_CHAR_MAP[pair]) {
-          out += DEVANAGARI_TO_URDU_CHAR_MAP[pair];
-          i++;
-          continue;
-        }
-      }
-      if (DEVANAGARI_TO_URDU_CHAR_MAP[ch]) {
-        out += DEVANAGARI_TO_URDU_CHAR_MAP[ch];
-      } else if (ch !== '\u094D' && ch !== '\u093C') {
-        out += ch;
-      }
-    }
-    return lead + out + trail;
-  }).join('').replace(/\s+/g, ' ').trim();
+  return text
+    .replace(/[\u0900-\u0963\u0966-\u097F]+/g, (segment) => devanagariCoreToUrdu(segment))
+    .replace(/[।॥]/g, '۔')
+    .replace(/,/g, '،')
+    .replace(/\?/g, '؟')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**
@@ -284,22 +306,20 @@ export function devanagariToUrdu(text: string): string {
  */
 export function toRomanUrdu(text?: string | null): string {
   if (!text) return '';
-  const trimmed = String(text).trim();
+  let out = String(text).trim();
 
   // If already pure Latin letters, return as-is
-  if (/^[A-Za-z0-9\s.,!?'"()-]+$/.test(trimmed)) {
-    return trimmed;
+  if (/^[A-Za-z0-9\s.,!?'"()-]+$/.test(out)) {
+    return out;
   }
 
-  // If contains Devanagari script, convert to Roman Urdu
-  if (/[\u0900-\u097F]/.test(trimmed)) {
-    return devanagariToRoman(trimmed);
+  // Convert any Devanagari script first, then any remaining Urdu/Arabic script
+  if (/[\u0900-\u097F]/.test(out)) {
+    out = devanagariToRoman(out);
+  }
+  if (/[\u0600-\u06FF]/.test(out)) {
+    out = urduToRomanUrdu(out);
   }
 
-  // If contains Arabic/Urdu script, convert to Roman Urdu
-  if (/[\u0600-\u06FF]/.test(trimmed)) {
-    return urduToRomanUrdu(trimmed);
-  }
-
-  return trimmed;
+  return out;
 }

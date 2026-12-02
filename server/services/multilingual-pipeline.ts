@@ -332,7 +332,9 @@ export function generateMultilingualPackage(
       /[A-Za-z]/.test(String(value)) &&
       !/[\u0600-\u06FF\u0900-\u097F]/.test(String(value));
     const isArabicScript = (value?: string) =>
-      Boolean(value) && /[\u0600-\u06FF]/.test(String(value));
+      Boolean(value) &&
+      /[\u0600-\u06FF]/.test(String(value)) &&
+      !/[\u0900-\u097F]/.test(String(value));
     const isDevanagariScript = (value?: string) =>
       Boolean(value) && /[\u0900-\u097F]/.test(String(value));
 

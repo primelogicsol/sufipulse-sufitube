@@ -4,13 +4,13 @@ const fs = require('node:fs/promises');
 const net = require('node:net');
 const path = require('node:path');
 
-const [assetId, output] = process.argv.slice(2);
+const [assetId, output, lyricsOutput] = process.argv.slice(2);
 const timeout = 120_000;
 
 function killLingeringStudioChrome() {
   if (process.platform === 'win32') {
     try {
-      execSync('powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { ($_.CommandLine -match \'StudioChrome\' -and $_.Name -eq \'chrome.exe\') -or ($_.CommandLine -match \'connect-suno\\.cjs\') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"', { stdio: 'ignore', timeout: 5000 });
+      execSync('powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { ($_.CommandLine -match \'StudioChrome\' -and $_.Name -eq \'chrome.exe\') -or ($_.Name -eq \'node.exe\' -and $_.CommandLine -match \'connect-suno\\.cjs\') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"', { stdio: 'ignore', timeout: 5000 });
     } catch {}
   }
 }
@@ -81,7 +81,48 @@ async function exportAudio() {
     await login.or(signInDialog).first().waitFor({ timeout: 2_500 }).catch(() => undefined);
 
     if (await login.isVisible().catch(() => false) || await signInDialog.isVisible().catch(() => false)) {
+      try {
+        const statusFile = path.join(process.env.LOCALAPPDATA, 'SufiPulse', 'suno-connection.json');
+        await fs.mkdir(path.dirname(statusFile), { recursive: true });
+        await fs.writeFile(
+          statusFile,
+          JSON.stringify({
+            state: 'needs_signin',
+            message: 'Suno session expired. Click Connect Suno to sign in again.',
+            updatedAt: new Date().toISOString(),
+          })
+        );
+      } catch {}
       throw new Error('Sign in to Suno again using Reconnect Suno, then retry Fetch from Suno.');
+    }
+
+    if (lyricsOutput) {
+      try {
+        const extractedLyrics = await page.evaluate(() => {
+          const candidates = [];
+          const selectors = [
+            'textarea[readonly]',
+            'textarea',
+            'pre',
+            '[class*="lyric" i]',
+            '[data-testid*="lyric" i]',
+            'section p',
+          ];
+          for (const sel of selectors) {
+            for (const el of document.querySelectorAll(sel)) {
+              const txt = (el.value || el.innerText || '').trim();
+              if (txt.length >= 40 && txt.includes('\n')) {
+                candidates.push(txt);
+              }
+            }
+          }
+          candidates.sort((a, b) => b.length - a.length);
+          return candidates[0] || '';
+        }).catch(() => '');
+        if (extractedLyrics && extractedLyrics.length >= 40) {
+          await fs.writeFile(lyricsOutput, extractedLyrics, 'utf8');
+        }
+      } catch {}
     }
 
     await options.click({ timeout: 10_000 });

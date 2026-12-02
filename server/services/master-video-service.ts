@@ -7,6 +7,8 @@ import { pipelineDraftStorage } from '@/server/storage/pipeline-draft-storage';
 import { hasChangingVideoFrames } from '@/server/services/video-motion-validator';
 import { render1080pMusicVideo, getFfmpegPath, probeMediaFile } from '@/server/services/video-renderer';
 import { applyDefaultVideoParts } from '@/server/services/default-video-parts';
+import { generateMultilingualPackage } from '@/server/services/multilingual-pipeline';
+import { exportAllSubtitles, type CaptionRenderMode } from '@/server/services/subtitle-generator';
 
 export class MasterVideoError extends Error {
   constructor(message: string, public status = 422, public code?: string) {
@@ -63,6 +65,26 @@ export async function renderMasterVideoForDraft(draftId: string, body: MasterVid
   const key = `${format}_${orientation}`;
   const outputPath = path.join(videoDir, `video_${format}_${orientation}_rev${draft.currentRevision}.mp4`);
   const subDir = path.join(process.cwd(), '.data', 'pipeline-drafts', draftId, 'subtitles');
+  // Production Validation Gate: recompile progressive captions using the draft's active mode
+  // and block Lyric Master rendering if any mandatory integrity check fails.
+  if (format === 'lyric_master') {
+    const captionMode = (((draft.video as any)?.captionMode) || 'progressive_word') as CaptionRenderMode;
+    const pkg = generateMultilingualPackage(
+      structuredClone(draft.masterTimeline!),
+      draft.canonicalLyrics?.text,
+      draft.primaryLanguage
+    );
+    const exported = exportAllSubtitles(pkg, subDir, { captionMode });
+    const report = orientation === 'portrait' ? exported.__validation?.portrait : exported.__validation?.landscape;
+    if (report && !report.passed) {
+      const pixelCollisions = report.pixelPreflight?.pixelCollisionFrames ?? 0;
+      throw new MasterVideoError(
+        `SCRS v1.0 Caption Integrity Gate blocked ${key}: pixelCollisions=${pixelCollisions}, premature=${report.prematureWords}, overflow=${report.overflowCount}, verticalOverlap=${report.verticalOverlapCount}, scriptLeaks=${report.scriptLeakCount}. ${report.issues.slice(0, 3).join('; ')}`,
+        422,
+        'CAPTION_VALIDATION_FAILED'
+      );
+    }
+  }
   const portraitSub = path.join(subDir, 'master_dual_urdu_english_portrait.ass');
   const defaultSub = path.join(subDir, 'master_dual_urdu_english.ass');
   const subPath = orientation === 'portrait' && fs.existsSync(portraitSub) ? portraitSub : defaultSub;
@@ -144,8 +166,9 @@ export async function renderMasterVideoForDraft(draftId: string, body: MasterVid
 
   const fresh = pipelineDraftStorage.getDraft(draftId)!;
   if (!fresh.video) fresh.video = { status: 'RENDERED', renderedAt: new Date().toISOString(), formats: {} } as any;
+  const nowIso = new Date().toISOString();
   fresh.video!.status = 'RENDERED';
-  fresh.video!.renderedAt = new Date().toISOString();
+  fresh.video!.renderedAt = nowIso;
   fresh.video!.activeFormat = format;
   fresh.video!.activeOrientation = orientation;
   fresh.video!.formats = fresh.video!.formats || {};
@@ -162,6 +185,8 @@ export async function renderMasterVideoForDraft(draftId: string, body: MasterVid
     width: result.width,
     height: result.height,
     verified: true,
+    renderedAt: nowIso,
+    subtitlesStale: false,
   };
   fresh.video!.formats[key] = formatInfo as any;
   if (orientation === 'landscape') {

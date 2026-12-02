@@ -887,14 +887,17 @@ function Release() {
     process.env.NEXT_PUBLIC_YOUTUBE_CHANNEL_URL ||
     `https://www.youtube.com/channel/${envChannelId}`;
 
-  const effectiveYouTubeChannelId =
+  const effectiveYouTubeChannelId = String(
     releaseChannelId ||
-    extractYouTubeChannelIdFromUrl(releaseChannelUrl) ||
-    envChannelId;
-  const effectiveYouTubeChannelUrl =
+      extractYouTubeChannelIdFromUrl(releaseChannelUrl) ||
+      envChannelId ||
+      ""
+  ).trim();
+  const effectiveYouTubeChannelUrl = String(
     releaseChannelUrl ||
-    envChannelUrl ||
-    `https://www.youtube.com/channel/${effectiveYouTubeChannelId}`;
+      envChannelUrl ||
+      `https://www.youtube.com/channel/${effectiveYouTubeChannelId}`
+  ).trim();
   const youtubeSubscribeUrl = effectiveYouTubeChannelId
     ? `https://www.youtube.com/channel/${effectiveYouTubeChannelId}?sub_confirmation=1`
     : `${effectiveYouTubeChannelUrl}${effectiveYouTubeChannelUrl.includes("?") ? "&" : "?"}sub_confirmation=1`;
@@ -2263,7 +2266,18 @@ function Release() {
                   onContextMenu={(e) => e.preventDefault()}
                   className={`bg-black overflow-hidden relative group ${isFullscreen ? "fixed inset-0 z-[100] w-screen h-screen rounded-none" : "aspect-video rounded-lg shadow-2xl border border-neutral-800"}`}
                 >
-                  {!videoLoaded ? (
+                  {resolvedVideoId ? (
+                    <div className="w-full h-full relative">
+                      <SufiPulsePlayer youtubeId={resolvedVideoId} releaseId={release.id} />
+                      {videoReady && activeOverlayTrack && (
+                        <VideoOverlay
+                          track={activeOverlayTrack}
+                          currentTime={currentTime}
+                          captionsEnabled={captionsEnabled}
+                        />
+                      )}
+                    </div>
+                  ) : !videoLoaded ? (
                     <>
                       <img
                         src={thumbnailCandidates[0]}
@@ -2280,15 +2294,11 @@ function Release() {
                       <div className="absolute inset-0 bg-black/40 group-hover:bg-black/30 transition-colors flex items-center justify-center">
                         <button
                           onClick={() => {
-                            if (resolvedVideoId) {
-                              setVideoLoaded(true);
-                            } else {
-                              window.open(
-                                release.youtube_url ||
-                                  `https://www.youtube.com/results?search_query=${encodeURIComponent(release.release_title || release.title)}`,
-                                "_blank",
-                              );
-                            }
+                            window.open(
+                              release.youtube_url ||
+                                `https://www.youtube.com/results?search_query=${encodeURIComponent(release.release_title || release.title)}`,
+                              "_blank",
+                            );
                           }}
                           className="w-20 h-20 flex items-center justify-center bg-white hover:bg-white/95 rounded-full shadow-[0_0_30px_rgba(220,38,38,0.3)] transform group-hover:scale-110 transition-all"
                           aria-label="Play video"
@@ -2306,17 +2316,6 @@ function Release() {
                         </div>
                       )}
                     </>
-                  ) : resolvedVideoId ? (
-                    <div className="w-full h-full relative">
-                      <SufiPulsePlayer youtubeId={resolvedVideoId} releaseId={release.id} />
-                      {videoReady && activeOverlayTrack && (
-                        <VideoOverlay
-                          track={activeOverlayTrack}
-                          currentTime={currentTime}
-                          captionsEnabled={captionsEnabled}
-                        />
-                      )}
-                    </div>
                   ) : release.mediaUrl || release.videoUrl ? (
                     <div className="w-full h-full relative">
                       <video

@@ -1,6 +1,7 @@
 import 'server-only';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execSync } from 'node:child_process';
 import { pipelineDraftStorage } from '@/server/storage/pipeline-draft-storage';
 import { runAutoAlignForDraft, isAutoAlignRunning } from '@/server/services/auto-align-runner';
 import { renderMasterVideoForDraft } from '@/server/services/master-video-service';
@@ -16,6 +17,7 @@ const RENDER_QUEUE = [
 ] as const;
 
 const running = new Set<string>();
+const cancelled = new Set<string>();
 const PRODUCTION_LOCK_MAX_AGE_MS = 6 * 60 * 60_000;
 
 function productionLockPath(draftId: string) {
@@ -65,6 +67,33 @@ export function isProductionRunning(draftId: string) {
   return running.has(draftId) || Boolean(readLiveProductionLock(draftId));
 }
 
+function killDraftFfmpeg(draftId: string) {
+  if (process.platform !== 'win32') return;
+  const safeId = draftId.replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!safeId) return;
+  try {
+    execSync(
+      `powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'ffmpeg.exe' -and $_.CommandLine -match '${safeId}' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"`,
+      { stdio: 'ignore', timeout: 8000 }
+    );
+  } catch {}
+}
+
+export function cancelProductionChain(draftId: string) {
+  cancelled.add(draftId);
+  killDraftFfmpeg(draftId);
+  running.delete(draftId);
+  releaseProductionLock(productionLockPath(draftId));
+  setProduction(draftId, {
+    state: 'cancelled',
+    stage: 'failed',
+    failedStage: null,
+    error: 'Production stopped by admin.',
+    message: 'Stopped. Click Produce All 4 Masters whenever you are ready to render.',
+  });
+  return pipelineDraftStorage.getDraft(draftId);
+}
+
 function setProduction(draftId: string, patch: Record<string, unknown>) {
   const d = pipelineDraftStorage.getDraft(draftId);
   if (!d) return;
@@ -80,7 +109,28 @@ function hasWordTiming(draft: any) {
 
 function isMasterCurrent(draft: any, key: string) {
   const f = draft?.video?.formats?.[key];
-  return Boolean(f?.verified && f?.outputPath) && draft.downstreamStatus?.videoValid !== false;
+  if (!f?.verified || !f?.outputPath || !fs.existsSync(f.outputPath)) return false;
+
+  // Re-render if Part A thumbnail/opener was uploaded after this video was rendered
+  const renderedMs = Date.parse(f.renderedAt || draft?.video?.renderedAt || '');
+  const partAMs = Date.parse(draft?.video?.partA?.uploadedAt || '');
+  if (Number.isFinite(renderedMs) && Number.isFinite(partAMs) && partAMs > renderedMs) {
+    return false;
+  }
+
+  // Re-render if master audio was re-rendered after this video
+  const masterMs = Date.parse(draft?.masterAudio?.renderedAt || '');
+  if (Number.isFinite(renderedMs) && Number.isFinite(masterMs) && masterMs > renderedMs) {
+    return false;
+  }
+
+  // Subtitle edits only invalidate burned-in Lyric Masters, never Clean Cinematic masters
+  const isLyricMaster = key.startsWith('lyric_master');
+  if (isLyricMaster) {
+    if (f.subtitlesStale === true || draft.downstreamStatus?.videoValid === false) return false;
+  }
+
+  return true;
 }
 
 /**
@@ -90,53 +140,70 @@ function isMasterCurrent(draft: any, key: string) {
  */
 export async function runProductionChain(draftId: string) {
   if (isProductionRunning(draftId)) return { alreadyRunning: true };
+  cancelled.delete(draftId);
   const lockPath = acquireProductionLock(draftId);
   running.add(draftId);
   const startedAt = new Date().toISOString();
   const completed: string[] = [];
+  let activeStage: ProductionStage = 'align';
   try {
     let draft: any = pipelineDraftStorage.getDraft(draftId);
     if (!draft) throw new Error('Draft not found');
     if (!draft.masterAudio?.filePath) {
       throw new Error('No master WAV yet. Fetch or upload the genuine Suno audio and render the master first.');
     }
-    setProduction(draftId, { state: 'running', stage: 'align', startedAt, completed: [], error: null, message: 'Aligning lyrics to the recording…' });
+    activeStage = 'align';
+    setProduction(draftId, { state: 'running', stage: 'align', failedStage: null, startedAt, completed: [], error: null, message: 'Aligning lyrics to the recording…' });
 
     // 1. Auto-sync (+ subtitles are exported by the aligner)
     if (isAutoAlignRunning(draftId)) {
-      // another trigger already started it: wait for it rather than failing
-      while (isAutoAlignRunning(draftId)) await new Promise((r) => setTimeout(r, 4000));
+      while (isAutoAlignRunning(draftId)) {
+        if (cancelled.has(draftId)) return { alreadyRunning: false, cancelled: true, completed };
+        await new Promise((r) => setTimeout(r, 4000));
+      }
     }
+    if (cancelled.has(draftId)) return { alreadyRunning: false, cancelled: true, completed };
+
     draft = pipelineDraftStorage.getDraft(draftId);
     if (!hasWordTiming(draft)) {
       await runAutoAlignForDraft(draftId);
     }
-    setProduction(draftId, { state: 'running', error: null, stage: 'subtitles', message: 'Subtitles ready (Urdu, English, Roman Urdu, Hindi).' });
+    if (cancelled.has(draftId)) return { alreadyRunning: false, cancelled: true, completed };
 
-    // 2. Four masters, strictly one after another
+    activeStage = 'subtitles';
+    setProduction(draftId, { state: 'running', error: null, stage: 'subtitles', failedStage: null, message: 'Subtitles ready (Urdu, English, Roman Urdu, Hindi).' });
+
+    // 2. Four masters, strictly one after another (skips any already-current master)
     for (const target of RENDER_QUEUE) {
+      if (cancelled.has(draftId)) return { alreadyRunning: false, cancelled: true, completed };
       const key = `${target.format}_${target.orientation}`;
       draft = pipelineDraftStorage.getDraft(draftId);
       if (isMasterCurrent(draft, key)) {
         completed.push(target.label);
         continue;
       }
-      setProduction(draftId, { state: 'running', error: null, stage: target.stage, completed: [...completed], message: `Rendering ${target.label}…` });
+      activeStage = target.stage;
+      setProduction(draftId, { state: 'running', error: null, stage: target.stage, failedStage: null, completed: [...completed], message: `Rendering ${target.label}…` });
       try {
         await renderMasterVideoForDraft(draftId, { format: target.format, orientation: target.orientation });
       } catch (e: any) {
+        if (cancelled.has(draftId)) return { alreadyRunning: false, cancelled: true, completed };
         throw new Error(`${target.label} failed after ${completed.length}/4 masters: ${e?.message || e}`);
       }
       completed.push(target.label);
     }
 
-    setProduction(draftId, { state: 'done', stage: 'complete', completed, message: 'All four verified masters are ready.', error: null });
+    if (cancelled.has(draftId)) return { alreadyRunning: false, cancelled: true, completed };
+    setProduction(draftId, { state: 'done', stage: 'complete', failedStage: null, completed, message: 'All four verified masters are ready.', error: null });
     return { alreadyRunning: false, completed };
   } catch (err: any) {
-    setProduction(draftId, { state: 'failed', stage: 'failed', completed, error: String(err?.message || err).slice(0, 800), message: undefined });
+    if (!cancelled.has(draftId)) {
+      setProduction(draftId, { state: 'failed', stage: 'failed', failedStage: activeStage, completed, error: String(err?.message || err).slice(0, 800), message: undefined });
+    }
     throw err;
   } finally {
     running.delete(draftId);
+    cancelled.delete(draftId);
     releaseProductionLock(lockPath);
   }
 }

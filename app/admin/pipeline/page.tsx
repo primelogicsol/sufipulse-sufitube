@@ -91,14 +91,18 @@ export default function PipelineDashboardPage() {
     return () => { mounted = false; clearInterval(timer); };
   }, [isAdmin]);
 
-  const connectSuno = async () => {
+  const runSunoAction = async (action: 'connect' | 'verify' | 'reset') => {
     setConnectingSuno(true);
     try {
-      const response = await fetch('/api/admin/pipeline/suno-connection', { method: 'POST' });
+      const response = await fetch('/api/admin/pipeline/suno-connection', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
       const data = await response.json();
-      setSunoConnection(response.ok ? data : { state: 'needs_signin', message: data.error || 'Could not start Suno sign-in.' });
+      setSunoConnection(response.ok ? data : { state: 'needs_signin', message: data.error || 'Could not update Suno connection.' });
     } catch {
-      setSunoConnection({ state: 'needs_signin', message: 'Could not open the Suno sign-in window.' });
+      setSunoConnection({ state: 'needs_signin', message: 'Could not reach the Suno connection service.' });
     } finally {
       setConnectingSuno(false);
     }
@@ -363,18 +367,91 @@ export default function PipelineDashboardPage() {
 
         <section className="rounded-2xl border border-white/15 bg-white/[0.04] p-4 flex flex-col sm:flex-row gap-4 sm:items-center sm:justify-between" aria-label="Suno connection">
           <div>
-            <h2 className="font-semibold text-white">Suno account connection</h2>
+            <div className="flex items-center gap-2.5">
+              <h2 className="font-semibold text-white">Suno account connection</h2>
+              {sunoConnection.state === 'connected' && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Connected
+                </span>
+              )}
+              {(sunoConnection.state === 'connecting' || sunoConnection.state === 'verifying') && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-500/30 px-2.5 py-0.5 text-xs font-medium text-amber-300">
+                  <Clock className="w-3.5 h-3.5" /> {sunoConnection.state === 'verifying' ? 'Verifying...' : 'Waiting for Sign-in'}
+                </span>
+              )}
+            </div>
             <p className="text-sm text-white/70 mt-1">
-              {sunoConnection.state === 'connected' ? 'Connected. Sign-in is saved for future authorized imports.' :
-               sunoConnection.state === 'connecting' ? 'Sign in to Suno in the dedicated Chrome window. This status updates automatically.' :
-               sunoConnection.message || 'Connect Suno once to reuse your Chrome sign-in.'}
+              {sunoConnection.state === 'connected'
+                ? 'Connected. Sign-in is saved for future authorized imports.'
+                : sunoConnection.state === 'connecting'
+                  ? (sunoConnection.message || 'Sign in to Suno in the dedicated Chrome window, then close that window or click Verify Sign-in.')
+                  : sunoConnection.state === 'verifying'
+                    ? (sunoConnection.message || 'Verifying your saved Suno session...')
+                    : (sunoConnection.message || 'Connect Suno once to reuse your Chrome sign-in.')}
             </p>
-            <p className="text-xs text-white/45 mt-1">Dedicated local Chrome profile. Reconnection may be required if Suno expires the session.</p>
+            <p className="text-xs text-white/45 mt-1">One-time dedicated local Chrome profile. Reconnection is only needed if Suno expires the session.</p>
           </div>
-          <button type="button" onClick={connectSuno} disabled={connectingSuno || sunoConnection.state === 'connecting' || sunoConnection.state === 'checking'}
-            className="shrink-0 rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-black disabled:opacity-50">
-            {sunoConnection.state === 'connected' ? 'Reconnect Suno' : sunoConnection.state === 'connecting' ? 'Waiting for Sign-in' : 'Connect Suno'}
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {sunoConnection.state === 'connecting' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => runSunoAction('verify')}
+                  disabled={connectingSuno}
+                  className="rounded-xl bg-emerald-500 hover:bg-emerald-400 px-4 py-2 text-sm font-semibold text-black disabled:opacity-50 transition-colors"
+                >
+                  Verify Sign-in
+                </button>
+                <button
+                  type="button"
+                  onClick={() => runSunoAction('reset')}
+                  disabled={connectingSuno}
+                  className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-2 text-sm font-medium text-white/80 disabled:opacity-50 transition-colors"
+                >
+                  Cancel
+                </button>
+              </>
+            ) : sunoConnection.state === 'verifying' ? (
+              <>
+                <button
+                  type="button"
+                  disabled
+                  className="rounded-xl bg-amber-500 px-4 py-2 text-sm font-semibold text-black opacity-60"
+                >
+                  Verifying...
+                </button>
+                <button
+                  type="button"
+                  onClick={() => runSunoAction('reset')}
+                  disabled={connectingSuno}
+                  className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-2 text-sm font-medium text-white/80 disabled:opacity-50 transition-colors"
+                >
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <>
+                {sunoConnection.state === 'needs_signin' && (
+                  <button
+                    type="button"
+                    onClick={() => runSunoAction('verify')}
+                    disabled={connectingSuno}
+                    className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-2 text-sm font-medium text-white/80 disabled:opacity-50 transition-colors"
+                  >
+                    Check Saved Session
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => runSunoAction('connect')}
+                  disabled={connectingSuno || sunoConnection.state === 'checking'}
+                  className="rounded-xl bg-amber-500 hover:bg-amber-400 px-4 py-2 text-sm font-semibold text-black disabled:opacity-50 transition-colors"
+                >
+                  {sunoConnection.state === 'connected' ? 'Reconnect Suno' : 'Connect Suno'}
+                </button>
+              </>
+            )}
+          </div>
         </section>
 
         {/* Expandable / Collapsible In-Page Help Guide */}

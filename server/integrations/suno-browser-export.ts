@@ -24,8 +24,9 @@ export async function ingestSunoBrowserAudio(assetId: string, destination: strin
   try {
     directory = await fsp.mkdtemp(path.join(os.tmpdir(), 'sufipulse-suno-'));
     const exportPath = path.join(directory, 'suno-export');
+    const lyricsPath = path.join(directory, 'suno-lyrics.txt');
     try {
-      await run(process.execPath, [path.join(process.cwd(), 'scripts', 'export-suno-audio.cjs'), assetId, exportPath], {
+      await run(process.execPath, [path.join(process.cwd(), 'scripts', 'export-suno-audio.cjs'), assetId, exportPath, lyricsPath], {
         timeout: 300_000,
         windowsHide: true,
       });
@@ -33,11 +34,17 @@ export async function ingestSunoBrowserAudio(assetId: string, destination: strin
       const detail = (error as { stderr?: string }).stderr?.trim();
       throw new Error(detail || 'The Suno browser export timed out. Open Fetch from Suno and retry.');
     }
-    return await ingestAuthorizedAudio(assetId, destination, async () => {
+    let extractedLyrics: string | undefined;
+    try {
+      const raw = await fsp.readFile(lyricsPath, 'utf8');
+      if (raw.trim().length >= 30) extractedLyrics = raw.trim();
+    } catch {}
+    const ingested = await ingestAuthorizedAudio(assetId, destination, async () => {
       const size = (await fsp.stat(exportPath)).size;
       const body = Readable.toWeb(fs.createReadStream(exportPath)) as ReadableStream<Uint8Array>;
       return new Response(body, { headers: { 'Content-Length': String(size) } });
     });
+    return { ...ingested, extractedLyrics };
   } finally {
     exportInProgress = false;
     if (directory) await fsp.rm(directory, { recursive: true, force: true }).catch(() => undefined);

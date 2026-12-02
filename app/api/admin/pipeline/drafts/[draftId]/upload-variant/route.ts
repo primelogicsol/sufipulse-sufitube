@@ -169,6 +169,14 @@ export async function POST(
       const sha256 = computeFileSha256(filePath);
       // Re-import of the same song is idempotent.
       const latestDraft = pipelineDraftStorage.getDraft(draftId) || draft;
+      const browserLyrics = (retrieved as { extractedLyrics?: string }).extractedLyrics;
+      if (browserLyrics && (!latestDraft.canonicalLyrics?.text || latestDraft.canonicalLyrics.text.trim().length === 0)) {
+        latestDraft.canonicalLyrics = {
+          ...(latestDraft.canonicalLyrics || { language: latestDraft.primaryLanguage || 'ur', status: 'DRAFT' }),
+          text: browserLyrics,
+        };
+        pipelineDraftStorage.saveDraft(latestDraft);
+      }
       const duplicate = Object.values(latestDraft.variants).find(v =>
         v.sha256 === sha256 && v.sourceType === 'audio_upload' && fs.existsSync(v.filePath));
       if (duplicate) {

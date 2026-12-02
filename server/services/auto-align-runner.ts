@@ -1,7 +1,7 @@
 import 'server-only';
 import path from 'node:path';
 import fs from 'node:fs';
-import { execFile } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { pipelineDraftStorage } from '@/server/storage/pipeline-draft-storage';
 import { generateMultilingualPackage } from '@/server/services/multilingual-pipeline';
@@ -154,10 +154,17 @@ async function alignOnce(draftId: string, options: { model?: string; language?: 
       cue.devanagariUrdu = pl.devanagariUrdu || '';
     });
 
-    exportAllSubtitles(pkg, path.join(draftDir, 'subtitles'));
+    exportAllSubtitles(pkg, path.join(draftDir, 'subtitles'), { captionMode: (draft.video as any)?.captionMode });
     draft.downstreamStatus.timestampsValid = true;
     draft.downstreamStatus.subtitlesValid = true;
     draft.downstreamStatus.videoValid = false;
+    if (draft.video?.formats) {
+      for (const [k, fmt] of Object.entries(draft.video.formats)) {
+        if (k.startsWith('lyric_master') && fmt && typeof fmt === 'object') {
+          (fmt as any).subtitlesStale = true;
+        }
+      }
+    }
     pipelineDraftStorage.saveDraft(draft);
 
     return {
@@ -285,7 +292,142 @@ async function alignOnce(draftId: string, options: { model?: string; language?: 
     }) : [],
   })).filter((l: any) => l.text && l.endSeconds > l.startSeconds && l.words.length);
 
+/**
+ * Adaptive 20ms Acoustic Vocal-Onset Snapping:
+ * Computes a 50fps (20ms) RMS vocal energy envelope directly from the UVR-MDX-NET isolated vocals WAV
+ * (<1s) and snaps both:
+ *  - Early Whisper words sitting inside real vocal silence -> forward to exact vocal island entry.
+ *  - Late Whisper words sitting 0.12s..2.0s after a fresh vocal island began -> back to exact vocal entry.
+ * Permanent architectural fix for Whisper singing-pause & held-note onset drift.
+ */
+function snapLinesToAcousticVocalOnsets(workDir: string, lines: any[]) {
+  try {
+    const vocalsDir = path.join(workDir, 'vocals');
+    if (!fs.existsSync(vocalsDir)) return;
+    const vocalFile = fs.readdirSync(vocalsDir).find((f) => /vocals/i.test(f) && f.toLowerCase().endsWith('.wav'));
+    if (!vocalFile) return;
+
+    const sampleRate = 8000;
+    const proc = spawnSync(
+      getFfmpegPath(),
+      ['-hide_banner', '-loglevel', 'error', '-i', path.join(vocalsDir, vocalFile), '-ac', '1', '-ar', String(sampleRate), '-f', 's16le', '-'],
+      { maxBuffer: 64 * 1024 * 1024, timeout: 30_000, windowsHide: true }
+    );
+    const pcm = proc.stdout;
+    if (!pcm || pcm.length < 3200) return;
+
+    const totalSamples = Math.floor(pcm.length / 2);
+    const frameSamples = Math.floor(sampleRate * 0.02); // 20ms bins
+    const numFrames = Math.floor(totalSamples / frameSamples);
+    const rmsDb = new Float32Array(numFrames);
+    for (let f = 0; f < numFrames; f++) {
+      let sumSq = 0;
+      const base = f * frameSamples * 2;
+      for (let i = 0; i < frameSamples; i++) {
+        const s = pcm.readInt16LE(base + i * 2) / 32768;
+        sumSq += s * s;
+      }
+      const rms = Math.sqrt(sumSq / frameSamples);
+      rmsDb[f] = rms > 1e-6 ? 20 * Math.log10(rms) : -120;
+    }
+
+    const activeVals: number[] = [];
+    for (let i = 0; i < numFrames; i++) if (rmsDb[i] > -45) activeVals.push(rmsDb[i]);
+    if (!activeVals.length) return;
+    activeVals.sort((a, b) => a - b);
+    const medianDb = activeVals[Math.floor(activeVals.length * 0.5)];
+    const vocalThreshDb = medianDb - 16;
+
+    const isVocal = new Uint8Array(numFrames);
+    for (let i = 0; i < numFrames; i++) isVocal[i] = rmsDb[i] >= vocalThreshDb ? 1 : 0;
+    let gapStart = -1;
+    for (let i = 0; i < numFrames; i++) {
+      if (isVocal[i] === 0) {
+        if (gapStart < 0) gapStart = i;
+      } else {
+        if (gapStart >= 0 && i - gapStart <= 12) {
+          for (let k = gapStart; k < i; k++) isVocal[k] = 1;
+        }
+        gapStart = -1;
+      }
+    }
+
+    const islands: Array<{ start: number; end: number }> = [];
+    let st = -1;
+    for (let i = 0; i < numFrames; i++) {
+      if (isVocal[i] === 1 && st < 0) st = i;
+      if ((isVocal[i] === 0 || i === numFrames - 1) && st >= 0) {
+        const en = isVocal[i] === 1 ? i + 1 : i;
+        if ((en - st) * 0.02 >= 0.25) {
+          islands.push({ start: Number((st * 0.02).toFixed(3)), end: Number((en * 0.02).toFixed(3)) });
+        }
+        st = -1;
+      }
+    }
+    if (!islands.length) return;
+
+    const binOf = (t: number) => Math.min(numFrames - 1, Math.max(0, Math.round(t / 0.02)));
+
+    for (let li = 0; li < lines.length; li++) {
+      const line = lines[li];
+      const prevLineEnd = li > 0 ? lines[li - 1].endSeconds : 0;
+      const nextLineStart = li + 1 < lines.length ? lines[li + 1].startSeconds : line.endSeconds + 5;
+      const words = Array.isArray(line.words) ? line.words : [];
+
+      for (let wi = 0; wi < words.length; wi++) {
+        const w = words[wi];
+        const prevWordEnd = wi > 0 ? words[wi - 1].endSeconds : prevLineEnd;
+        const nextWordStart = wi + 1 < words.length ? words[wi + 1].startSeconds : Math.min(nextLineStart, line.endSeconds);
+        const afterPause = wi === 0 || w.startSeconds - prevWordEnd >= 0.22 || isVocal[binOf(w.startSeconds)] === 0;
+        if (!afterPause) continue;
+
+        let snapped = w.startSeconds;
+        const b = binOf(w.startSeconds);
+        if (isVocal[b] === 0) {
+          const nextIsl = islands.find((isl) => isl.start >= w.startSeconds - 0.04 && isl.start <= Math.min(nextWordStart - 0.05, w.startSeconds + 2.5));
+          if (nextIsl) snapped = Math.max(prevWordEnd + (wi === 0 ? 0.05 : 0.02), nextIsl.start);
+        } else {
+          const containing = islands.find((isl) => isl.start <= w.startSeconds && isl.end >= w.startSeconds);
+          if (containing) {
+            const lateBy = w.startSeconds - containing.start;
+            if (lateBy >= 0.12 && lateBy <= 2.0 && containing.start >= prevWordEnd + (wi === 0 ? 0.05 : 0.02)) {
+              snapped = containing.start;
+            }
+          }
+        }
+
+        if (Math.abs(snapped - w.startSeconds) >= 0.08) {
+          w.startSeconds = Number(snapped.toFixed(2));
+          w.sourceStartSeconds = w.startSeconds;
+          if (w.endSeconds <= w.startSeconds + 0.05) {
+            w.endSeconds = Number(Math.min(line.endSeconds, Math.max(nextWordStart, w.startSeconds + 0.15)).toFixed(2));
+            w.sourceEndSeconds = w.endSeconds;
+          }
+        }
+      }
+
+      if (words.length > 0) {
+        for (let wi = 1; wi < words.length; wi++) {
+          if (words[wi].startSeconds < words[wi - 1].startSeconds + 0.04) {
+            words[wi].startSeconds = Number((words[wi - 1].startSeconds + 0.04).toFixed(2));
+            words[wi].sourceStartSeconds = words[wi].startSeconds;
+          }
+          if (words[wi].endSeconds <= words[wi].startSeconds + 0.04) {
+            words[wi].endSeconds = Number(Math.min(line.endSeconds, words[wi].startSeconds + 0.08).toFixed(2));
+            words[wi].sourceEndSeconds = words[wi].endSeconds;
+          }
+        }
+        line.startSeconds = words[0].startSeconds;
+      }
+    }
+  } catch (err: any) {
+    console.warn('[auto-align] Acoustic vocal onset snap skipped:', err?.message || err);
+  }
+}
+
   if (!cleanLines.length) throw new AutoAlignError('Alignment did not produce valid timestamped lyric words.', 422);
+
+  snapLinesToAcousticVocalOnsets(workDir, cleanLines);
 
   fresh.masterTimeline = {
     revision: fresh.currentRevision,
@@ -313,11 +455,18 @@ async function alignOnce(draftId: string, options: { model?: string; language?: 
     cue.romanUrdu = pl.romanUrdu;
     cue.devanagariUrdu = pl.devanagariUrdu || cue.text;
   });
-  exportAllSubtitles(pkg, path.join(draftDir, 'subtitles'));
+  exportAllSubtitles(pkg, path.join(draftDir, 'subtitles'), { captionMode: (fresh.video as any)?.captionMode });
 
   fresh.downstreamStatus.timestampsValid = true;
   fresh.downstreamStatus.subtitlesValid = true;
   fresh.downstreamStatus.videoValid = false;
+  if (fresh.video?.formats) {
+    for (const [k, fmt] of Object.entries(fresh.video.formats)) {
+      if (k.startsWith('lyric_master') && fmt && typeof fmt === 'object') {
+        (fmt as any).subtitlesStale = true;
+      }
+    }
+  }
   pipelineDraftStorage.saveDraft(fresh);
 
   return {

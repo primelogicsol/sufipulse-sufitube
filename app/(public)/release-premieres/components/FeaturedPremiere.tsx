@@ -225,9 +225,10 @@ function PremiereLiveCard({ release, title, tagline, introduction, onShare }: {
       <SectionHeading>Watch the Premiere</SectionHeading>
       <div className="aspect-video w-full rounded-xl overflow-hidden mb-8 border border-neutral-800">
         <iframe
-          src={`https://www.youtube.com/embed/${release.youtubeId}?rel=0&enablejsapi=1`}
+          src={`https://www.youtube.com/embed/${release.youtubeId}?autoplay=0&playsinline=1&rel=0&enablejsapi=1`}
           title={title}
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          referrerPolicy="strict-origin-when-cross-origin"
+          allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
           allowFullScreen
           className="w-full h-full"
         />
@@ -286,9 +287,10 @@ function ReleasedCard({ release, title, tagline, introduction, onShare }: {
 
       <div className="aspect-video w-full rounded-xl overflow-hidden mb-8 border border-neutral-800">
         <iframe
-          src={`https://www.youtube.com/embed/${release.youtubeId}?rel=0&enablejsapi=1`}
+          src={`https://www.youtube.com/embed/${release.youtubeId}?autoplay=0&playsinline=1&rel=0&enablejsapi=1`}
           title={title}
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+          referrerPolicy="strict-origin-when-cross-origin"
+          allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
           allowFullScreen
           className="w-full h-full"
         />

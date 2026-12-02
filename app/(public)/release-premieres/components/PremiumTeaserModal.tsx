@@ -34,10 +34,11 @@ export function PremiumTeaserModal({ youtubeId, onClose }: { youtubeId: string; 
           <iframe
             width="100%"
             height="100%"
-            src={`https://www.youtube.com/embed/${youtubeId}?autoplay=1&rel=0&modestbranding=1`}
+            src={`https://www.youtube.com/embed/${youtubeId}?autoplay=0&playsinline=1&rel=0&enablejsapi=1`}
             title="Premium Teaser"
             frameBorder="0"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
             className="absolute inset-0 w-full h-full"
           ></iframe>

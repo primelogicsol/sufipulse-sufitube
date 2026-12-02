@@ -1,8 +1,10 @@
 /**
  * server/integrations/suno-public-scraper.ts
  *
- * Scrapes public song metadata from Suno song pages (https://suno.com/song/[uuid])
- * Extracts: duration (e.g. 285.16s), title, poetry/prompt lyrics, and tags.
+ * Scrapes public song metadata from Suno song pages (https://suno.com/song/[uuid]).
+ * Uses a proper Next.js Flight (`self.__next_f.push`) payload parser so lyrics are
+ * extracted reliably regardless of formatting (Markdown `#` headings, Devanagari,
+ * Urdu, Roman Urdu, plain text, or escaped newlines).
  */
 
 export interface PublicSunoSongData {
@@ -13,6 +15,103 @@ export interface PublicSunoSongData {
   tags?: string;
   sourceUrl: string;
   imageUrl?: string;
+}
+
+/** Decode and concatenate all Next.js App Router Flight stream payloads from HTML. */
+function extractNextFlightPayload(html: string): string {
+  const chunks: string[] = [];
+  const re = /self\.__next_f\.push\(\[\s*1\s*,\s*("(?:\\.|[^"\\])*")\s*\]\)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) {
+    try {
+      const decoded = JSON.parse(m[1]);
+      if (typeof decoded === 'string') chunks.push(decoded);
+    } catch {
+      // Ignore malformed chunk
+    }
+  }
+  return chunks.join('');
+}
+
+/**
+ * Parse Flight text rows of the form `<id>:T<hexByteLen>,<exact UTF-8 bytes>`.
+ * Next.js encodes the length as UTF-8 byte count in hex, so we slice on a UTF-8 Buffer.
+ */
+function parseFlightTextChunks(flight: string): Map<string, string> {
+  const textById = new Map<string, string>();
+  if (!flight) return textById;
+
+  const buf = Buffer.from(flight, 'utf8');
+  const headerRe = /(?:^|\n)([0-9a-z]+):T([0-9a-f]+),/gi;
+  let m: RegExpExecArray | null;
+  while ((m = headerRe.exec(flight)) !== null) {
+    const id = m[1];
+    const byteLen = parseInt(m[2], 16);
+    if (!Number.isFinite(byteLen) || byteLen <= 0 || byteLen > 500_000) continue;
+    const prefixBytes = Buffer.byteLength(flight.slice(0, m.index + m[0].length), 'utf8');
+    if (prefixBytes + byteLen > buf.length) continue;
+    const content = buf.subarray(prefixBytes, prefixBytes + byteLen).toString('utf8');
+    textById.set(id, content);
+  }
+  return textById;
+}
+
+function cleanLyrics(raw: string): string {
+  let lyrics = raw.replace(/\r\n/g, '\n').trim();
+  // Strip any accidental trailing Flight metadata if fallback regex was used
+  const artifactIndex = lyrics.search(/\n\d+:\s*\[|\{"prefetched"|<\/script>|\$L[a-z0-9]+/i);
+  if (artifactIndex !== -1) {
+    lyrics = lyrics.slice(0, artifactIndex).trim();
+  }
+  return lyrics;
+}
+
+function extractLyricsFromFlight(flight: string, assetId: string): string | undefined {
+  if (!flight) return undefined;
+  const textById = parseFlightTextChunks(flight);
+  const assetPos = flight.indexOf(assetId);
+
+  // 1. Resolve `"prompt":"$<id>"` or inline `"prompt":"..."` fields, preferring the one closest to assetId.
+  const promptRe = /"prompt"\s*:\s*"((?:\\.|[^"\\])*)"/g;
+  const candidates: Array<{ dist: number; text: string }> = [];
+  let m: RegExpExecArray | null;
+  while ((m = promptRe.exec(flight)) !== null) {
+    let val: string;
+    try {
+      val = JSON.parse(`"${m[1]}"`);
+    } catch {
+      val = m[1].replace(/\\n/g, '\n').replace(/\\"/g, '"');
+    }
+    if (!val || val === 'Prompt') continue;
+
+    const dist = assetPos >= 0 ? Math.abs(m.index - assetPos) : m.index;
+    if (/^\$[0-9a-z]+$/i.test(val)) {
+      const refId = val.slice(1);
+      const resolved = textById.get(refId);
+      if (resolved && resolved.trim().length >= 10) {
+        candidates.push({ dist, text: cleanLyrics(resolved) });
+      }
+    } else if (val.trim().length >= 25 && (/\n/.test(val) || val.trim().length >= 60)) {
+      candidates.push({ dist, text: cleanLyrics(val) });
+    }
+  }
+
+  if (candidates.length > 0) {
+    candidates.sort((a, b) => a.dist - b.dist);
+    return candidates[0].text;
+  }
+
+  // 2. Fallback: pick the largest multi-line Flight text chunk that looks like lyrics (not HTML/CSS/JSON).
+  let best: string | undefined;
+  for (const content of textById.values()) {
+    const trimmed = cleanLyrics(content);
+    if (trimmed.length < 30 || !trimmed.includes('\n')) continue;
+    if (/^\s*[<{]|function\s*\(|@media|<!doctype/i.test(trimmed)) continue;
+    if (!best || trimmed.length > best.length) {
+      best = trimmed;
+    }
+  }
+  return best;
 }
 
 export async function scrapePublicSunoSong(sunoUrlOrId: string): Promise<PublicSunoSongData | null> {
@@ -28,6 +127,7 @@ export async function scrapePublicSunoSong(sunoUrlOrId: string): Promise<PublicS
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
         'Accept-Language': 'en-US,en;q=0.9,ur;q=0.8,hi;q=0.7',
       },
+      signal: AbortSignal.timeout(15_000),
       cache: 'no-store',
     });
 
@@ -37,10 +137,13 @@ export async function scrapePublicSunoSong(sunoUrlOrId: string): Promise<PublicS
     }
 
     const html = await res.text();
+    const flight = extractNextFlightPayload(html);
 
-    // 1. Extract Duration (handles both escaped and unescaped JSON within HTML)
+    // 1. Extract Duration (prefer decoded Flight payload, fallback to raw HTML)
     let durationSeconds = 30.0;
-    const durMatch = html.match(/\\?"duration\\?"\s*:\s*([0-9.]+)/i);
+    const durMatch =
+      flight.match(/"duration"\s*:\s*([0-9.]+)/i) ||
+      html.match(/\\?"duration\\?"\s*:\s*([0-9.]+)/i);
     if (durMatch && durMatch[1]) {
       const parsed = parseFloat(durMatch[1]);
       if (parsed > 0) durationSeconds = parsed;
@@ -48,39 +151,33 @@ export async function scrapePublicSunoSong(sunoUrlOrId: string): Promise<PublicS
 
     // 2. Extract Title
     let title: string | undefined;
-    const ogTitleMatch = html.match(/property="og:title"\s+content="([^"]+)"/i) || html.match(/name="twitter:title"\s+content="([^"]+)"/i);
+    const ogTitleMatch =
+      html.match(/property="og:title"\s+content="([^"]+)"/i) ||
+      html.match(/name="twitter:title"\s+content="([^"]+)"/i);
     if (ogTitleMatch && ogTitleMatch[1] && !ogTitleMatch[1].toLowerCase().includes('suno')) {
       title = ogTitleMatch[1].trim();
     }
 
     // 3. Extract Tags
     let tags: string | undefined;
-    const tagsMatch = html.match(/\\?"(?:display_tags|tags)\\?"\s*:\s*\\?"([^"\\]+)\\?"/i);
+    const tagsMatch =
+      flight.match(/"(?:display_tags|tags)"\s*:\s*"((?:\\.|[^"\\])*)"/i) ||
+      html.match(/\\?"(?:display_tags|tags)\\?"\s*:\s*\\?"([^"\\]+)\\?"/i);
     if (tagsMatch && tagsMatch[1]) {
       tags = tagsMatch[1].trim();
     }
 
-    // 4. Extract Prompt / Lyrics
-    let lyrics: string | undefined;
-    // Next.js streaming serialization stores large text chunks like: c5:T2f36,# कब तक ख़ामोश?...
-    const promptChunkMatch = html.match(/[a-z0-9]+:T[0-9a-f]+,(#[^\n]+[\s\S]*?)(?=(?:\n[a-z0-9]+:|$))/i);
-    if (promptChunkMatch && promptChunkMatch[1]) {
-      lyrics = promptChunkMatch[1].replace(/\\n/g, '\n').replace(/\\"/g, '"').trim();
-    } else {
-      const promptMatch = html.match(/\\?"prompt\\?"\s*:\s*\\?"([^"\\]{20,})\\?"/i);
-      if (promptMatch && promptMatch[1] && !promptMatch[1].startsWith('$')) {
-        lyrics = promptMatch[1].replace(/\\n/g, '\n').replace(/\\"/g, '"').trim();
+    // 4. Extract Prompt / Lyrics (Next.js Flight parser with raw HTML fallback)
+    let lyrics = extractLyricsFromFlight(flight, assetId);
+    if (!lyrics) {
+      const legacyMatch = html.match(/\\?"prompt\\?"\s*:\s*\\?"((?:\\.|[^"\\]){25,})\\?"/i);
+      if (legacyMatch && legacyMatch[1] && !legacyMatch[1].startsWith('$')) {
+        lyrics = cleanLyrics(legacyMatch[1].replace(/\\n/g, '\n').replace(/\\"/g, '"'));
       }
     }
 
-    // If lyrics have a main heading (e.g. # कब तक ख़ामोश?), use that as a refined title if title is generic
-    if (lyrics) {
-      // Strip trailing Next.js streaming serialization metadata (e.g. 58:["$","$Lc4",... or </script>)
-      const artifactIndex = lyrics.search(/\d+:\s*\[|\{"prefetched"|<\/script>|\$L[a-z0-9]+/i);
-      if (artifactIndex !== -1) {
-        lyrics = lyrics.slice(0, artifactIndex).trim();
-      }
-
+    // Only use a Markdown heading from lyrics as title if og:title wasn't present
+    if (!title && lyrics) {
       const firstHeading = lyrics.match(/^#+\s*(.+)$/m);
       if (firstHeading && firstHeading[1]) {
         const candidate = firstHeading[1].trim();

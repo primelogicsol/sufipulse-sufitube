@@ -193,12 +193,19 @@ export async function POST(
         });
       }
 
-      exportAllSubtitles(pkg, subDir);
+      exportAllSubtitles(pkg, subDir, { captionMode: (draft.video as any)?.captionMode });
 
       draft.downstreamStatus.timestampsValid = true;
       draft.downstreamStatus.subtitlesValid = true;
-      // Caption edits make every previously rendered master out of date.
+      // Caption edits only make burned-in Lyric Masters stale (Clean Cinematic masters stay valid).
       draft.downstreamStatus.videoValid = false;
+      if (draft.video?.formats) {
+        for (const [k, fmt] of Object.entries(draft.video.formats)) {
+          if (k.startsWith('lyric_master') && fmt && typeof fmt === 'object') {
+            (fmt as any).subtitlesStale = true;
+          }
+        }
+      }
       pipelineDraftStorage.saveDraft(draft);
 
       return NextResponse.json({
@@ -246,7 +253,7 @@ export async function POST(
         draft.canonicalLyrics.text,
         draft.primaryLanguage
       );
-      exportAllSubtitles(pkg, subDir);
+      exportAllSubtitles(pkg, subDir, { captionMode: (draft.video as any)?.captionMode });
 
       draft.downstreamStatus.timestampsValid = false;
       draft.downstreamStatus.subtitlesValid = false;

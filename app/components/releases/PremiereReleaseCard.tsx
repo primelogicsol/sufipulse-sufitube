@@ -139,9 +139,10 @@ export function PremiereReleaseCard({
               <div className="aspect-[16/9] w-full relative">
                 {showIframe ? (
                   <iframe
-                    src={`https://www.youtube.com/embed/${release.youtubeId}?rel=0&enablejsapi=1`}
+                    src={`https://www.youtube.com/embed/${release.youtubeId}?autoplay=0&playsinline=1&rel=0&enablejsapi=1`}
                     title={release.canonicalTitle || release.title}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                     allowFullScreen
                     className="w-full h-full"
                   />
