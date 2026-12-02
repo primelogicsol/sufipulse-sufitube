@@ -21,11 +21,10 @@ interface CanonicalLyricsProps {
 const AVAILABLE_LANGS = [
   { id: "ur", label: "Urdu" },
   { id: "en-rom", label: "Roman Urdu" },
-  { id: "ur-Latn", label: "Roman Urdu" },
+  { id: "hi", label: "Hindi" },
+  { id: "en", label: "English" },
   { id: "pa", label: "Punjabi" },
   { id: "ks", label: "Kashmiri" },
-  { id: "en", label: "English" },
-  { id: "hi", label: "Hindi" },
 ];
 
 export function CanonicalLyricsSection({
@@ -238,13 +237,21 @@ export function CanonicalLyricsSection({
           </label>
           <textarea
             rows={14}
+            dir={(effectiveLocked ? initialLyrics?.primaryLanguage : primaryLanguage) === 'ur' ? 'rtl' : 'ltr'}
             placeholder="Paste canonical original lyrics here..."
             value={effectiveLocked ? (initialLyrics?.text || text) : text}
             readOnly={effectiveLocked}
             onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => {
               setText(e.target.value);
             }}
-            className={`w-full px-4 py-3 border rounded-xl font-mono text-xs md:text-sm leading-relaxed outline-none transition-colors ${
+            style={
+              (effectiveLocked ? initialLyrics?.primaryLanguage : primaryLanguage) === 'ur'
+                ? { fontFamily: '"Noto Nastaliq Urdu", serif', lineHeight: 2.2 }
+                : undefined
+            }
+            className={`w-full px-4 py-3 border rounded-xl text-sm md:text-base leading-relaxed outline-none transition-colors ${
+              (effectiveLocked ? initialLyrics?.primaryLanguage : primaryLanguage) === 'ur' ? '' : 'font-mono text-xs md:text-sm'
+            } ${
               effectiveLocked
                 ? 'bg-black/40 border-white/10 text-neutral-200 cursor-default'
                 : 'bg-black/60 border-amber-500/50 text-white focus:border-amber-400 shadow-inner'

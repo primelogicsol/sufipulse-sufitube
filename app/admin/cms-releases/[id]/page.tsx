@@ -609,7 +609,7 @@ export default function EditReleasePage() {
         )}
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="dashboard-card p-8">
+        <form onSubmit={handleSubmit} noValidate className="dashboard-card p-8">
           {/* Basic Info */}
           {/* Basic Info */}
           <BasicInfoSection

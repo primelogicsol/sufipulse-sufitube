@@ -146,26 +146,74 @@ export function ReleasePremiereSection({ form, setForm }: { form: any, setForm: 
           </div>
 
           <div className="space-y-4">
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider block">Premiere Date</label>
-              <input 
-                type="datetime-local"
-                className="w-full bg-neutral-900 border border-neutral-700 text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-amber-500 disabled:opacity-50"
-                disabled={form.premiereDateTba}
-                value={form.premiereDate ? new Date(form.premiereDate).toISOString().slice(0, 16) : ''}
-                onChange={(e) => setForm({ ...form, premiereDate: e.target.value ? new Date(e.target.value).toISOString() : undefined })}
-              />
-            </div>
+            {(() => {
+              const premiereEnabled = Boolean(form.premiereEnabled);
+              const isCompleted = form.premiereStatus === 'completed';
+              const isDateDisabled = !premiereEnabled || Boolean(form.premiereDateTba);
+              let formattedLocalDateTime = '';
+              if (form.premiereDate) {
+                const d = new Date(form.premiereDate);
+                if (!Number.isNaN(d.getTime())) {
+                  const pad = (n: number) => String(n).padStart(2, '0');
+                  formattedLocalDateTime = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+                }
+              }
+              return (
+                <>
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider block">
+                      Premiere Date &amp; Time (Local)
+                    </label>
+                    <input
+                      type="datetime-local"
+                      className="w-full bg-neutral-900 border border-neutral-700 text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-amber-500 disabled:opacity-45 disabled:cursor-not-allowed"
+                      disabled={isDateDisabled}
+                      required={premiereEnabled && !form.premiereDateTba && !isCompleted}
+                      value={formattedLocalDateTime}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (!raw) {
+                          setForm({ ...form, premiereDate: undefined });
+                          return;
+                        }
+                        const parsed = new Date(raw);
+                        if (!Number.isNaN(parsed.getTime())) {
+                          setForm({ ...form, premiereDate: parsed.toISOString() });
+                        }
+                      }}
+                    />
+                    {!premiereEnabled ? (
+                      <p className="text-[11px] text-neutral-400">
+                        Premiere disabled. Date and time are not required.
+                      </p>
+                    ) : isCompleted ? (
+                      <p className="text-[11px] text-emerald-400/80">
+                        Premiere completed — historical date preserved without blocking edits.
+                      </p>
+                    ) : form.premiereDateTba ? (
+                      <p className="text-[11px] text-neutral-400">
+                        Marked TBA — date and time are not required.
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-amber-300/80">
+                        Required while Premiere is enabled (enter both date and time).
+                      </p>
+                    )}
+                  </div>
 
-            <label className="flex items-center gap-3">
-              <input 
-                type="checkbox"
-                checked={form.premiereDateTba || false}
-                onChange={(e) => setForm({ ...form, premiereDateTba: e.target.checked })}
-                className="w-4 h-4 rounded bg-neutral-800 border-neutral-600 text-amber-500 focus:ring-amber-500"
-              />
-              <span className="text-sm font-medium text-neutral-300">Premiere Date TBA</span>
-            </label>
+                  <label className={`flex items-center gap-3 ${!premiereEnabled ? 'opacity-50' : ''}`}>
+                    <input
+                      type="checkbox"
+                      disabled={!premiereEnabled}
+                      checked={form.premiereDateTba || false}
+                      onChange={(e) => setForm({ ...form, premiereDateTba: e.target.checked })}
+                      className="w-4 h-4 rounded bg-neutral-800 border-neutral-600 text-amber-500 focus:ring-amber-500 disabled:cursor-not-allowed"
+                    />
+                    <span className="text-sm font-medium text-neutral-300">Premiere Date TBA</span>
+                  </label>
+                </>
+              );
+            })()}
           </div>
         </div>
 

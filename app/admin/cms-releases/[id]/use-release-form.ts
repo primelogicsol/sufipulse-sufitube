@@ -884,6 +884,16 @@ export function useReleaseForm({
       newFieldErrors.durationSeconds = 'Duration is required (click "Fetch Metadata" if not auto-filled)';
     }
 
+    // Premiere date validation: ONLY enforced when Premiere is enabled, not TBA, and not already completed.
+    // Disabled premieres and completed historical premieres never block saving.
+    if (form.premiereEnabled && !form.premiereDateTba && form.premiereStatus !== 'completed') {
+      const rawPremiereDate = String(form.premiereDate || '').trim();
+      const parsedPremiere = rawPremiereDate ? new Date(rawPremiereDate) : null;
+      if (!rawPremiereDate || !parsedPremiere || Number.isNaN(parsedPremiere.getTime())) {
+        newFieldErrors.premiereDate = 'A valid Premiere Date and Time is required while Premiere is enabled (or mark Premiere Date TBA).';
+      }
+    }
+
     if (Object.keys(newFieldErrors).length > 0) {
       setFieldErrors(newFieldErrors);
       
@@ -893,6 +903,7 @@ export function useReleaseForm({
         slug: 'Slug',
         youtubeId: 'YouTube ID',
         durationSeconds: 'Duration',
+        premiereDate: 'Premiere Date & Time',
         status: 'Status',
         format: 'Format'
       };
