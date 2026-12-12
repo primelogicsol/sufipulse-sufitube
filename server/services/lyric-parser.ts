@@ -22,7 +22,7 @@
  *      - Subtitles stop cleanly before Part B.
  */
 
-import { devanagariToRoman } from '@/lib/transliteration';
+import { devanagariToRoman, devanagariToUrdu, sanitizeLyricLine } from '@/lib/transliteration';
 import { FOOTPRINTS_BEHIND_LEXICON } from './footprints-behind-lexicon';
 
 export interface ParsedVocalLine {
@@ -849,9 +849,12 @@ export function parseCanonicalPoemDocument(rawText: string): StructuredPoemDocum
   const elements: ParsedLyricElement[] = [];
   const vocalLines: ParsedVocalLine[] = [];
 
+  const parenSectionRe =
+    /^(?:\*\*)?\(\s*((?:intro|outro|verse|chorus|pre-chorus|hook|bridge|interlude|refrain|solo|instrumental|आग़ाज़|आगाज़|तराना|मुखड़ा|अंतरा|बंद|उरूज|दरमियान|अहद|इख़्तिताम|इख्तिताम|आख़िरी|आखिरी|पुल|آغاز|ترانہ|مکھڑا|بند|عروج|درمیان|عہد|اختتام|آخری)(?:\s+[^)]*)?)\s*\)(?:\*\*)?$/i;
+
   for (let i = 0; i < lines.length; i++) {
     const rawLine = lines[i];
-    const trimmed = rawLine.trim();
+    const trimmed = sanitizeLyricLine(rawLine);
 
     if (!trimmed) continue;
 
@@ -877,8 +880,11 @@ export function parseCanonicalPoemDocument(rawText: string): StructuredPoemDocum
       continue;
     }
 
-    // 3. Performance / Musical Direction: **[...]** or [...]
-    const dirMatch = trimmed.match(/^\*\*\[(.*?)\]\*\*$/) || trimmed.match(/^\[(.*?)\]$/);
+    // 3. Performance / Musical Direction: **[...]**, [...], or (Section)
+    const dirMatch =
+      trimmed.match(/^\*\*\[(.*?)\]\*\*$/) ||
+      trimmed.match(/^\[(.*?)\]$/) ||
+      trimmed.match(parenSectionRe);
     if (dirMatch) {
       currentSection = dirMatch[1].trim();
       elements.push({
@@ -904,7 +910,8 @@ export function parseCanonicalPoemDocument(rawText: string): StructuredPoemDocum
     }
 
     // 5. Performed Vocal Line
-    const cleanLyric = trimmed.replace(/^["“”]/, '').replace(/["“”]$/, '').trim();
+    const cleanLyric = sanitizeLyricLine(trimmed.replace(/^["“”]/, '').replace(/["“”]$/, ''));
+    if (!cleanLyric) continue;
     const vIndex = vocalLines.length + 1;
 
     // Check flagship lexicon for perfect 4-language mapping
@@ -914,16 +921,18 @@ export function parseCanonicalPoemDocument(rawText: string): StructuredPoemDocum
       FOOTPRINTS_BEHIND_LEXICON[cleanLyric] ||
       FOOTPRINTS_BEHIND_LEXICON[cleanLyric.replace(/[,\.?!।]$/, '')];
 
+    const hasArabic = /[\u0600-\u06FF]/.test(cleanLyric);
+    const hasDeva = /[\u0900-\u097F]/.test(cleanLyric);
     const vocalEntry: ParsedVocalLine = {
       vocalIndex: vIndex,
       lineIndex: i,
       section: currentSection,
       speaker: currentSpeaker || 'कोरस',
       text: cleanLyric,
-      urduNastaliq: lex?.urdu,
+      urduNastaliq: lex?.urdu || (hasArabic ? cleanLyric : hasDeva ? devanagariToUrdu(cleanLyric) : undefined),
       englishTranslation: lex?.en,
-      romanUrdu: lex?.rom || devanagariToRoman(cleanLyric),
-      devanagariUrdu: lex?.deva || cleanLyric,
+      romanUrdu: lex?.rom || (hasDeva ? devanagariToRoman(cleanLyric) : undefined),
+      devanagariUrdu: lex?.deva || (hasDeva ? cleanLyric : undefined),
       confidence: lex ? 0.98 : 0.85,
     };
 

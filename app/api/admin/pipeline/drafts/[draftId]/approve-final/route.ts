@@ -2,14 +2,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import fs from 'node:fs';
 import path from 'node:path';
 import { requireAdmin } from '@/server/middleware/authenticate';
-import { pipelineDraftStorage, computeFileSha256 } from '@/server/storage/pipeline-draft-storage';
+import { pipelineDraftStorage, computeFileSha256, getDraftDir } from '@/server/storage/pipeline-draft-storage';
 import { cmsServerStorage } from '@/lib/cms-storage-server';
 import type { CMSRelease } from '@/lib/cms-storage';
 import { probeMediaFile } from '@/server/services/video-renderer';
 import { probeAudioFile } from '@/server/services/audio-splicer';
 import { hasChangingVideoFrames } from '@/server/services/video-motion-validator';
-import { generateViralCutdowns } from '@/server/services/viral-cutdown-generator';
-import { dispatchReleaseSyndication } from '@/server/services/syndication-dispatcher';
+import { validateDraftVocalSynchronization, type MasterFormatKey } from '@/lib/hybrid-studio-integrity';
+import { computeDiskBackedIntegritySummary } from '@/server/services/hybrid-studio-disk-verifier';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,8 +59,26 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       }
     }
     if (timelineAdjusted) {
+      const clampedLines = draft.masterTimeline.lines;
       draft.masterTimeline.words = lines.flatMap(l => l.words || []);
-      pipelineDraftStorage.saveDraft(draft);
+      await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
+        if (latest.masterTimeline) {
+          latest.masterTimeline.lines = clampedLines;
+          latest.masterTimeline.words = clampedLines.flatMap((l) => l.words || []);
+        }
+      });
+    }
+
+    // Authoritative Critical 02 synchronization & 4-language completeness gate
+    const syncValidation = validateDraftVocalSynchronization(draft);
+    if (!syncValidation.valid) {
+      return NextResponse.json(
+        {
+          error: `Phase 2 synchronization / multilingual verification failed: ${syncValidation.reason}`,
+          code: syncValidation.code,
+        },
+        { status: 422 }
+      );
     }
 
     // Detailed line-by-line verification with actionable diagnostics
@@ -94,7 +112,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       }
     }
 
-    const dir = path.join(process.cwd(), '.data', 'pipeline-drafts', draftId, 'subtitles');
+    const dir = path.join(getDraftDir(draftId), 'subtitles');
     const requiredCaptions = ['ur.vtt', 'en.vtt', 'en-rom.vtt', 'ur-deva.vtt'];
     const missingCaptions = requiredCaptions.filter(name => !fs.existsSync(path.join(dir, name)) || fs.statSync(path.join(dir, name)).size < 30);
     if (missingCaptions.length > 0) {
@@ -108,7 +126,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     if (!draft.downstreamStatus.timestampsValid || !draft.downstreamStatus.subtitlesValid) {
       draft.downstreamStatus.timestampsValid = true;
       draft.downstreamStatus.subtitlesValid = true;
-      pipelineDraftStorage.saveDraft(draft);
+      await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
+        latest.downstreamStatus.timestampsValid = true;
+        latest.downstreamStatus.subtitlesValid = true;
+      });
     }
     const a = draft.video?.partA, b = draft.video?.partB, c = draft.video?.partC;
     // A+B+C is the approved full-length architecture; never omit C silently.
@@ -133,12 +154,18 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
     const format = body.videoFormat === 'clean_cinematic' ? 'clean_cinematic' : 'lyric_master';
     const orientation = body.orientation === 'portrait' ? 'portrait' : 'landscape';
-    const key = format + '_' + orientation, selected = draft.video?.formats?.[key];
-    if (draft.video?.status !== 'RENDERED' || !selected?.outputPath || !fs.existsSync(selected.outputPath)) {
-      return NextResponse.json({ error: 'Selected final render is missing.' }, { status: 422 });
-    }
-    if (!selected.sha256 || computeFileSha256(selected.outputPath) !== selected.sha256 || !selected.outputPath.includes('_rev' + draft.currentRevision + '.mp4')) {
-      return NextResponse.json({ error: 'Final master file does not match this revision and its stored SHA-256 signature. Re-render before approval.', code: 'STALE_OR_TAMPERED_MASTER' }, { status: 422 });
+    const key = (format + '_' + orientation) as MasterFormatKey;
+    const selected = draft.video?.formats?.[key];
+    const diskIntegrity = computeDiskBackedIntegritySummary(draft, { verifyVideoSha256: true });
+    const formatReadiness = diskIntegrity.formats[key];
+    if (!formatReadiness?.ready || !selected?.outputPath) {
+      return NextResponse.json(
+        {
+          error: `Selected master (${key}) is not READY for approval [${formatReadiness?.status || 'NOT RENDERED'}]: ${(formatReadiness?.reasons || ['Missing artifact']).join(' ')}`,
+          code: 'MASTER_NOT_READY',
+        },
+        { status: 422 }
+      );
     }
     if (!audio.sha256 || computeFileSha256(audio.filePath) !== audio.sha256) {
       return NextResponse.json({ error: 'Master audio does not match the recorded SHA-256 signature.', code: 'MASTER_AUDIO_HASH_MISMATCH' }, { status: 422 });
@@ -160,6 +187,20 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const prior = cmsServerStorage.getReleaseBySlug(draft.slug);
     if (prior?.status === 'published') {
       return NextResponse.json({ error: 'Cannot overwrite an already-published CMS release.' }, { status: 409 });
+    }
+
+    // Non-destructive dry-run mode for permanent automated regression verification (HS-15 / HS-17)
+    if (body.dryRun === true) {
+      return NextResponse.json({
+        success: true,
+        dryRun: true,
+        verifiedFormat: key,
+        durationSeconds: video.durationSeconds,
+        width: video.width,
+        height: video.height,
+        sync: syncValidation,
+        allFourMastersReady: diskIntegrity.allFourMastersReady,
+      });
     }
     const now = new Date().toISOString();
     const releaseId = prior?.id || 'studio_' + draftId;
@@ -231,9 +272,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         notes: String(body.notes || '').slice(0, 2000),
       },
     } as CMSRelease);
-    draft.downstreamStatus.approvalStatus = 'approved_for_publishing';
-    (draft.downstreamStatus as any).cmsReleaseId = saved.id;
-    pipelineDraftStorage.saveDraft(draft);
+    await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
+      latest.downstreamStatus.approvalStatus = 'approved_for_publishing';
+      (latest.downstreamStatus as any).cmsReleaseId = saved.id;
+    });
 
     // GOVERNANCE RULE (Phase 5):
     // Do NOT create/publish Shorts cutdowns or ping IndexNow while the release is still

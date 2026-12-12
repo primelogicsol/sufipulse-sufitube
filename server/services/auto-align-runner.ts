@@ -3,8 +3,10 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { execFile, spawnSync } from 'node:child_process';
 import { promisify } from 'node:util';
-import { pipelineDraftStorage } from '@/server/storage/pipeline-draft-storage';
+import { pipelineDraftStorage, getDraftDir } from '@/server/storage/pipeline-draft-storage';
 import { generateMultilingualPackage } from '@/server/services/multilingual-pipeline';
+import { hydrateDraftMultilingualLines } from '@/server/services/auto-translation-service';
+import { sanitizeLyricLine } from '@/lib/transliteration';
 import { exportAllSubtitles } from '@/server/services/subtitle-generator';
 import { getFfmpegPath } from '@/server/services/video-renderer';
 
@@ -13,7 +15,7 @@ const running = new Set<string>();
 const ALIGN_LOCK_MAX_AGE_MS = 60 * 60_000;
 
 function alignmentLockPath(draftId: string) {
-  return path.join(process.cwd(), '.data', 'pipeline-drafts', draftId, 'alignment', '.auto-align.lock');
+  return path.join(getDraftDir(draftId), 'alignment', '.auto-align.lock');
 }
 
 function acquireAlignmentLock(draftId: string) {
@@ -51,14 +53,17 @@ export class AutoAlignError extends Error {
  * Speaker and section for every performed lyric line, in the same order the aligner sees them
  * (headings, "**[section | note]**" and "**speaker:**" lines are directions, not sung lines).
  */
+const PAREN_SECTION_META_RE =
+  /^(?:\*\*)?\(\s*((?:intro|outro|verse|chorus|pre-chorus|hook|bridge|interlude|refrain|solo|instrumental|आग़ाज़|आगाज़|तराना|मुखड़ा|अंतरा|बंद|उरूज|दरमियान|अहद|इख़्तिताम|इख्तिताम|आख़िरी|आखिरी|पुल|آغاز|ترانہ|مکھڑا|بند|عروج|درمیان|عہد|اختتام|آخری)(?:\s+[^)]*)?)\s*\)(?:\*\*)?$/i;
+
 export function parseLyricLineMeta(text: string): Array<{ speaker?: string; section?: string }> {
   const out: Array<{ speaker?: string; section?: string }> = [];
   let speaker: string | undefined;
   let section: string | undefined;
   for (const raw of String(text || '').split(/\r?\n/)) {
-    const t = raw.trim();
+    const t = sanitizeLyricLine(raw);
     if (!t || t.startsWith('#')) continue;
-    let m = t.match(/^\*\*\[(.*)\]\*\*$/);
+    let m = t.match(/^\*\*\[(.*)\]\*\*$/) || t.match(PAREN_SECTION_META_RE);
     if (m) { section = m[1].split('|')[0].trim(); continue; }
     m = t.match(/^\*\*(.*):\*\*$/);
     if (m) { speaker = m[1].trim(); continue; }
@@ -81,10 +86,11 @@ export function isAutoAlignRunning(draftId: string) {
 }
 
 function setStatus(draftId: string, status: Record<string, unknown>) {
-  const d = pipelineDraftStorage.getDraft(draftId);
-  if (!d) return;
-  (d as any).alignmentStatus = { ...status, updatedAt: new Date().toISOString() };
-  pipelineDraftStorage.saveDraft(d);
+  try {
+    pipelineDraftStorage.mutateDraftSync(draftId, (d) => {
+      (d as any).alignmentStatus = { ...status, updatedAt: new Date().toISOString() };
+    });
+  } catch {}
 }
 
 /**
@@ -92,7 +98,10 @@ function setStatus(draftId: string, status: Record<string, unknown>) {
  * vocal isolation -> Whisper (large-v3) -> word matching -> timeline + all subtitle tracks.
  * One run per draft at a time.
  */
-export async function runAutoAlignForDraft(draftId: string, options: { model?: string; language?: string | null } = {}) {
+export async function runAutoAlignForDraft(
+  draftId: string,
+  options: { model?: string; language?: string | null; forceRealign?: boolean } = {}
+) {
   if (isAutoAlignRunning(draftId)) {
     throw new AutoAlignError('Auto-sync is already running for this draft.', 409, 'AUTO_ALIGN_RUNNING');
   }
@@ -121,7 +130,10 @@ export async function runAutoAlignForDraft(draftId: string, options: { model?: s
   }
 }
 
-async function alignOnce(draftId: string, options: { model?: string; language?: string | null }) {
+async function alignOnce(
+  draftId: string,
+  options: { model?: string; language?: string | null; forceRealign?: boolean }
+) {
   const draft = pipelineDraftStorage.getDraft(draftId);
   if (!draft) throw new AutoAlignError('Draft not found', 404);
   if (!draft.masterAudio?.filePath || !fs.existsSync(draft.masterAudio.filePath)) {
@@ -135,15 +147,28 @@ async function alignOnce(draftId: string, options: { model?: string; language?: 
   // reuse the existing aligned timeline instead of retranscribing identical audio.
   const existingTimeline: any = draft.masterTimeline;
   const existingLines = existingTimeline?.lines || [];
+  const expectedCanonicalLineCount = parseLyricLineMeta(draft.canonicalLyrics.text).length;
   const existingConfidence = Number(existingTimeline?.validation?.confidenceScore || 0);
   const sameMaster = existingTimeline?.alignedToMasterSha256 === draft.masterAudio.sha256;
-  const hasVerifiedWords = existingLines.some((line: any) => Array.isArray(line.words) && line.words.length > 0);
+  const sameLineCount = expectedCanonicalLineCount > 0 && existingLines.length === expectedCanonicalLineCount;
+  // Critical 02: require EVERY vocal line to have verified word timestamps (never `.some(...)`)
+  const hasVerifiedWords =
+    existingLines.length > 0 &&
+    existingLines
+      .filter((line: any) => !line?.isProductionDirection && String(line?.text || '').trim().length > 0)
+      .every((line: any) => Array.isArray(line.words) && line.words.length > 0);
   const noBoundaryClashes = !Array.isArray(existingTimeline?.validation?.boundaryClashes) ||
     existingTimeline.validation.boundaryClashes.length === 0;
 
-  if (sameMaster && hasVerifiedWords && existingConfidence >= 45 && noBoundaryClashes) {
-    const draftDir = path.join(process.cwd(), '.data', 'pipeline-drafts', draftId);
-    const pkg = generateMultilingualPackage(existingTimeline, draft.canonicalLyrics.text, draft.primaryLanguage);
+  if (!options.forceRealign && sameMaster && sameLineCount && hasVerifiedWords && existingConfidence >= 45 && noBoundaryClashes) {
+    const draftDir = getDraftDir(draftId);
+    await hydrateDraftMultilingualLines(draft);
+    const pkg = generateMultilingualPackage(
+      existingTimeline,
+      draft.canonicalLyrics.text,
+      draft.primaryLanguage,
+      (draft as any).multilingualCache
+    );
 
     pkg.lines.forEach((pl: any, i: number) => {
       const cue: any = existingTimeline.lines[i];
@@ -155,17 +180,24 @@ async function alignOnce(draftId: string, options: { model?: string; language?: 
     });
 
     exportAllSubtitles(pkg, path.join(draftDir, 'subtitles'), { captionMode: (draft.video as any)?.captionMode });
-    draft.downstreamStatus.timestampsValid = true;
-    draft.downstreamStatus.subtitlesValid = true;
-    draft.downstreamStatus.videoValid = false;
-    if (draft.video?.formats) {
-      for (const [k, fmt] of Object.entries(draft.video.formats)) {
-        if (k.startsWith('lyric_master') && fmt && typeof fmt === 'object') {
-          (fmt as any).subtitlesStale = true;
+    const hydratedCache = (draft as any).multilingualCache;
+    await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
+      latest.masterTimeline = existingTimeline;
+      (latest as any).multilingualCache = {
+        ...((latest as any).multilingualCache || {}),
+        ...(hydratedCache || {}),
+      };
+      latest.downstreamStatus.timestampsValid = true;
+      latest.downstreamStatus.subtitlesValid = true;
+      latest.downstreamStatus.videoValid = false;
+      if (latest.video?.formats) {
+        for (const [k, fmt] of Object.entries(latest.video.formats)) {
+          if (k.startsWith('lyric_master') && fmt && typeof fmt === 'object') {
+            (fmt as any).subtitlesStale = true;
+          }
         }
       }
-    }
-    pipelineDraftStorage.saveDraft(draft);
+    });
 
     return {
       engine: 'reused_verified_timeline',
@@ -187,53 +219,79 @@ async function alignOnce(draftId: string, options: { model?: string; language?: 
 
   const lyricsPath = path.join(workDir, 'canonical_lyrics.txt');
   const outputPath = path.join(workDir, 'auto_alignment.json');
-  fs.writeFileSync(lyricsPath, draft.canonicalLyrics.text, 'utf8');
 
-  const python = path.join(process.cwd(), '.venv-align', 'Scripts', 'python.exe');
-  const script = path.join(process.cwd(), 'scripts', 'alignment', 'auto_align.py');
-  if (!fs.existsSync(python)) throw new AutoAlignError('Local alignment environment is not installed.', 503);
-
-  const hasDevanagari = /[\u0900-\u097F]/.test(draft.canonicalLyrics.text);
-  const makeArgs = (modelName: string) => {
-    const args = [script, '--audio', draft.masterAudio!.filePath, '--lyrics', lyricsPath, '--output', outputPath, '--model', modelName];
-    if (options.language) args.push('--language', String(options.language));
-    else if (hasDevanagari) args.push('--language', 'hi');
-    return args;
-  };
-
-  const executeModel = async (modelName: string) => {
-    await run(python, makeArgs(modelName), {
-      cwd: process.cwd(),
-      windowsHide: true,
-      timeout: 45 * 60_000,
-      maxBuffer: 16 * 1024 * 1024,
-      env: { ...process.env, FFMPEG_BIN: getFfmpegPath() },
-    });
-  };
-
-  try {
-    await executeModel(model);
-  } catch (err: any) {
-    if (requestedModel === 'medium') {
-      model = 'small';
-      setStatus(draftId, {
-        state: 'running',
-        message: 'Medium alignment engine stopped unexpectedly. Retrying with the stable small model under the same quality gates…',
-        fallbackModel: model,
-      });
-      try {
-        await executeModel(model);
-      } catch (fallbackErr: any) {
-        const stderr = String(fallbackErr?.stderr || '').trim();
-        const stdout = String(fallbackErr?.stdout || '').trim();
-        const detail = (stderr || stdout || String(fallbackErr?.message || fallbackErr)).slice(-5000);
-        throw new AutoAlignError(`Alignment engine failed after automatic fallback.\n${detail}`, 500, 'ALIGNMENT_ENGINE_FAILED');
+  // Disk-cached alignment fast-path: if `auto_alignment.json` already exists on disk for the exact
+  // same audio duration and canonical line count (e.g. after Reset Phrasing), recover instantly
+  // without re-running 25+ minutes of UVR + Whisper.
+  let reuseDiskAlignment = false;
+  if (fs.existsSync(outputPath)) {
+    try {
+      const cachedAligned = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
+      const expectedLineCount = parseLyricLineMeta(draft.canonicalLyrics.text).length;
+      const durDiff = Math.abs(Number(cachedAligned?.durationSeconds || 0) - Number(draft.masterAudio.durationSeconds || 0));
+      const cachedConf = Number(cachedAligned?.averageMatchConfidence || 0);
+      if (
+        Array.isArray(cachedAligned?.lines) &&
+        cachedAligned.lines.length === expectedLineCount &&
+        expectedLineCount > 0 &&
+        durDiff <= 1.0 &&
+        cachedConf >= 0.45 &&
+        (!existingTimeline?.alignedToMasterSha256 || sameMaster)
+      ) {
+        reuseDiskAlignment = true;
       }
-    } else {
-      const stderr = String(err?.stderr || '').trim();
-      const stdout = String(err?.stdout || '').trim();
-      const detail = (stderr || stdout || String(err?.message || err)).slice(-5000);
-      throw new AutoAlignError(`Alignment engine failed.\n${detail}`, 500, 'ALIGNMENT_ENGINE_FAILED');
+    } catch {}
+  }
+
+  if (!reuseDiskAlignment) {
+    fs.writeFileSync(lyricsPath, draft.canonicalLyrics.text, 'utf8');
+
+    const python = path.join(process.cwd(), '.venv-align', 'Scripts', 'python.exe');
+    const script = path.join(process.cwd(), 'scripts', 'alignment', 'auto_align.py');
+    if (!fs.existsSync(python)) throw new AutoAlignError('Local alignment environment is not installed.', 503);
+
+    const hasDevanagari = /[\u0900-\u097F]/.test(draft.canonicalLyrics.text);
+    const makeArgs = (modelName: string) => {
+      const args = [script, '--audio', draft.masterAudio!.filePath, '--lyrics', lyricsPath, '--output', outputPath, '--model', modelName];
+      if (options.language) args.push('--language', String(options.language));
+      else if (hasDevanagari) args.push('--language', 'hi');
+      return args;
+    };
+
+    const executeModel = async (modelName: string) => {
+      await run(python, makeArgs(modelName), {
+        cwd: process.cwd(),
+        windowsHide: true,
+        timeout: 45 * 60_000,
+        maxBuffer: 16 * 1024 * 1024,
+        env: { ...process.env, FFMPEG_BIN: getFfmpegPath() },
+      });
+    };
+
+    try {
+      await executeModel(model);
+    } catch (err: any) {
+      if (requestedModel === 'medium') {
+        model = 'small';
+        setStatus(draftId, {
+          state: 'running',
+          message: 'Medium alignment engine stopped unexpectedly. Retrying with the stable small model under the same quality gates…',
+          fallbackModel: model,
+        });
+        try {
+          await executeModel(model);
+        } catch (fallbackErr: any) {
+          const stderr = String(fallbackErr?.stderr || '').trim();
+          const stdout = String(fallbackErr?.stdout || '').trim();
+          const detail = (stderr || stdout || String(fallbackErr?.message || fallbackErr)).slice(-5000);
+          throw new AutoAlignError(`Alignment engine failed after automatic fallback.\n${detail}`, 500, 'ALIGNMENT_ENGINE_FAILED');
+        }
+      } else {
+        const stderr = String(err?.stderr || '').trim();
+        const stdout = String(err?.stdout || '').trim();
+        const detail = (stderr || stdout || String(err?.message || err)).slice(-5000);
+        throw new AutoAlignError(`Alignment engine failed.\n${detail}`, 500, 'ALIGNMENT_ENGINE_FAILED');
+      }
     }
   }
 
@@ -270,7 +328,7 @@ async function alignOnce(draftId: string, options: { model?: string; language?: 
     section: lineMeta[Number(l.sourceLineIndex ?? idx)]?.section,
     startSeconds: Number(l.startSeconds),
     endSeconds: Number(l.endSeconds),
-    text: String(l.text || '').trim(),
+    text: sanitizeLyricLine(l.text),
     confidence: Number(l.confidence || 0),
     isProductionDirection: false,
     words: Array.isArray(l.words) ? l.words.map((w: any) => {
@@ -282,7 +340,7 @@ async function alignOnce(draftId: string, options: { model?: string; language?: 
         wEnd = Math.min(lineEnd, Number((wStart + 0.05).toFixed(2)));
       }
       return {
-        text: String(w.text || '').trim(),
+        text: sanitizeLyricLine(w.text),
         startSeconds: Number(wStart.toFixed(2)),
         endSeconds: Number(wEnd.toFixed(2)),
         sourceVariantId: fresh.activeVariantId || 'primary',
@@ -445,7 +503,13 @@ function snapLinesToAcousticVocalOnsets(workDir: string, lines: any[]) {
     alignedToMasterSha256: fresh.masterAudio!.sha256,
   } as any;
 
-  const pkg = generateMultilingualPackage(fresh.masterTimeline!, fresh.canonicalLyrics.text, fresh.primaryLanguage);
+  await hydrateDraftMultilingualLines(fresh);
+  const pkg = generateMultilingualPackage(
+    fresh.masterTimeline!,
+    fresh.canonicalLyrics.text,
+    fresh.primaryLanguage,
+    (fresh as any).multilingualCache
+  );
   // Store the four script versions on each cue so every language tab in the editor shows its own text.
   pkg.lines.forEach((pl: any, i: number) => {
     const cue: any = fresh.masterTimeline!.lines[i];
@@ -456,18 +520,26 @@ function snapLinesToAcousticVocalOnsets(workDir: string, lines: any[]) {
     cue.devanagariUrdu = pl.devanagariUrdu || cue.text;
   });
   exportAllSubtitles(pkg, path.join(draftDir, 'subtitles'), { captionMode: (fresh.video as any)?.captionMode });
+  const newTimeline = fresh.masterTimeline!;
+  const newCache = (fresh as any).multilingualCache;
 
-  fresh.downstreamStatus.timestampsValid = true;
-  fresh.downstreamStatus.subtitlesValid = true;
-  fresh.downstreamStatus.videoValid = false;
-  if (fresh.video?.formats) {
-    for (const [k, fmt] of Object.entries(fresh.video.formats)) {
-      if (k.startsWith('lyric_master') && fmt && typeof fmt === 'object') {
-        (fmt as any).subtitlesStale = true;
+  await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
+    latest.masterTimeline = newTimeline;
+    (latest as any).multilingualCache = {
+      ...((latest as any).multilingualCache || {}),
+      ...(newCache || {}),
+    };
+    latest.downstreamStatus.timestampsValid = true;
+    latest.downstreamStatus.subtitlesValid = true;
+    latest.downstreamStatus.videoValid = false;
+    if (latest.video?.formats) {
+      for (const [k, fmt] of Object.entries(latest.video.formats)) {
+        if (k.startsWith('lyric_master') && fmt && typeof fmt === 'object') {
+          (fmt as any).subtitlesStale = true;
+        }
       }
     }
-  }
-  pipelineDraftStorage.saveDraft(fresh);
+  });
 
   return {
     engine: aligned.engine,

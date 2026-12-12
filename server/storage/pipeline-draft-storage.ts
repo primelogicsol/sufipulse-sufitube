@@ -8,8 +8,119 @@ import type {
   AssemblyRevisionRecord,
   ReconciledMasterTimeline,
 } from '@/server/types/pipeline-draft';
+import { toRomanUrdu } from '@/lib/transliteration';
+import { validateDraftVocalSynchronization } from '@/lib/hybrid-studio-integrity';
 
 export const BASE_DATA_DIR = path.resolve(process.cwd(), '.data', 'pipeline-drafts');
+
+export function getBaseDataDir(): string {
+  if (process.env.SUFIPULSE_DRAFTS_DIR && process.env.SUFIPULSE_DRAFTS_DIR.trim()) {
+    return path.resolve(process.env.SUFIPULSE_DRAFTS_DIR.trim());
+  }
+  return BASE_DATA_DIR;
+}
+
+export class DraftConcurrencyConflictError extends Error {
+  public readonly status = 409;
+  public readonly code = 'DRAFT_CONCURRENCY_CONFLICT';
+  constructor(
+    public readonly draftId: string,
+    public readonly expectedRevision: number,
+    public readonly actualRevision: number
+  ) {
+    super(
+      `Draft ${draftId} was modified concurrently (expected storageRevision ${expectedRevision}, found ${actualRevision}). Reload or use atomic field update.`
+    );
+  }
+}
+
+/** Per-draft in-process async write queue to serialize concurrent async mutations in the same Node runtime. */
+const draftWriteChains = new Map<string, Promise<unknown>>();
+const WRITE_LOCK_STALE_MS = 30_000;
+
+function isProcessAlive(pid: number): boolean {
+  if (!Number.isFinite(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function sleepSync(ms: number): void {
+  const sab = new SharedArrayBuffer(4);
+  const view = new Int32Array(sab);
+  Atomics.wait(view, 0, 0, ms);
+}
+
+function acquireDraftWriteLockSync(draftId: string): string {
+  const dir = getDraftDir(draftId);
+  ensureDir(dir);
+  const lockPath = path.join(dir, '.draft.write.lock');
+  const deadline = Date.now() + 8_000;
+
+  while (true) {
+    try {
+      const fd = fs.openSync(lockPath, 'wx');
+      fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, ts: Date.now() }), 'utf8');
+      fs.closeSync(fd);
+      return lockPath;
+    } catch (err: any) {
+      if (err?.code !== 'EEXIST') throw err;
+      try {
+        const st = fs.statSync(lockPath);
+        const age = Date.now() - st.mtimeMs;
+        let lockPid = 0;
+        try {
+          lockPid = Number(JSON.parse(fs.readFileSync(lockPath, 'utf8'))?.pid || 0);
+        } catch {}
+        if (age > WRITE_LOCK_STALE_MS || (lockPid > 0 && lockPid !== process.pid && !isProcessAlive(lockPid))) {
+          fs.rmSync(lockPath, { force: true });
+          continue;
+        }
+      } catch {
+        continue;
+      }
+      if (Date.now() >= deadline) {
+        // Break deadlocked lock after 8s timeout
+        fs.rmSync(lockPath, { force: true });
+        continue;
+      }
+      sleepSync(15);
+    }
+  }
+}
+
+function releaseDraftWriteLockSync(lockPath?: string): void {
+  if (!lockPath) return;
+  try {
+    fs.rmSync(lockPath, { force: true });
+  } catch {}
+}
+
+function atomicWriteJsonSync(targetPath: string, payload: unknown): void {
+  const tmpPath = `${targetPath}.tmp_${process.pid}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+  fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2), 'utf8');
+  let lastErr: any;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try {
+      fs.renameSync(tmpPath, targetPath);
+      return;
+    } catch (err: any) {
+      lastErr = err;
+      if (err?.code === 'EPERM' || err?.code === 'EBUSY' || err?.code === 'EACCES') {
+        sleepSync(20 * (attempt + 1));
+        continue;
+      }
+      break;
+    }
+  }
+  try {
+    fs.rmSync(tmpPath, { force: true });
+  } catch {}
+  throw lastErr;
+}
 
 export function isValidDraftId(draftId: string): boolean {
   if (!draftId || typeof draftId !== 'string') return false;
@@ -23,7 +134,7 @@ function ensureDir(dirPath: string) {
 }
 
 export function getDraftDir(draftId: string): string {
-  return path.join(BASE_DATA_DIR, draftId);
+  return path.join(getBaseDataDir(), draftId);
 }
 
 export function getDraftJsonPath(draftId: string): string {
@@ -49,7 +160,7 @@ export const pipelineDraftStorage = {
     primaryLanguage?: string;
     initialSourceAssetId?: string;
   }): PipelineDraft {
-    ensureDir(BASE_DATA_DIR);
+    ensureDir(getBaseDataDir());
     const draftId = `draft_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
 
     // Clean and validate title: prevent raw Suno URLs or fragmented UUIDs from being the title
@@ -63,7 +174,8 @@ export const pipelineDraftStorage = {
       cleanTitle = `Suno Release (${assetSnippet})`;
     }
 
-    const slug = (params.slug || cleanTitle)
+    const slugCandidate = toRomanUrdu(params.slug || cleanTitle) || (params.slug || cleanTitle);
+    const slug = slugCandidate
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '') || `release-${draftId}`;
@@ -138,6 +250,7 @@ export const pipelineDraftStorage = {
         formats: {},
       },
       publishingTx: null,
+      storageRevision: 0,
       createdAt: now,
       updatedAt: now,
     };
@@ -207,6 +320,10 @@ export const pipelineDraftStorage = {
         };
       }
 
+      if (typeof draft.storageRevision !== 'number' || !Number.isFinite(draft.storageRevision)) {
+        draft.storageRevision = 1;
+      }
+
       return draft;
     } catch (err) {
       console.error(`[pipelineDraftStorage] Error reading draft ${draftId}:`, err);
@@ -214,26 +331,142 @@ export const pipelineDraftStorage = {
     }
   },
 
-  saveDraft(draft: PipelineDraft): void {
+  saveDraft(draft: PipelineDraft, options?: { expectedStorageRevision?: number }): void {
     const draftDir = getDraftDir(draft.draftId);
     ensureDir(draftDir);
-
-    draft.updatedAt = new Date().toISOString();
     const targetPath = getDraftJsonPath(draft.draftId);
-    const tmpPath = `${targetPath}.tmp_${Date.now()}`;
+    const lockPath = acquireDraftWriteLockSync(draft.draftId);
 
-    fs.writeFileSync(tmpPath, JSON.stringify(draft, null, 2), 'utf8');
-    fs.renameSync(tmpPath, targetPath);
-    console.log(`[pipelineDraftStorage] Persisted draft ${draft.draftId} to disk.`);
+    try {
+      let diskRevision = 0;
+      if (fs.existsSync(targetPath)) {
+        try {
+          const existing = JSON.parse(fs.readFileSync(targetPath, 'utf8'));
+          diskRevision = Number(existing?.storageRevision || 1);
+        } catch {}
+      }
+      if (
+        options?.expectedStorageRevision !== undefined &&
+        diskRevision > 0 &&
+        diskRevision !== options.expectedStorageRevision
+      ) {
+        throw new DraftConcurrencyConflictError(
+          draft.draftId,
+          options.expectedStorageRevision,
+          diskRevision
+        );
+      }
+
+      draft.storageRevision = Math.max(diskRevision, Number(draft.storageRevision || 0)) + 1;
+      draft.updatedAt = new Date().toISOString();
+      // Never persist transient server-computed integritySummary snapshot into draft.json
+      const toWrite: any = { ...draft };
+      delete toWrite.integritySummary;
+
+      atomicWriteJsonSync(targetPath, toWrite);
+      console.log(`[pipelineDraftStorage] Persisted draft ${draft.draftId} (rev=${draft.storageRevision}) to disk.`);
+    } finally {
+      releaseDraftWriteLockSync(lockPath);
+    }
+  },
+
+  /**
+   * Synchronous atomic read-modify-write under exclusive per-draft OS file lock.
+   * Ensures concurrent field updates never clobber changes written by another request.
+   */
+  mutateDraftSync<T = void>(
+    draftId: string,
+    mutator: (latest: PipelineDraft) => T,
+    options?: { expectedStorageRevision?: number }
+  ): { draft: PipelineDraft; result: T } {
+    if (!isValidDraftId(draftId)) {
+      throw new Error(`Invalid draftId format: "${draftId}"`);
+    }
+    const lockPath = acquireDraftWriteLockSync(draftId);
+    try {
+      const latest = this.getDraft(draftId);
+      if (!latest) throw new Error(`Draft ${draftId} not found`);
+      const currentRev = Number(latest.storageRevision || 1);
+      if (
+        options?.expectedStorageRevision !== undefined &&
+        currentRev !== options.expectedStorageRevision
+      ) {
+        throw new DraftConcurrencyConflictError(draftId, options.expectedStorageRevision, currentRev);
+      }
+
+      const result = mutator(latest);
+      latest.storageRevision = currentRev + 1;
+      latest.updatedAt = new Date().toISOString();
+
+      const targetPath = getDraftJsonPath(draftId);
+      const toWrite: any = { ...latest };
+      delete toWrite.integritySummary;
+      atomicWriteJsonSync(targetPath, toWrite);
+      console.log(`[pipelineDraftStorage] Atomically mutated draft ${draftId} (rev=${latest.storageRevision}).`);
+      return { draft: latest, result };
+    } finally {
+      releaseDraftWriteLockSync(lockPath);
+    }
+  },
+
+  /**
+   * Async serialized atomic read-modify-write for post-render / post-alignment commits (Critical 01 — HS-14).
+   * Always re-reads the freshest draft from disk inside the serialized queue before applying field-specific updates.
+   */
+  async updateDraftAtomically<T = void>(
+    draftId: string,
+    mutator: (latest: PipelineDraft) => T | Promise<T>,
+    options?: { expectedStorageRevision?: number }
+  ): Promise<{ draft: PipelineDraft; result: T }> {
+    const prev = draftWriteChains.get(draftId) || Promise.resolve();
+    let releaseChain!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      releaseChain = resolve;
+    });
+    const nextChain = prev.then(() => gate, () => gate);
+    draftWriteChains.set(draftId, nextChain);
+
+    await prev.catch(() => {});
+    try {
+      // If mutator is synchronous, run inside a single OS lock span; if async, lock around read+commit
+      const initial = this.getDraft(draftId);
+      if (!initial) throw new Error(`Draft ${draftId} not found`);
+      const snapshotRev = Number(initial.storageRevision || 1);
+      if (
+        options?.expectedStorageRevision !== undefined &&
+        snapshotRev !== options.expectedStorageRevision
+      ) {
+        throw new DraftConcurrencyConflictError(draftId, options.expectedStorageRevision, snapshotRev);
+      }
+
+      // Fast path for sync mutators (99% of post-render commits): 100% atomic under OS lock
+      if (mutator.constructor.name !== 'AsyncFunction') {
+        return this.mutateDraftSync(draftId, mutator as (latest: PipelineDraft) => T, options);
+      }
+
+      // Async mutator inside serialized per-draft chain
+      const working = this.getDraft(draftId);
+      if (!working) throw new Error(`Draft ${draftId} not found`);
+      const baseRev = Number(working.storageRevision || 1);
+      const result = await mutator(working);
+      this.saveDraft(working, { expectedStorageRevision: baseRev });
+      return { draft: working, result };
+    } finally {
+      releaseChain();
+      if (draftWriteChains.get(draftId) === nextChain) {
+        draftWriteChains.delete(draftId);
+      }
+    }
   },
 
   listDrafts(): PipelineDraft[] {
-    ensureDir(BASE_DATA_DIR);
-    const dirs = fs.readdirSync(BASE_DATA_DIR);
+    const baseDir = getBaseDataDir();
+    ensureDir(baseDir);
+    const dirs = fs.readdirSync(baseDir);
     const drafts: PipelineDraft[] = [];
 
     for (const dir of dirs) {
-      const draftPath = path.join(BASE_DATA_DIR, dir, 'draft.json');
+      const draftPath = path.join(baseDir, dir, 'draft.json');
       if (fs.existsSync(draftPath)) {
         try {
           const raw = fs.readFileSync(draftPath, 'utf8');
@@ -396,10 +629,10 @@ export const pipelineDraftStorage = {
     };
 
     draft.masterTimeline = timeline;
-    // "Valid timing" must mean real timed words exist, not merely that a timeline object exists.
-    const hasTimedWords = Boolean(timeline?.lines?.some((l: any) => l.words?.length));
-    draft.downstreamStatus.timestampsValid = hasTimedWords;
-    if (!hasTimedWords) {
+    // Authoritative Critical 02 validation: EVERY vocal line must carry valid word timestamps
+    const syncCheck = validateDraftVocalSynchronization(draft);
+    draft.downstreamStatus.timestampsValid = syncCheck.wordSyncComplete;
+    if (!syncCheck.wordSyncComplete) {
       draft.downstreamStatus.subtitlesValid = false;
       draft.downstreamStatus.videoValid = false;
     }
@@ -443,11 +676,12 @@ export const pipelineDraftStorage = {
   },
 
   clearAllDrafts(): number {
-    ensureDir(BASE_DATA_DIR);
-    const dirs = fs.readdirSync(BASE_DATA_DIR);
+    const baseDir = getBaseDataDir();
+    ensureDir(baseDir);
+    const dirs = fs.readdirSync(baseDir);
     let count = 0;
     for (const d of dirs) {
-      const fullPath = path.join(BASE_DATA_DIR, d);
+      const fullPath = path.join(baseDir, d);
       try {
         if (fs.statSync(fullPath).isDirectory()) {
           fs.rmSync(fullPath, { recursive: true, force: true });

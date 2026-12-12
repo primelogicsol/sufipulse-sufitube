@@ -63,6 +63,12 @@ function cleanLyrics(raw: string): string {
   if (artifactIndex !== -1) {
     lyrics = lyrics.slice(0, artifactIndex).trim();
   }
+  // Strip Markdown hard-break trailing backslashes (`\`) emitted by Suno's rich-text prompt serializer
+  lyrics = lyrics
+    .split('\n')
+    .map((line) => line.replace(/\\+\s*$/, '').trimEnd())
+    .join('\n')
+    .trim();
   return lyrics;
 }
 

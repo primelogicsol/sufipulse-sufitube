@@ -82,26 +82,27 @@ export async function POST(
 
     const body = await request.json().catch(() => ({}));
 
-    // Action: Save Preferences without rendering
+    // Action: Save Preferences without rendering (atomic field-only update)
     if (body.action === 'save_preferences') {
-      if (!draft.video) {
-        draft.video = {
-          status: 'PENDING',
-          renderedAt: new Date().toISOString(),
-          formats: {},
-        };
-      }
-      if (body.format && ['lyric_master', 'clean_cinematic'].includes(body.format)) {
-        draft.video.activeFormat = body.format;
-      }
-      if (body.orientation && ['landscape', 'portrait'].includes(body.orientation)) {
-        draft.video.activeOrientation = body.orientation;
-      }
-      pipelineDraftStorage.saveDraft(draft);
+      const { draft: updatedPrefs } = pipelineDraftStorage.mutateDraftSync(draftId, (latest) => {
+        if (!latest.video) {
+          latest.video = {
+            status: 'PENDING',
+            renderedAt: new Date().toISOString(),
+            formats: {},
+          };
+        }
+        if (body.format && ['lyric_master', 'clean_cinematic'].includes(body.format)) {
+          latest.video.activeFormat = body.format;
+        }
+        if (body.orientation && ['landscape', 'portrait'].includes(body.orientation)) {
+          latest.video.activeOrientation = body.orientation;
+        }
+      });
       return NextResponse.json({
         success: true,
-        activeFormat: draft.video.activeFormat,
-        activeOrientation: draft.video.activeOrientation,
+        activeFormat: updatedPrefs.video?.activeFormat,
+        activeOrientation: updatedPrefs.video?.activeOrientation,
       });
     }
 

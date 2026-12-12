@@ -32,7 +32,12 @@ import {
   Music2,
   Network,
   Database,
-  Sparkles
+  Sparkles,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -239,6 +244,8 @@ const getRoleLabel = (role: string) => {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
+const SIDEBAR_STORAGE_KEY = 'sufipulse_admin_sidebar_pref_v1';
+
 export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -249,8 +256,89 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const [pendingYoutubeReleaseCount, setPendingYoutubeReleaseCount] = useState(0);
   const bellRef = useRef<HTMLDivElement>(null);
 
+  // Responsive, collapsible & persisted sidebar state
+  // null = follow viewport responsive default (>=1440 expanded, 1024-1439 64px rail, <1024 hidden drawer)
+  const [sidebarPref, setSidebarPref] = useState<'expanded' | 'collapsed' | null>(null);
+  const [viewportWidth, setViewportWidth] = useState<number>(1440);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>({});
+  const [railTooltip, setRailTooltip] = useState<{ label: string; section: string; badge?: number; top: number } | null>(null);
+  const hamburgerBtnRef = useRef<HTMLButtonElement>(null);
+  const drawerCloseBtnRef = useRef<HTMLButtonElement>(null);
+
   const navigationSections = getNavigationForRole(user?.role || '');
   const navigationLinks = navigationSections.flatMap((section) => section.links);
+
+  // Hydrate persisted desktop sidebar preference & track viewport tier without remounting children
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
+      if (saved === 'expanded' || saved === 'collapsed') {
+        setSidebarPref(saved);
+      }
+    } catch {}
+
+    const updateWidth = () => {
+      const w = window.innerWidth;
+      setViewportWidth(w);
+      if (w >= 1024) {
+        setMobileNavOpen(false);
+      }
+    };
+    updateWidth();
+    window.addEventListener('resize', updateWidth);
+    return () => window.removeEventListener('resize', updateWidth);
+  }, []);
+
+  const isMobileViewport = viewportWidth < 1024;
+  const isRailCollapsed =
+    !isMobileViewport &&
+    (sidebarPref === 'collapsed' || (sidebarPref === null && viewportWidth >= 1024 && viewportWidth < 1440));
+
+  const handleToggleDesktopSidebar = () => {
+    const next: 'expanded' | 'collapsed' = isRailCollapsed ? 'expanded' : 'collapsed';
+    setSidebarPref(next);
+    setRailTooltip(null);
+    try {
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, next);
+    } catch {}
+  };
+
+  // Automatically close mobile overlay drawer whenever the active route changes
+  useEffect(() => {
+    setMobileNavOpen(false);
+    setRailTooltip(null);
+  }, [pathname]);
+
+  // Accessible keyboard controls: Escape closes mobile drawer (returning focus), Ctrl+\ toggles desktop rail
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && mobileNavOpen) {
+        e.preventDefault();
+        setMobileNavOpen(false);
+        hamburgerBtnRef.current?.focus();
+      } else if ((e.ctrlKey || e.metaKey) && e.key === '\\') {
+        e.preventDefault();
+        if (window.innerWidth >= 1024) {
+          handleToggleDesktopSidebar();
+        } else {
+          setMobileNavOpen((prev) => !prev);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mobileNavOpen, isRailCollapsed]);
+
+  // Focus close button when mobile overlay drawer opens
+  useEffect(() => {
+    if (mobileNavOpen) {
+      requestAnimationFrame(() => {
+        drawerCloseBtnRef.current?.focus();
+      });
+    }
+  }, [mobileNavOpen]);
 
   const loadAdminNotifications = () => {
     if (ADMIN_ROLES.includes(user?.role || '')) {
@@ -402,81 +490,255 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     return pathname === purePath || pathname.startsWith(`${purePath}/`);
   };
 
+  // Automatically expand whichever navigation section contains the active route
+  useEffect(() => {
+    if (!pathname) return;
+    const activeSection = navigationSections.find((sec) => sec.links.some((l) => isActive(l.path)));
+    if (activeSection) {
+      setCollapsedSections((prev) =>
+        prev[activeSection.title] ? { ...prev, [activeSection.title]: false } : prev
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname, user?.role]);
+
+  const toggleSection = (title: string) => {
+    setCollapsedSections((prev) => ({ ...prev, [title]: !prev[title] }));
+  };
+
   return (
-    <div className="dashboard-container">
+    <div
+      className="dashboard-container"
+      data-sidebar-mode={sidebarPref ?? undefined}
+      data-mobile-open={mobileNavOpen ? 'true' : 'false'}
+    >
+      {/* Mobile / Tablet Overlay Scrim (< 1024px) */}
+      <div
+        className="dashboard-sidebar-backdrop"
+        aria-hidden="true"
+        onClick={() => setMobileNavOpen(false)}
+      />
+
       {/* Sidebar */}
-      <aside className="dashboard-sidebar">
-        <div className="p-6 border-b border-[var(--dash-border)]">
-          <Link href="/" title="Back to SufiPulse website" className="flex items-center gap-3 mb-3 hover:opacity-80 transition-opacity">
-            <Image
-              src="/sufipulse-logo-v5.png"
-              alt="SufiPulse"
-              width={40}
-              height={40}
-              className="rounded-lg shrink-0"
-            />
-            <span className="text-sm font-bold text-[var(--dash-text-primary)] leading-tight">SufiPulse</span>
-          </Link>
-          <div className="flex items-center gap-2 mt-1">
+      <aside
+        id="dashboard-sidebar"
+        aria-label="Administrative navigation"
+        role={isMobileViewport && mobileNavOpen ? 'dialog' : undefined}
+        aria-modal={isMobileViewport && mobileNavOpen ? true : undefined}
+        className="dashboard-sidebar"
+      >
+        <div className="dashboard-sidebar-header flex flex-col gap-2.5 p-4 border-b border-[var(--dash-border)]">
+          <div className="flex items-center justify-between gap-2 w-full">
+            <Link
+              href="/"
+              title="Back to SufiPulse website"
+              className="flex items-center gap-2.5 min-w-0 hover:opacity-80 transition-opacity"
+            >
+              <Image
+                src="/sufipulse-logo-v5.png"
+                alt="SufiPulse"
+                width={36}
+                height={36}
+                className="rounded-lg shrink-0"
+              />
+              <span className="dashboard-rail-hide text-sm font-bold text-[var(--dash-text-primary)] leading-tight truncate">
+                SufiPulse
+              </span>
+            </Link>
+
+            {/* Desktop / Laptop Expand & Collapse Rail Button (>= 1024px) */}
+            <button
+              type="button"
+              onClick={handleToggleDesktopSidebar}
+              aria-expanded={!isRailCollapsed}
+              aria-controls="dashboard-sidebar-nav"
+              aria-label={isRailCollapsed ? 'Expand navigation sidebar (Ctrl+\\)' : 'Collapse navigation sidebar to icon rail (Ctrl+\\)'}
+              title={isRailCollapsed ? 'Expand sidebar (Ctrl+\\)' : 'Collapse sidebar (Ctrl+\\)'}
+              className="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-lg text-[var(--dash-text-secondary)] hover:text-[var(--dash-accent)] hover:bg-white/5 border border-white/10 transition-colors shrink-0 focus-visible:ring-2 focus-visible:ring-[var(--dash-accent)]"
+            >
+              {isRailCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+            </button>
+
+            {/* Mobile / Tablet Drawer Close Button (< 1024px) */}
+            <button
+              ref={drawerCloseBtnRef}
+              type="button"
+              onClick={() => {
+                setMobileNavOpen(false);
+                hamburgerBtnRef.current?.focus();
+              }}
+              aria-label="Close navigation menu"
+              className="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-lg text-[var(--dash-text-secondary)] hover:text-white hover:bg-white/10 border border-white/10 transition-colors shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="dashboard-rail-hide flex items-center gap-2">
             {ADMIN_ROLES.includes(user?.role || '') ? (
-              <Shield className="w-4 h-4 text-[var(--dash-accent)]" />
+              <Shield className="w-4 h-4 text-[var(--dash-accent)] shrink-0" />
             ) : (
-              <UserIcon className="w-4 h-4 text-[var(--dash-accent)]" />
+              <UserIcon className="w-4 h-4 text-[var(--dash-accent)] shrink-0" />
             )}
-            <div>
-              <p className="text-xs font-semibold text-[var(--dash-text-primary)]">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-[var(--dash-text-primary)] truncate">
                 {ADMIN_ROLES.includes(user?.role || '') ? 'Portal Governance' : 'Contributor Hub'}
               </p>
-              <p className="text-[10px] text-[var(--dash-text-muted)] uppercase tracking-wider font-bold">
+              <p className="text-[10px] text-[var(--dash-text-muted)] uppercase tracking-wider font-bold truncate">
                 {ADMIN_ROLES.includes(user?.role || '') ? 'Majlis-e-Intizamiya' : 'Institutional Registry'}
               </p>
             </div>
           </div>
         </div>
 
-        <nav className="dashboard-sidebar-nav py-4">
-          {navigationSections.map((section) => (
-            <div key={section.title} className="mb-4">
-              <p className="px-6 pb-1 text-[10px] uppercase tracking-wider text-[var(--dash-text-muted)]">
-                {section.title}
-              </p>
-              {section.links.map((link) => {
-                const Icon = link.icon;
-                return (
-                  <Link
-                    key={link.path}
-                    href={link.path}
-                    className={`dashboard-sidebar-link ${isActive(link.path) ? 'active' : ''}`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    <span>{link.label}</span>
-                    {link.path === '/admin/youtube-release-candidates' && pendingYoutubeReleaseCount > 0 && (
-                      <span
-                        className="ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-amber-400 text-black text-[10px] font-bold flex items-center justify-center"
-                        aria-label={`${pendingYoutubeReleaseCount} pending YouTube release approvals`}
+        <nav
+          id="dashboard-sidebar-nav"
+          className="dashboard-sidebar-nav py-3"
+          onScroll={() => { if (railTooltip) setRailTooltip(null); }}
+        >
+          {navigationSections.map((section, secIdx) => {
+            const hasActiveChild = section.links.some((l) => isActive(l.path));
+            const sectionCollapsed = !isRailCollapsed && !isMobileViewport && Boolean(collapsedSections[section.title]) && !hasActiveChild;
+
+            return (
+              <div key={section.title} className="mb-3">
+                {secIdx > 0 && <div className="dashboard-rail-divider" aria-hidden="true" />}
+                <button
+                  type="button"
+                  onClick={() => toggleSection(section.title)}
+                  aria-expanded={!sectionCollapsed}
+                  className="dashboard-rail-hide w-full px-5 pb-1.5 pt-1 flex items-center justify-between text-left text-[10px] font-semibold uppercase tracking-wider text-[var(--dash-text-muted)] hover:text-[var(--dash-text-secondary)] transition-colors"
+                >
+                  <span className="truncate">{section.title}</span>
+                  {sectionCollapsed ? (
+                    <ChevronRight className="w-3 h-3 shrink-0 opacity-70" />
+                  ) : (
+                    <ChevronDown className="w-3 h-3 shrink-0 opacity-70" />
+                  )}
+                </button>
+
+                {!sectionCollapsed &&
+                  section.links.map((link) => {
+                    const Icon = link.icon;
+                    const active = isActive(link.path);
+                    const badgeCount =
+                      link.path === '/admin/youtube-release-candidates' && pendingYoutubeReleaseCount > 0
+                        ? pendingYoutubeReleaseCount
+                        : 0;
+
+                    const showTooltip = (el: HTMLElement) => {
+                      if (!isRailCollapsed) return;
+                      const rect = el.getBoundingClientRect();
+                      setRailTooltip({
+                        label: link.label,
+                        section: section.title,
+                        badge: badgeCount || undefined,
+                        top: Math.round(rect.top + rect.height / 2),
+                      });
+                    };
+
+                    return (
+                      <Link
+                        key={link.path}
+                        href={link.path}
+                        title={isRailCollapsed ? link.label : undefined}
+                        aria-label={link.label}
+                        aria-current={active ? 'page' : undefined}
+                        onClick={() => {
+                          if (isMobileViewport) setMobileNavOpen(false);
+                          setRailTooltip(null);
+                        }}
+                        onMouseEnter={(e) => showTooltip(e.currentTarget)}
+                        onMouseLeave={() => setRailTooltip((prev) => (prev?.label === link.label ? null : prev))}
+                        onFocus={(e) => showTooltip(e.currentTarget)}
+                        onBlur={() => setRailTooltip((prev) => (prev?.label === link.label ? null : prev))}
+                        className={`dashboard-sidebar-link ${active ? 'active' : ''}`}
                       >
-                        {pendingYoutubeReleaseCount > 99 ? '99+' : pendingYoutubeReleaseCount}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
-            </div>
-          ))}
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span className="dashboard-rail-hide truncate">{link.label}</span>
+                        {badgeCount > 0 && (
+                          <>
+                            <span
+                              className="dashboard-rail-hide ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-amber-400 text-black text-[10px] font-bold flex items-center justify-center shrink-0"
+                              aria-label={`${badgeCount} pending YouTube release approvals`}
+                            >
+                              {badgeCount > 99 ? '99+' : badgeCount}
+                            </span>
+                            {isRailCollapsed && (
+                              <span
+                                className="absolute top-1.5 right-2.5 w-2 h-2 rounded-full bg-amber-400"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </>
+                        )}
+                      </Link>
+                    );
+                  })}
+              </div>
+            );
+          })}
         </nav>
       </aside>
+
+      {/* Unclipped Floating Tooltip for 64px Icon Rail */}
+      {isRailCollapsed && railTooltip && (
+        <div
+          role="tooltip"
+          style={{ top: `${railTooltip.top}px`, left: '72px', transform: 'translateY(-50%)' }}
+          className="fixed z-[60] pointer-events-none px-3 py-1.5 rounded-lg bg-[#0B1220] border border-amber-400/35 shadow-xl text-xs text-white whitespace-nowrap flex items-center gap-2"
+        >
+          <div>
+            <div className="text-[9px] uppercase tracking-wider text-white/45 font-semibold leading-none mb-0.5">
+              {railTooltip.section}
+            </div>
+            <div className="font-medium text-white">{railTooltip.label}</div>
+          </div>
+          {railTooltip.badge ? (
+            <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-black text-[10px] font-bold">
+              {railTooltip.badge > 99 ? '99+' : railTooltip.badge}
+            </span>
+          ) : null}
+        </div>
+      )}
 
       {/* Main Content Area */}
       <div className="dashboard-main">
         {/* Header Bar */}
         <header className="dashboard-header">
-          <div className="flex items-center gap-4">
-            <h2 className="text-sm font-semibold text-[var(--dash-text-primary)]">
+          <div className="flex items-center gap-3 min-w-0">
+            {/* Hamburger Menu Button (< 1024px Tablet & Mobile) */}
+            <button
+              ref={hamburgerBtnRef}
+              type="button"
+              onClick={() => setMobileNavOpen((prev) => !prev)}
+              aria-expanded={mobileNavOpen}
+              aria-controls="dashboard-sidebar"
+              aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-white/10 bg-white/5 text-[var(--dash-text-primary)] hover:border-[var(--dash-accent)] hover:text-[var(--dash-accent)] transition-colors shrink-0"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
+            {/* Quick Desktop Sidebar Expand/Collapse Trigger in Header (>= 1024px) */}
+            <button
+              type="button"
+              onClick={handleToggleDesktopSidebar}
+              aria-expanded={!isRailCollapsed}
+              aria-controls="dashboard-sidebar"
+              aria-label={isRailCollapsed ? 'Expand navigation sidebar' : 'Collapse navigation sidebar'}
+              title={isRailCollapsed ? 'Expand navigation sidebar (Ctrl+\\)' : 'Collapse navigation sidebar (Ctrl+\\)'}
+              className="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-lg border border-white/10 bg-white/[0.03] text-[var(--dash-text-secondary)] hover:text-[var(--dash-accent)] hover:border-amber-400/30 transition-colors shrink-0"
+            >
+              {isRailCollapsed ? <PanelLeftOpen className="w-4 h-4" /> : <PanelLeftClose className="w-4 h-4" />}
+            </button>
+
+            <h2 className="text-sm font-semibold text-[var(--dash-text-primary)] truncate">
               {navigationLinks.find(link => isActive(link.path))?.label || 'Dashboard'}
             </h2>
           </div>
 
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-3 sm:gap-5 shrink-0">
             {/* Admin Notification Bell */}
             {ADMIN_ROLES.includes(user?.role || '') && (
               <div ref={bellRef} className="relative">
@@ -541,16 +803,17 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
                 )}
               </div>
             )}
-            <div className="text-right">
-              <p className="text-sm font-medium text-[var(--dash-text-primary)]">{user?.email}</p>
+            <div className="hidden sm:block text-right">
+              <p className="text-sm font-medium text-[var(--dash-text-primary)] truncate max-w-[220px]">{user?.email}</p>
               <p className="text-[10px] text-[var(--dash-text-muted)] font-bold uppercase tracking-widest">{getRoleLabel(user?.role || '')}</p>
             </div>
             <button
               onClick={handleSignOut}
-              className="flex items-center gap-2 px-3 py-2 text-sm text-[var(--dash-text-secondary)] hover:text-[var(--dash-accent)] transition-colors"
+              aria-label="Logout"
+              className="flex items-center gap-2 px-2.5 sm:px-3 py-2 text-sm text-[var(--dash-text-secondary)] hover:text-[var(--dash-accent)] transition-colors"
             >
-              <LogOut className="w-4 h-4" />
-              <span>Logout</span>
+              <LogOut className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">Logout</span>
             </button>
           </div>
         </header>

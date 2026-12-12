@@ -2,9 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import path from 'node:path';
 import fs from 'node:fs';
 import { requireAdmin } from '@/server/middleware/authenticate';
-import { pipelineDraftStorage } from '@/server/storage/pipeline-draft-storage';
+import { pipelineDraftStorage, getDraftDir } from '@/server/storage/pipeline-draft-storage';
 import { generateMultilingualPackage } from '@/server/services/multilingual-pipeline';
+import { hydrateDraftMultilingualLines } from '@/server/services/auto-translation-service';
 import { exportAllSubtitles, type CaptionRenderMode } from '@/server/services/subtitle-generator';
+import { validateDraftVocalSynchronization } from '@/lib/hybrid-studio-integrity';
+import {
+  applySelectiveInvalidationToDraft,
+  type CaptionStyleOverrides,
+} from '@/lib/hybrid-studio-dependencies';
 import {
   buildPerformedPhrases,
   buildProgressiveStepsForPhrase,
@@ -39,7 +45,7 @@ export async function GET(
     const draft = pipelineDraftStorage.getDraft(draftId);
     if (!draft) return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
 
-    const subDir = path.join(process.cwd(), '.data', 'pipeline-drafts', draftId, 'subtitles');
+    const subDir = path.join(getDraftDir(draftId), 'subtitles');
     const captionMode = resolveCaptionMode(
       request.nextUrl.searchParams.get('mode'),
       (draft.video as any)?.captionMode
@@ -79,27 +85,43 @@ export async function GET(
       const pkg = generateMultilingualPackage(
         structuredClone(draft.masterTimeline),
         draft.canonicalLyrics?.text,
-        draft.primaryLanguage
+        draft.primaryLanguage,
+        (draft as any).multilingualCache
       );
       const phrases = buildPerformedPhrases(pkg, orientation);
       phraseCount = phrases.length;
       progressiveSteps = phrases.flatMap((p) => buildProgressiveStepsForPhrase(p, captionMode));
-      if (!layoutBundle || layoutBundle.phrases?.length !== phrases.length) {
-        layoutBundle = compileProgressiveQuadAss(pkg, {
+      if (
+        !layoutBundle ||
+        layoutBundle.phrases?.length !== phrases.length ||
+        layoutBundle.version !== SIGNATURE_CAPTION_STYLE.version
+      ) {
+        const compiled = compileProgressiveQuadAss(pkg, {
           orientation,
           mode: captionMode,
-          enablePixelPreflight: false,
-        }).layoutBundle;
+          enablePixelPreflight: true,
+        });
+        layoutBundle = compiled.layoutBundle;
+        try {
+          fs.mkdirSync(subDir, { recursive: true });
+          fs.writeFileSync(layoutPath, JSON.stringify(layoutBundle, null, 2), 'utf8');
+        } catch {}
       }
     }
 
     const fmtKey = orientation === 'portrait' ? 'lyric_master_portrait' : 'lyric_master_landscape';
     const renderedFmt = (draft.video?.formats as any)?.[fmtKey];
+    const syncValidation = validateDraftVocalSynchronization(draft);
+    const hasVerifiedWords = Boolean(
+      draft.downstreamStatus?.timestampsValid && syncValidation.wordSyncComplete && syncValidation.shaMatchesAudio
+    );
     const exportStatus = {
       partBVerified: Boolean(draft.video?.partB?.filePath && fs.existsSync(draft.video.partB.filePath)),
+      timestampsValid: hasVerifiedWords,
       exportedVideoExists: Boolean(renderedFmt?.outputPath && fs.existsSync(renderedFmt.outputPath)),
       exportedVideoFresh: Boolean(
-        renderedFmt?.outputPath &&
+        hasVerifiedWords &&
+          renderedFmt?.outputPath &&
           fs.existsSync(renderedFmt.outputPath) &&
           renderedFmt?.verified &&
           !renderedFmt?.subtitlesStale
@@ -135,11 +157,11 @@ export async function POST(
     const draft = pipelineDraftStorage.getDraft(draftId);
     if (!draft) return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
 
-    if (!draft.masterTimeline?.lines?.length || !draft.masterTimeline.lines.some((line) => line.words?.length)) {
+    const syncCheck = validateDraftVocalSynchronization(draft);
+    if (!syncCheck.wordSyncComplete || !syncCheck.shaMatchesAudio) {
       return NextResponse.json(
         {
-          error:
-            'Caption timing not verified: master timeline has no source-aligned words. Run Auto-Sync Audio + Lyrics before compiling synchronized subtitles.',
+          error: `Caption timing incomplete or unverified: ${syncCheck.reason || 'every vocal line requires verified word timestamps. Run Auto-Sync Audio + Lyrics.'}`,
           code: 'CAPTION_ALIGNMENT_MISSING',
         },
         { status: 422 }
@@ -148,40 +170,67 @@ export async function POST(
 
     const body = await request.json().catch(() => ({}));
     const captionMode = resolveCaptionMode(body?.captionMode, (draft.video as any)?.captionMode);
+    const incomingStyleOverrides = (body?.styleOverrides as CaptionStyleOverrides | undefined) || undefined;
+    const mergedStyleOverrides: CaptionStyleOverrides | undefined = incomingStyleOverrides
+      ? {
+          ...((draft.video as any)?.captionStyleOverrides || {}),
+          ...incomingStyleOverrides,
+          landscape: incomingStyleOverrides.landscape
+            ? { ...((draft.video as any)?.captionStyleOverrides?.landscape || {}), ...incomingStyleOverrides.landscape }
+            : (draft.video as any)?.captionStyleOverrides?.landscape,
+          portrait: incomingStyleOverrides.portrait
+            ? { ...((draft.video as any)?.captionStyleOverrides?.portrait || {}), ...incomingStyleOverrides.portrait }
+            : (draft.video as any)?.captionStyleOverrides?.portrait,
+        }
+      : (draft.video as any)?.captionStyleOverrides;
 
-    const subDir = path.join(process.cwd(), '.data', 'pipeline-drafts', draftId, 'subtitles');
+    const subDir = path.join(getDraftDir(draftId), 'subtitles');
+    await hydrateDraftMultilingualLines(draft);
     const pkg = generateMultilingualPackage(
-      draft.masterTimeline,
+      draft.masterTimeline!,
       draft.canonicalLyrics.text,
-      draft.primaryLanguage
+      draft.primaryLanguage,
+      (draft as any).multilingualCache
     );
 
-    const exported = exportAllSubtitles(pkg, subDir, { captionMode });
+    const exported = exportAllSubtitles(pkg, subDir, { captionMode, styleOverrides: mergedStyleOverrides });
+    const hydratedCache = (draft as any).multilingualCache;
 
-    if (Array.isArray(draft.masterTimeline?.lines)) {
-      pkg.lines.forEach((pl: any, i: number) => {
-        const cue: any = draft.masterTimeline!.lines[i];
-        if (!cue) return;
-        if (pl.urduNastaliq) cue.urduNastaliq = pl.urduNastaliq;
-        if (pl.englishTranslation) cue.englishTranslation = pl.englishTranslation;
-        if (pl.romanUrdu) cue.romanUrdu = pl.romanUrdu;
-        if (pl.devanagariUrdu) cue.devanagariUrdu = pl.devanagariUrdu;
-      });
-    }
-
-    if (!draft.video) (draft as any).video = { status: 'PENDING', formats: {} };
-    (draft.video as any).captionMode = captionMode;
-    if (draft.video?.formats) {
-      for (const [k, fmt] of Object.entries(draft.video.formats)) {
-        if (k.startsWith('lyric_master') && fmt && typeof fmt === 'object') {
-          (fmt as any).subtitlesStale = true;
+    await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
+      const prevFingerprints = (latest as any).artifactFingerprints || null;
+      (latest as any).multilingualCache = {
+        ...((latest as any).multilingualCache || {}),
+        ...(hydratedCache || {}),
+      };
+      if (Array.isArray(latest.masterTimeline?.lines) && latest.masterTimeline.lines.length === pkg.lines.length) {
+        pkg.lines.forEach((pl: any, i: number) => {
+          const cue: any = latest.masterTimeline!.lines[i];
+          if (!cue) return;
+          if (pl.urduNastaliq) cue.urduNastaliq = pl.urduNastaliq;
+          if (pl.englishTranslation) cue.englishTranslation = pl.englishTranslation;
+          if (pl.romanUrdu) cue.romanUrdu = pl.romanUrdu;
+          if (pl.devanagariUrdu) cue.devanagariUrdu = pl.devanagariUrdu;
+        });
+      }
+      if (!latest.video) (latest as any).video = { status: 'PENDING', formats: {} };
+      (latest.video as any).captionMode = captionMode;
+      if (mergedStyleOverrides) {
+        (latest.video as any).captionStyleOverrides = mergedStyleOverrides;
+      }
+      if (prevFingerprints) {
+        applySelectiveInvalidationToDraft(latest, prevFingerprints);
+      } else if (latest.video?.formats) {
+        for (const [k, fmt] of Object.entries(latest.video.formats)) {
+          if (k.startsWith('lyric_master') && fmt && typeof fmt === 'object') {
+            (fmt as any).subtitlesStale = true;
+          }
         }
       }
-    }
-
-    draft.downstreamStatus.subtitlesValid = true;
-    draft.downstreamStatus.videoValid = false;
-    pipelineDraftStorage.saveDraft(draft);
+      latest.downstreamStatus.subtitlesValid = Boolean(exported.__validation?.passed);
+      const lStale = Boolean(latest.video?.formats?.lyric_master_landscape?.subtitlesStale);
+      const pStale = Boolean(latest.video?.formats?.lyric_master_portrait?.subtitlesStale);
+      latest.downstreamStatus.videoValid = !lStale && !pStale && Boolean(latest.downstreamStatus.videoValid);
+    });
 
     return NextResponse.json({
       success: true,

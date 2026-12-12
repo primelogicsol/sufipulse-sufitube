@@ -271,6 +271,7 @@ export interface PipelineDraft {
   availableLanguages: string[];
   canonicalLyrics: {
     text: string;
+    originalManuscriptText?: string;
     language: string;
     status: 'DRAFT' | 'REVIEWED' | 'APPROVED';
     approvedAt?: string;
@@ -278,6 +279,12 @@ export interface PipelineDraft {
     thematicSubtitle?: string;
     structured?: any;
   };
+  /** Monotonically increasing storage write revision for optimistic concurrency protection (Critical 01 — HS-14). */
+  storageRevision?: number;
+  /** Disk-backed authoritative synchronization & 4-format readiness snapshot computed by the server. */
+  integritySummary?: any;
+  /** Deterministic dependency graph fingerprints for selective invalidation (WP04). */
+  artifactFingerprints?: any;
   variants: Record<string, VariantSource>;
   activeVariantId: string;
   assembly: AudioAssemblyEDL;
@@ -294,15 +301,17 @@ export interface PipelineDraft {
     renderedAt: string;
   } | null;
   masterTimeline: ReconciledMasterTimeline | null;
-  /** Automated production chain status (align -> subtitles -> 4 masters). */
+  /** Automated production chain status (align -> subtitles -> 4 masters) + live Production Intelligence telemetry (WP08). */
   productionStatus?: {
-    state: 'running' | 'done' | 'failed';
+    state: 'running' | 'done' | 'failed' | 'cancelled';
     stage: string;
+    failedStage?: string | null;
     message?: string;
     error?: string | null;
     completed?: string[];
     startedAt?: string;
     updatedAt?: string;
+    telemetry?: any;
   };
   /** Background caption alignment status (vocal isolation + speech alignment). */
   alignmentStatus?: {
@@ -336,6 +345,8 @@ export interface PipelineDraft {
     renderedAt?: string;
     activeFormat?: 'lyric_master' | 'clean_cinematic';
     activeOrientation?: 'landscape' | 'portrait';
+    captionMode?: string;
+    captionStyleOverrides?: any;
     partA?: VideoPartAThumbnailConfig;
     partB?: VideoPartBSongConfig;
     partC?: VideoPartCPromoConfig;
@@ -354,6 +365,16 @@ export interface PipelineDraft {
         partCSeconds?: number;
         width?: number;
         height?: number;
+        verified?: boolean;
+        renderedAt?: string;
+        subtitlesStale?: boolean;
+        dependencyStale?: boolean;
+        dependencyFingerprint?: string;
+        cleanBaseFingerprint?: string;
+        assemblyMethod?: string;
+        encoderUsed?: string;
+        cacheHits?: number;
+        cacheMisses?: number;
       }
     >;
   };

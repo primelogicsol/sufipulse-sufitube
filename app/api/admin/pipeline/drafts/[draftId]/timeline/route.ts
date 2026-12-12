@@ -1,13 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import path from 'node:path';
 import { requireAdmin } from '@/server/middleware/authenticate';
-import { pipelineDraftStorage } from '@/server/storage/pipeline-draft-storage';
+import { pipelineDraftStorage, getDraftDir } from '@/server/storage/pipeline-draft-storage';
 import { generateMultilingualPackage } from '@/server/services/multilingual-pipeline';
+import {
+  hydrateDraftMultilingualLines,
+  recordManualMultilingualEdits,
+} from '@/server/services/auto-translation-service';
+import { sanitizeLyricLine } from '@/lib/transliteration';
 import { exportAllSubtitles } from '@/server/services/subtitle-generator';
 import {
   parseCanonicalPoemDocument,
   alignVocalPhrasesToTimeline,
 } from '@/server/services/lyric-parser';
+import { validateDraftVocalSynchronization } from '@/lib/hybrid-studio-integrity';
 
 export const dynamic = 'force-dynamic';
 
@@ -140,14 +146,14 @@ export async function POST(
           sourceLineIndex: l.sourceLineIndex ?? idx,
           startSeconds: lineStart,
           endSeconds: lineEnd,
-          text: String(l.text || '').trim(),
+          text: sanitizeLyricLine(l.text),
           speaker: l.speaker || 'शायर',
           section: l.section || 'आग़ाज़',
           confidence: Number.isFinite(Number(l.confidence)) ? Number(l.confidence) : 0,
-          urduNastaliq: l.urduNastaliq,
-          englishTranslation: l.englishTranslation,
-          romanUrdu: l.romanUrdu,
-          devanagariUrdu: l.devanagariUrdu || l.text,
+          urduNastaliq: sanitizeLyricLine(l.urduNastaliq) || undefined,
+          englishTranslation: sanitizeLyricLine(l.englishTranslation) || undefined,
+          romanUrdu: sanitizeLyricLine(l.romanUrdu) || undefined,
+          devanagariUrdu: sanitizeLyricLine(l.devanagariUrdu || l.text),
           isProductionDirection: false,
           words,
         };
@@ -173,12 +179,17 @@ export async function POST(
         crossfadeBoundaryWarnings: 0,
       };
 
+      // Record any manual inline script edits permanently and hydrate any missing script tracks
+      recordManualMultilingualEdits(draft, cleaned);
+      await hydrateDraftMultilingualLines(draft);
+
       // Automatically recompile subtitles to sync disk files
-      const subDir = path.join(process.cwd(), '.data', 'pipeline-drafts', draftId, 'subtitles');
+      const subDir = path.join(getDraftDir(draftId), 'subtitles');
       const pkg = generateMultilingualPackage(
         draft.masterTimeline,
         draft.canonicalLyrics.text,
-        draft.primaryLanguage
+        draft.primaryLanguage,
+        (draft as any).multilingualCache
       );
 
       // Backfill any missing script versions onto cues so they never remain empty
@@ -193,29 +204,42 @@ export async function POST(
         });
       }
 
-      exportAllSubtitles(pkg, subDir, { captionMode: (draft.video as any)?.captionMode });
+      const exported = exportAllSubtitles(pkg, subDir, { captionMode: (draft.video as any)?.captionMode });
+      const syncCheck = validateDraftVocalSynchronization(draft);
+      const updatedTimeline = draft.masterTimeline;
+      const updatedCache = (draft as any).multilingualCache;
 
-      draft.downstreamStatus.timestampsValid = true;
-      draft.downstreamStatus.subtitlesValid = true;
-      // Caption edits only make burned-in Lyric Masters stale (Clean Cinematic masters stay valid).
-      draft.downstreamStatus.videoValid = false;
-      if (draft.video?.formats) {
-        for (const [k, fmt] of Object.entries(draft.video.formats)) {
-          if (k.startsWith('lyric_master') && fmt && typeof fmt === 'object') {
-            (fmt as any).subtitlesStale = true;
+      await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
+        latest.masterTimeline = updatedTimeline;
+        (latest as any).multilingualCache = {
+          ...((latest as any).multilingualCache || {}),
+          ...(updatedCache || {}),
+        };
+        latest.downstreamStatus.timestampsValid = syncCheck.wordSyncComplete;
+        latest.downstreamStatus.subtitlesValid = Boolean(syncCheck.wordSyncComplete && exported.__validation?.passed);
+        // Caption edits only make burned-in Lyric Masters stale (Clean Cinematic masters stay valid).
+        latest.downstreamStatus.videoValid = false;
+        if (latest.video?.formats) {
+          for (const [k, fmt] of Object.entries(latest.video.formats)) {
+            if (k.startsWith('lyric_master') && fmt && typeof fmt === 'object') {
+              (fmt as any).subtitlesStale = true;
+            }
           }
         }
-      }
-      pipelineDraftStorage.saveDraft(draft);
+      });
 
       return NextResponse.json({
         success: true,
-        masterTimeline: draft.masterTimeline,
+        masterTimeline: updatedTimeline,
         package: pkg,
       });
     }
 
     if (action === 'reset_alignment') {
+      const backupVerified = validateDraftVocalSynchronization(draft).wordSyncComplete
+        ? structuredClone(draft.masterTimeline)
+        : undefined;
+
       const doc = parseCanonicalPoemDocument(draft.canonicalLyrics.text);
       const aligned = alignVocalPhrasesToTimeline(doc.vocalLines, masterDuration);
 
@@ -223,7 +247,7 @@ export async function POST(
         lineIndex: idx,
         vocalIndex: v.vocalIndex,
         segmentId: 'seg_vocal',
-        sourceVariantId: 'primary',
+        sourceVariantId: draft.activeVariantId || 'primary',
         sourceLineIndex: v.lineIndex,
         startSeconds: v.startSeconds || 0,
         endSeconds: v.endSeconds || 0,
@@ -247,20 +271,43 @@ export async function POST(
         crossfadeBoundaryWarnings: 0,
       };
 
-      const subDir = path.join(process.cwd(), '.data', 'pipeline-drafts', draftId, 'subtitles');
+      await hydrateDraftMultilingualLines(draft);
+
+      const subDir = path.join(getDraftDir(draftId), 'subtitles');
       const pkg = generateMultilingualPackage(
         draft.masterTimeline,
         draft.canonicalLyrics.text,
-        draft.primaryLanguage
+        draft.primaryLanguage,
+        (draft as any).multilingualCache
       );
       exportAllSubtitles(pkg, subDir, { captionMode: (draft.video as any)?.captionMode });
 
-      draft.downstreamStatus.timestampsValid = false;
-      draft.downstreamStatus.subtitlesValid = false;
-      draft.downstreamStatus.videoValid = false;
-      if (draft.video) { draft.video.status = 'PENDING'; draft.video.formats = {}; }
-      draft.downstreamStatus.approvalStatus = 'assembly_pending_review';
-      pipelineDraftStorage.saveDraft(draft);
+      const resetTimeline = draft.masterTimeline;
+      const hydratedCache = (draft as any).multilingualCache;
+
+      await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
+        if (backupVerified) {
+          (latest as any).lastVerifiedMasterTimeline = backupVerified;
+        }
+        latest.masterTimeline = resetTimeline;
+        (latest as any).multilingualCache = {
+          ...((latest as any).multilingualCache || {}),
+          ...(hydratedCache || {}),
+        };
+        latest.downstreamStatus.timestampsValid = false;
+        latest.downstreamStatus.subtitlesValid = false;
+        latest.downstreamStatus.videoValid = false;
+        // Preserve rendered video master records on disk instead of wiping formats = {};
+        // only flag lyric_master burns as stale until word-level alignment is restored.
+        if (latest.video?.formats) {
+          for (const [k, fmt] of Object.entries(latest.video.formats)) {
+            if (k.startsWith('lyric_master') && fmt && typeof fmt === 'object') {
+              (fmt as any).subtitlesStale = true;
+            }
+          }
+        }
+        latest.downstreamStatus.approvalStatus = 'assembly_pending_review';
+      });
 
       return NextResponse.json({
         success: true,

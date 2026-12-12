@@ -55,7 +55,7 @@ export interface SCRSCollisionDefect {
 }
 
 export interface SCRSPixelPreflightReport {
-  standard: 'SCRS v1.2';
+  standard: 'SCRS v1.5';
   passed: boolean;
   orientation: 'landscape' | 'portrait';
   framesAudited: number;
@@ -87,6 +87,7 @@ export interface SCRSResolvedZones {
   x: Record<SCRSScriptKey, number>;
   y: Record<SCRSScriptKey, number>;
   fs: Record<SCRSScriptKey, number>;
+  bounds: Partial<Record<SCRSScriptKey, { top: number; bottom: number; height: number }>>;
   measured: PhrasePixelMeasurements;
   totalBlockHeightPx: number;
   maxBlockWidthPx: number;
@@ -147,7 +148,7 @@ export function measureAllPhrasesWithLibass(
   const header = [
     '[Script Info]',
     'ScriptType: v4.00+',
-    'WrapStyle: 0',
+    'WrapStyle: 2',
     'ScaledBorderAndShadow: yes',
     `PlayResX: ${w}`,
     `PlayResY: ${h}`,
@@ -214,8 +215,8 @@ export function measureAllPhrasesWithLibass(
       for (let y = yStart; y < yEnd; y++) {
         const rowOff = frameOffset + y * w;
         for (let x = 0; x < w; x++) {
-          // Threshold > 32 captures full glyph + outline ink without over-padding on faint shadow halo
-          if (frameBuf[rowOff + x] > 32) {
+          // Threshold > 12 captures full Nastaliq descender swoops, ascender tips, outline ink, and shadow halo
+          if (frameBuf[rowOff + x] > 12) {
             if (x < minX) minX = x;
             if (x > maxX) maxX = x;
             if (y < minY) minY = y;
@@ -294,12 +295,12 @@ export function solveProtectedZonesFromPixels(
   orientation: 'landscape' | 'portrait'
 ): SCRSResolvedZones {
   const isPortrait = orientation === 'portrait';
-  // Normalized editorial pixel gaps between actual measured ink boundaries (including outlines/shadows)
+  // Normalized editorial pixel gaps between actual measured ink boundaries (including outlines/shadows & Nastaliq descenders)
   // Permanent SufiPulse Signature hierarchy: Urdu -> Roman Urdu -> Hindi -> English
   const minGaps = {
-    urduToRoman: isPortrait ? 20 : 18,
-    romanToHindi: isPortrait ? 18 : 16,
-    hindiToEnglish: isPortrait ? 26 : 24,
+    urduToRoman: isPortrait ? 32 : 30,
+    romanToHindi: isPortrait ? 22 : 20,
+    hindiToEnglish: isPortrait ? 28 : 26,
   };
 
   const order: SCRSScriptKey[] = ['urdu', 'roman', 'hindi', 'english'];
@@ -340,7 +341,7 @@ export function solveProtectedZonesFromPixels(
   // Protect Urdu Nastaliq upper ascenders with guaranteed top padding inside the safe container
   if (topCursor < box.safeTop) topCursor = box.safeTop;
 
-  const actualBounds: Partial<Record<SCRSScriptKey, { top: number; bottom: number }>> = {};
+  const actualBounds: Partial<Record<SCRSScriptKey, { top: number; bottom: number; height: number }>> = {};
   for (let i = 0; i < active.length; i++) {
     const k = active[i];
     if (i > 0) topCursor += pairGap(active[i - 1], k);
@@ -350,6 +351,7 @@ export function solveProtectedZonesFromPixels(
     actualBounds[k] = {
       top: y[k] - m.aboveCenterPx,
       bottom: y[k] + m.belowCenterPx,
+      height: m.heightPx,
     };
     topCursor += m.heightPx;
   }
@@ -367,6 +369,7 @@ export function solveProtectedZonesFromPixels(
     x,
     y,
     fs,
+    bounds: actualBounds,
     measured,
     totalBlockHeightPx,
     maxBlockWidthPx,
@@ -404,7 +407,7 @@ export function runPixelCollisionAudit(
   const t0 = Date.now();
   if (phrases.length === 0) {
     return {
-      standard: 'SCRS v1.2',
+      standard: 'SCRS v1.5',
       passed: false,
       orientation,
       framesAudited: 0,
@@ -435,7 +438,7 @@ export function runPixelCollisionAudit(
   const header = [
     '[Script Info]',
     'ScriptType: v4.00+',
-    'WrapStyle: 0',
+    'WrapStyle: 2',
     'ScaledBorderAndShadow: yes',
     `PlayResX: ${w}`,
     `PlayResY: ${h}`,
@@ -603,7 +606,7 @@ export function runPixelCollisionAudit(
     verticalOverflowFrames === 0;
 
   return {
-    standard: 'SCRS v1.2',
+    standard: 'SCRS v1.5',
     passed,
     orientation,
     framesAudited: phrases.length,

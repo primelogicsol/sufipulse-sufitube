@@ -27,6 +27,8 @@
     "suno:connect": "node scripts/connect-suno.cjs",
     "geography:import": "npx tsx scripts/import-youtube-geography.ts",
     "test:geography": "npx tsx scripts/test-youtube-geography.ts",
+    "verify:studio": "node --conditions react-server scripts/run-server-ts.cjs scripts/verify-hybrid-studio.ts",
+    "verify:studio:browser": "node --conditions react-server scripts/run-server-ts.cjs scripts/verify-hybrid-studio-browser.ts",
     "verify:deploy": "npx tsx scripts/pre-deploy-verify.ts"
   },
   "dependencies": {

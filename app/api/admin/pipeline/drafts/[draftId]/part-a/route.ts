@@ -5,8 +5,9 @@ import { spawn } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
 import { Readable } from 'node:stream';
 import { requireAdmin } from '@/server/middleware/authenticate';
-import { pipelineDraftStorage, isValidDraftId } from '@/server/storage/pipeline-draft-storage';
+import { pipelineDraftStorage, isValidDraftId, getDraftDir } from '@/server/storage/pipeline-draft-storage';
 import { probeMediaFile, getFfmpegPath } from '@/server/services/video-renderer';
+import { applySelectiveInvalidationToDraft } from '@/lib/hybrid-studio-dependencies';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +29,7 @@ export async function POST(
       return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
     }
 
-    const videoDir = path.join(process.cwd(), '.data', 'pipeline-drafts', draftId, 'video');
+    const videoDir = path.join(getDraftDir(draftId), 'video');
     fs.mkdirSync(videoDir, { recursive: true });
 
     if (!draft.video) {
@@ -150,8 +151,13 @@ export async function POST(
       partA.validationStatus = 'VALID';
       partA.uploadedAt = new Date().toISOString();
 
-      pipelineDraftStorage.saveDraft(draft);
-      return NextResponse.json({ success: true, partA: draft.video.partA, draft });
+      const nextPartA = { ...partA };
+      const { draft: fresh } = await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
+        if (!latest.video) latest.video = { status: 'PENDING', renderedAt: new Date().toISOString(), formats: {} } as any;
+        latest.video!.partA = { ...(latest.video!.partA || {}), ...nextPartA };
+        applySelectiveInvalidationToDraft(latest);
+      });
+      return NextResponse.json({ success: true, partA: fresh.video?.partA, draft: fresh });
     }
 
     // ─── 2. JSON SETTINGS & ACTIONS (Playback mode, Frame extraction) ───────────
@@ -203,8 +209,13 @@ export async function POST(
           partA.thumbnailTimestampSeconds = timestamp;
         }
 
-        pipelineDraftStorage.saveDraft(draft);
-        return NextResponse.json({ success: true, partA: draft.video.partA, draft });
+        const nextPartA = { ...partA };
+        const { draft: fresh } = await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
+          if (!latest.video) latest.video = { status: 'PENDING', renderedAt: new Date().toISOString(), formats: {} } as any;
+          latest.video!.partA = { ...(latest.video!.partA || {}), ...nextPartA };
+          applySelectiveInvalidationToDraft(latest);
+        });
+        return NextResponse.json({ success: true, partA: fresh.video?.partA, draft: fresh });
       }
 
       // Update Playback Mode, Duration and Settings
@@ -220,8 +231,13 @@ export async function POST(
       // Always maintain dynamic duration matching with Master Audio
       partA.playbackDurationSeconds = draft.masterAudio?.durationSeconds || partA.playbackDurationSeconds || 285.2;
 
-      pipelineDraftStorage.saveDraft(draft);
-      return NextResponse.json({ success: true, partA: draft.video.partA, draft });
+      const nextPartA = { ...partA };
+      const { draft: fresh } = await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
+        if (!latest.video) latest.video = { status: 'PENDING', renderedAt: new Date().toISOString(), formats: {} } as any;
+        latest.video!.partA = { ...(latest.video!.partA || {}), ...nextPartA };
+        applySelectiveInvalidationToDraft(latest);
+      });
+      return NextResponse.json({ success: true, partA: fresh.video?.partA, draft: fresh });
     }
 
     // ─── 3. BACKGROUND MEDIA UPLOAD (Direct Stream or Multipart) ───────────────
@@ -337,8 +353,13 @@ export async function POST(
         uploadedAt: new Date().toISOString(),
       };
 
-      pipelineDraftStorage.saveDraft(draft);
-      return NextResponse.json({ success: true, partA: draft.video.partA, draft });
+      const nextPartA = draft.video.partA;
+      const { draft: fresh } = await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
+        if (!latest.video) latest.video = { status: 'PENDING', renderedAt: new Date().toISOString(), formats: {} } as any;
+        latest.video!.partA = nextPartA;
+        applySelectiveInvalidationToDraft(latest);
+      });
+      return NextResponse.json({ success: true, partA: fresh.video?.partA, draft: fresh });
     }
 
     return NextResponse.json({ error: 'Unsupported Content-Type' }, { status: 400 });

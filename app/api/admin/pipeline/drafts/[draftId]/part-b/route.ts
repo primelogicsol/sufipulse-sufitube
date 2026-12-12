@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import path from 'node:path';
 import fs from 'node:fs';
 import { requireAdmin } from '@/server/middleware/authenticate';
-import { pipelineDraftStorage, isValidDraftId } from '@/server/storage/pipeline-draft-storage';
+import { pipelineDraftStorage, isValidDraftId, getDraftDir } from '@/server/storage/pipeline-draft-storage';
 import { probeMediaFile } from '@/server/services/media-prober';
+import { applySelectiveInvalidationToDraft } from '@/lib/hybrid-studio-dependencies';
 
 export const dynamic = 'force-dynamic';
 
@@ -78,8 +79,15 @@ export async function POST(
         }
       }
 
-      pipelineDraftStorage.saveDraft(draft);
-      return NextResponse.json({ success: true, partB: draft.video.partB, partC: draft.video.partC, draft });
+      const nextPartB = draft.video.partB;
+      const nextPartC = draft.video.partC;
+      const { draft: fresh } = await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
+        if (!latest.video) latest.video = { status: 'PENDING', renderedAt: new Date().toISOString(), formats: {} } as any;
+        if (nextPartB) latest.video!.partB = { ...(latest.video!.partB || {}), ...nextPartB };
+        if (nextPartC) latest.video!.partC = { ...(latest.video!.partC || {}), ...nextPartC };
+        applySelectiveInvalidationToDraft(latest);
+      });
+      return NextResponse.json({ success: true, partB: fresh.video?.partB, partC: fresh.video?.partC, draft: fresh });
     }
 
     // MP4 File Upload: supports both direct binary streaming and multipart/form-data
@@ -134,7 +142,7 @@ export async function POST(
         return NextResponse.json({ error: 'No video file data received' }, { status: 400 });
       }
 
-      const videoDir = path.join(process.cwd(), '.data', 'pipeline-drafts', draftId, 'video');
+      const videoDir = path.join(getDraftDir(draftId), 'video');
       fs.mkdirSync(videoDir, { recursive: true });
 
       const ext = path.extname(fileName) || '.mp4';
@@ -176,8 +184,13 @@ export async function POST(
         hasBurnedSubtitles: true,
       };
 
-      pipelineDraftStorage.saveDraft(draft);
-      return NextResponse.json({ success: true, partB: draft.video.partB, draft });
+      const nextPartB = draft.video.partB;
+      const { draft: fresh } = await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
+        if (!latest.video) latest.video = { status: 'PENDING', renderedAt: new Date().toISOString(), formats: {} } as any;
+        latest.video!.partB = nextPartB;
+        applySelectiveInvalidationToDraft(latest);
+      });
+      return NextResponse.json({ success: true, partB: fresh.video?.partB, draft: fresh });
     }
 
     return NextResponse.json({ error: 'Unsupported Content-Type' }, { status: 400 });

@@ -16,21 +16,30 @@ def norm(s):
 def tokenize(s):
     return [x for x in norm(s).split(" ") if x]
 
+PAREN_SECTION_RE = re.compile(
+    r"^(?:\*\*)?\(\s*(?:intro|outro|verse|chorus|pre-chorus|hook|bridge|interlude|refrain|solo|instrumental|"
+    r"आग़ाज़|आगाज़|तराना|मुखड़ा|अंतरा|बंद|उरूज|दरमियान|अहद|इख़्तिताम|इख्तिताम|आख़िरी|आखिरी|पुल|"
+    r"آغاز|ترانہ|مکھڑا|بند|عروج|درمیان|عہد|اختتام|آخری)(?:\s+[^)]*)?\s*\)(?:\*\*)?$",
+    re.IGNORECASE,
+)
+
 def is_direction(line):
-    t=(line or "").strip()
+    t = re.sub(r"\\+$", "", (line or "").strip()).strip()
     if not t: return True
     if t.startswith("#"): return True
     if re.match(r"^\*\*\[.*\]\*\*$", t): return True
     if re.match(r"^\*\*.*:\*\*$", t): return True
     if re.match(r"^\[.*\]$", t): return True
+    if PAREN_SECTION_RE.match(t): return True
     return False
 
 def canonical_lines(text):
     out=[]
     for raw in text.splitlines():
-        t=raw.strip()
+        t = re.sub(r"\\+$", "", raw.strip()).strip()
         if is_direction(t): continue
         t=re.sub(r"^\*\*|\*\*$","",t).strip()
+        t = re.sub(r"\\+$", "", t).strip()
         if not t: continue
         toks=tokenize(t)
         if toks: out.append({"text":t,"tokens":toks})

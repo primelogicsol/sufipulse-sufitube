@@ -38,7 +38,11 @@ export async function POST(
     const draft = pipelineDraftStorage.getDraft(draftId);
     if (!draft) return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
 
-    if (applyDefaultVideoParts(draft)) pipelineDraftStorage.saveDraft(draft);
+    if (applyDefaultVideoParts(draft)) {
+      pipelineDraftStorage.mutateDraftSync(draftId, (latest) => {
+        applyDefaultVideoParts(latest);
+      });
+    }
 
     if (!draft.masterAudio?.filePath || !fs.existsSync(draft.masterAudio.filePath)) {
       return NextResponse.json({ error: 'Render the genuine master WAV first; Part B plays the full Suno song.' }, { status: 422 });
@@ -97,8 +101,12 @@ export async function POST(
       hasBurnedLyrics: canBurn,
       renderedAt: new Date().toISOString(),
     };
-    (draft.video as any).partB = { ...(draft.video as any).partB, preview };
-    pipelineDraftStorage.saveDraft(draft);
+    await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
+      if (!latest.video) {
+        latest.video = { status: 'PENDING', renderedAt: new Date().toISOString(), formats: {} } as any;
+      }
+      (latest.video as any).partB = { ...((latest.video as any).partB || {}), preview };
+    });
     return NextResponse.json({ success: true, cached: false, preview });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });

@@ -11,6 +11,8 @@
  *  5. Optional language extensions (Kashmiri, Arabic, Persian, Punjabi, Turkish).
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
 import type { ReconciledMasterTimeline } from '@/server/types/pipeline-draft';
 import {
   parseCanonicalPoemDocument,
@@ -21,10 +23,36 @@ import { FOOTPRINTS_BEHIND_LEXICON } from './footprints-behind-lexicon';
 import {
   devanagariToRoman,
   devanagariToUrdu,
+  normalizeRenderedCaptionLine,
+  sanitizeLyricLine,
   toRomanUrdu,
 } from '@/lib/transliteration';
 
-export { devanagariToRoman, devanagariToUrdu, toRomanUrdu };
+export { devanagariToRoman, devanagariToUrdu, normalizeRenderedCaptionLine, sanitizeLyricLine, toRomanUrdu };
+
+function getPersistentLexiconPath(): string {
+  if (process.env.SUFIPULSE_LEXICON_CACHE_FILE) {
+    return path.resolve(process.env.SUFIPULSE_LEXICON_CACHE_FILE);
+  }
+  return path.join(process.cwd(), '.data', 'multilingual-lexicon-cache.json');
+}
+let cachedDiskLexiconPath = '';
+let cachedDiskLexicon: Record<string, any> = {};
+let cachedDiskLexiconMtime = 0;
+
+function getPersistentLexicon(): Record<string, any> {
+  try {
+    const lexPath = getPersistentLexiconPath();
+    if (!fs.existsSync(lexPath)) return cachedDiskLexiconPath === lexPath ? cachedDiskLexicon : {};
+    const st = fs.statSync(lexPath);
+    if (st.mtimeMs !== cachedDiskLexiconMtime || cachedDiskLexiconPath !== lexPath) {
+      cachedDiskLexicon = JSON.parse(fs.readFileSync(lexPath, 'utf8')) || {};
+      cachedDiskLexiconMtime = st.mtimeMs;
+      cachedDiskLexiconPath = lexPath;
+    }
+  } catch {}
+  return cachedDiskLexicon;
+}
 
 export interface MultilingualLineEntry {
   lineIndex: number;
@@ -252,10 +280,12 @@ export function translateSufiEnglish(text: string): string {
 export function generateMultilingualPackage(
   masterTimeline: ReconciledMasterTimeline,
   canonicalLyricsText?: string,
-  primaryLanguage: string = 'ur'
+  primaryLanguage: string = 'ur',
+  draftMultilingualCache?: Record<string, any>
 ): MultilingualPackage {
   const lines: MultilingualLineEntry[] = [];
   const durationSec = masterTimeline.durationSeconds || (masterTimeline as any).totalDurationSeconds || 285.2;
+  const persistentLexicon = getPersistentLexicon();
 
   // Check if timeline needs structural decomposition & natural vocal alignment
   const hasNaiveOrDirections =
@@ -302,17 +332,30 @@ export function generateMultilingualPackage(
   for (const line of timelineLines) {
     if (line.isProductionDirection) continue;
 
-    const rawText = line.text.trim();
+    const rawText = sanitizeLyricLine(line.text);
+    if (!rawText) continue;
 
     const normalizeLookup = (value: string) =>
-      value
-        .trim()
+      sanitizeLyricLine(value)
+        .normalize('NFC')
         .replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g, '')
-        .replace(/[।.!?]+$/g, '')
+        .replace(/[।۔.!?؟,،;]+$/g, '')
         .replace(/\s+/g, ' ')
         .trim();
 
     const normalizedRaw = normalizeLookup(rawText);
+    const manualCached = [
+      draftMultilingualCache?.[normalizedRaw],
+      draftMultilingualCache?.[rawText],
+      persistentLexicon[normalizedRaw],
+      persistentLexicon[rawText],
+    ].find((e) => e?.source === 'manual');
+    const cached =
+      manualCached ||
+      draftMultilingualCache?.[normalizedRaw] ||
+      draftMultilingualCache?.[rawText] ||
+      persistentLexicon[normalizedRaw] ||
+      persistentLexicon[rawText];
     const lex =
       FLAGSHIP_KAB_TAK_KHAMOSH_LEXICON[rawText] ||
       FLAGSHIP_KAB_TAK_KHAMOSH_LEXICON[rawText.replace(/[,\.?!।]$/, '')] ||
@@ -327,36 +370,59 @@ export function generateMultilingualPackage(
 
     const containsArabic = /[\u0600-\u06FF]/.test(rawText);
     const containsDevanagari = /[\u0900-\u097F]/.test(rawText);
-    const isLatinOnly = (value?: string) =>
-      Boolean(value) &&
-      /[A-Za-z]/.test(String(value)) &&
-      !/[\u0600-\u06FF\u0900-\u097F]/.test(String(value));
-    const isArabicScript = (value?: string) =>
-      Boolean(value) &&
-      /[\u0600-\u06FF]/.test(String(value)) &&
-      !/[\u0900-\u097F]/.test(String(value));
-    const isDevanagariScript = (value?: string) =>
-      Boolean(value) && /[\u0900-\u097F]/.test(String(value));
+    const cleanVal = (value?: string) => sanitizeLyricLine(value);
+    const isLatinOnly = (value?: string) => {
+      const c = cleanVal(value);
+      return (
+        Boolean(c) &&
+        /[A-Za-z]/.test(c) &&
+        !/[\u0600-\u06FF\u0900-\u097F]/.test(c) &&
+        !c.includes('(Translating')
+      );
+    };
+    const isArabicScript = (value?: string) => {
+      const c = cleanVal(value);
+      return Boolean(c) && /[\u0600-\u06FF]/.test(c) && !/[\u0900-\u097F]/.test(c);
+    };
+    const isDevanagariScript = (value?: string) => {
+      const c = cleanVal(value);
+      return Boolean(c) && /[\u0900-\u097F]/.test(c);
+    };
 
-    // Strict same-line language binding. Wrong-script stale metadata is rejected.
-    const urduNastaliq =
-      (isArabicScript(line.urduNastaliq) ? line.urduNastaliq : '') ||
+    // Strict same-line language binding + global trailing-punctuation caption normalization.
+    // Original literary manuscript remains preserved separately in `originalText` / `canonicalLyrics`.
+    const isManualCached = cached?.source === 'manual';
+    const urduNastaliq = normalizeRenderedCaptionLine(
+      (isManualCached && isArabicScript(cached?.urduNastaliq) ? cleanVal(cached.urduNastaliq) : '') ||
+      (isArabicScript(line.urduNastaliq) ? cleanVal(line.urduNastaliq) : '') ||
+      (isArabicScript(cached?.urduNastaliq) ? cleanVal(cached.urduNastaliq) : '') ||
       lex?.urdu ||
       (containsArabic ? rawText : '') ||
-      (containsDevanagari ? devanagariToUrdu(rawText) : '');
-    const english =
-      (isLatinOnly(line.englishTranslation) ? line.englishTranslation : '') ||
+      (containsDevanagari ? devanagariToUrdu(rawText) : '')
+    );
+    const english = normalizeRenderedCaptionLine(
+      (isManualCached && isLatinOnly(cached?.englishTranslation) ? cleanVal(cached.englishTranslation) : '') ||
+      (isLatinOnly(line.englishTranslation) ? cleanVal(line.englishTranslation) : '') ||
+      (isLatinOnly(cached?.englishTranslation) ? cleanVal(cached.englishTranslation) : '') ||
       lex?.en ||
-      translateSufiEnglish(rawText);
-    const roman =
-      (isLatinOnly(line.romanUrdu) ? line.romanUrdu : '') ||
+      translateSufiEnglish(rawText)
+    );
+    const roman = normalizeRenderedCaptionLine(
+      (isManualCached && isLatinOnly(cached?.romanUrdu) ? cleanVal(cached.romanUrdu) : '') ||
+      (isLatinOnly(line.romanUrdu) ? cleanVal(line.romanUrdu) : '') ||
+      (isLatinOnly(cached?.romanUrdu) ? cleanVal(cached.romanUrdu) : '') ||
       lex?.rom ||
       (containsArabic ? urduToRomanUrdu(rawText) : '') ||
-      (containsDevanagari ? devanagariToRoman(rawText) : '');
-    const deva =
-      (isDevanagariScript(line.devanagariUrdu) ? line.devanagariUrdu : '') ||
+      (containsDevanagari ? devanagariToRoman(rawText) : '') ||
+      toRomanUrdu(rawText)
+    );
+    const deva = normalizeRenderedCaptionLine(
+      (isManualCached && isDevanagariScript(cached?.devanagariUrdu) ? cleanVal(cached.devanagariUrdu) : '') ||
+      (isDevanagariScript(line.devanagariUrdu) ? cleanVal(line.devanagariUrdu) : '') ||
+      (isDevanagariScript(cached?.devanagariUrdu) ? cleanVal(cached.devanagariUrdu) : '') ||
       lex?.deva ||
-      (containsDevanagari ? rawText : '');
+      (containsDevanagari ? rawText : containsArabic ? urduToDevanagari(rawText) : '')
+    );
 
     lines.push({
       lineIndex: line.lineIndex,
@@ -374,7 +440,7 @@ export function generateMultilingualPackage(
       isProductionDirection: false,
       words: line.words
         ? line.words.map((w) => ({
-            text: w.text,
+            text: sanitizeLyricLine(w.text),
             startSeconds: w.startSeconds,
             endSeconds: w.endSeconds,
           }))

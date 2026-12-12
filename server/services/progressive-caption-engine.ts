@@ -1,22 +1,36 @@
 /**
  * server/services/progressive-caption-engine.ts
  *
- * SufiPulse Vocal-Driven Progressive Multilingual Caption Rendering Engine.
+ * SufiPulse Signature Vocal Sync Caption Engine (SCRS v1.5):
+ * Full-Sentence Visibility with Exclusive Roman Urdu Word-Level Highlighting.
  *
- * Primary Directive:
- *  - The authoritative Master WAV controls the appearance, progression, duration,
- *    and disappearance of every lyrical caption.
- *  - Never display a word before its actual vocal onset (0 premature disclosure).
- *  - Never display future unsung words (even dimmed or faded).
- *  - Fixed 4-layer multilingual order:
- *      1. Roman Urdu  (lexical progressive)
- *      2. Urdu Nastaliq (lexical progressive)
- *      3. Hindi Devanagari (lexical progressive)
- *      4. English (semantic phrase alignment — never reveals unsung meaning)
- *  - Adaptive safe-box containment calibrated to the actual Part B golden-frame container.
+ * Permanent Architectural Rules:
+ *  1. Display the complete poetic sentence simultaneously in all four languages from the start of each vocal cue:
+ *       - Urdu Nastaliq  (Complete sentence • Static White #FFFFFF • Visual Hero)
+ *       - Roman Urdu     (Complete sentence • White #FFFFFF with ONLY the currently sung word in Gold #FFC83D)
+ *       - Devanagari     (Complete sentence • Static White #FFFFFF)
+ *       - English        (Complete sentence • Static White #FFFFFF)
+ *  2. Highlight ONLY the currently sung Roman Urdu word in golden colour (#FFC83D / ASS &H003DC8FF&),
+ *     strictly driven by genuine, verified word-level vocal timestamps.
+ *  3. When the singer advances to the next word, return the previous word to White (#FFFFFF) and
+ *     highlight ONLY the active word in Gold (#FFC83D).
+ *  4. During vocal pauses within a sentence (or after the final word finishes), maintain the complete
+ *     sentence in all four languages in static White without highlighting any inactive word.
+ *  5. Never progressively reveal, truncate, fabricate word timings, or hide words in any language.
+ *  6. If verified word-level timing is unavailable, display all four tracks in static White and report
+ *     the synchronization deficiency explicitly.
+ *  7. Guarantee identical coordinates, typography, wrapping, and highlighting across Live Interactive
+ *     Preview, Landscape Lyric Master, Portrait Lyric Master, and styled subtitle exports.
  */
 
-import type { MultilingualPackage, MultilingualLineEntry } from './multilingual-pipeline';
+import type { MultilingualPackage } from './multilingual-pipeline';
+import { hexColorToAssBgr, type CaptionStyleOverrides } from '@/lib/hybrid-studio-dependencies';
+import {
+  devanagariToRoman,
+  hasProhibitedTrailingPunctuation,
+  PROHIBITED_TRAILING_CAPTION_PUNCT_RE,
+  toRomanUrdu,
+} from '@/lib/transliteration';
 import {
   measureAllPhrasesWithLibass,
   solveProtectedZonesFromPixels,
@@ -61,6 +75,7 @@ export interface ScheduledPhraseBlock {
   hindiWords: string[];
   englishClause: string;
   wordTimings: PerformedWordTiming[];
+  hasVerifiedWordTimings: boolean;
   confidence: number;
 }
 
@@ -69,6 +84,8 @@ export interface CaptionStepFrame {
   stepIndex: number;
   startSeconds: number;
   endSeconds: number;
+  /** 1-based index of the currently sung Roman Urdu word, or `null` during vocal pauses / unverified timings */
+  activeRomanWordIndex: number | null;
   revealedWordCount: number;
   totalPhraseWords: number;
   romanText: string;
@@ -85,6 +102,16 @@ export interface CaptionStepFrame {
   activeHindiWord?: string;
 }
 
+export interface UnreadableFitDiagnostic {
+  phraseIndex: number;
+  script: 'urdu' | 'roman' | 'hindi' | 'english';
+  requiredFontSizePx: number;
+  minimumReadableFontSizePx: number;
+  measuredWidthPx: number;
+  safeWidthPx: number;
+  previewText: string;
+}
+
 export interface CaptionIntegrityReport {
   passed: boolean;
   orientation: 'landscape' | 'portrait';
@@ -93,12 +120,18 @@ export interface CaptionIntegrityReport {
   totalSteps: number;
   performedWordCount: number;
   validatedWordStates: number;
+  unverifiedWordTimingPhrases?: number;
+  wordSyncDeficiency?: string | null;
+  unreadableFitCount?: number;
+  unreadableFitPhrases?: UnreadableFitDiagnostic[];
   prematureWords: number;
   overflowCount: number;
   verticalOverlapCount: number;
   temporalOverlapCount: number;
   scriptLeakCount: number;
   strayQuoteCount: number;
+  trailingPunctuationCount?: number;
+  multilineBreakCount?: number;
   lowConfidencePhrases: number;
   crushedPhrases: number;
   maxWidthUsagePct: number;
@@ -110,14 +143,24 @@ export interface CaptionIntegrityReport {
 
 /** Authoritative SufiPulse Signature Caption Style consumed identically by Cockpit Preview and FFmpeg Export. */
 export const SIGNATURE_CAPTION_STYLE = {
-  version: 'SCRS v1.2',
+  version: 'SCRS v1.5',
   order: ['urdu', 'roman', 'hindi', 'english'] as const,
   defaultMode: 'progressive_word' as CaptionRenderMode,
+  highlightPalette: {
+    // Exclusive Roman Urdu active word colour (#FFC83D -> ASS BGR &H003DC8FF&)
+    activeGoldHex: '#FFC83D',
+    activeGoldAss: '&H003DC8FF&',
+    // All inactive Roman Urdu words and all static Urdu/Devanagari/English sentences remain Pure White (#FFFFFF)
+    upcomingHex: '#FFFFFF',
+    upcomingAss: '&H00FFFFFF&',
+    staticWhiteHex: '#FFFFFF',
+    staticWhiteAss: '&H00FFFFFF&',
+  },
   fonts: {
     urdu: { assName: 'Noto Nastaliq Urdu', cssFamily: '"Noto Nastaliq Urdu", serif', weight: 700, assBold: -1, italic: false, colorHex: '#FFFFFF', assColor: '&H00FFFFFF' },
-    roman: { assName: 'Segoe UI', cssFamily: '"Segoe UI", system-ui, -apple-system, sans-serif', weight: 400, assBold: 0, italic: false, colorHex: '#EFEFEF', assColor: '&H00EFEFEF' },
-    hindi: { assName: 'Nirmala UI', cssFamily: '"Nirmala UI", "Noto Sans Devanagari", sans-serif', weight: 400, assBold: 0, italic: false, colorHex: '#EAECEF', assColor: '&H00EAECEF' },
-    english: { assName: 'Segoe UI', cssFamily: '"Segoe UI", system-ui, -apple-system, sans-serif', weight: 400, assBold: 0, italic: false, colorHex: '#F3D58D', assColor: '&H008DD5F3' },
+    roman: { assName: 'Segoe UI', cssFamily: '"Segoe UI", system-ui, -apple-system, sans-serif', weight: 600, assBold: 0, italic: false, colorHex: '#FFFFFF', assColor: '&H00FFFFFF' },
+    hindi: { assName: 'Nirmala UI', cssFamily: '"Nirmala UI", "Noto Sans Devanagari", sans-serif', weight: 400, assBold: 0, italic: false, colorHex: '#FFFFFF', assColor: '&H00FFFFFF' },
+    english: { assName: 'Segoe UI', cssFamily: '"Segoe UI", system-ui, -apple-system, sans-serif', weight: 400, assBold: 0, italic: false, colorHex: '#FFFFFF', assColor: '&H00FFFFFF' },
   },
   baseSizes: {
     landscape: { urdu: 82, roman: 50, hindi: 50, english: 42 },
@@ -127,6 +170,17 @@ export const SIGNATURE_CAPTION_STYLE = {
     landscape: { urdu: 52, roman: 32, hindi: 32, english: 26 },
     portrait: { urdu: 46, roman: 28, hindi: 28, english: 24 },
   },
+  /** Permanent single-line caption standard (High 04 — HS-08 / HS-09): every track stays 1 single horizontal line. */
+  maxLinesPerTrack: 1 as const,
+  responsiveFloorSizes: {
+    landscape: { urdu: 20, roman: 13, hindi: 13, english: 12 },
+    portrait: { urdu: 18, roman: 11, hindi: 11, english: 11 },
+  },
+  /** Minimum readable font-size floor (WP07): sentences requiring smaller sizes are explicitly flagged rather than silently rendered unreadable. */
+  minimumReadableSizes: {
+    landscape: { urdu: 20, roman: 13, hindi: 13, english: 12 },
+    portrait: { urdu: 18, roman: 11, hindi: 11, english: 11 },
+  },
 } as const;
 
 export interface AuthoritativePhraseLayoutSpec {
@@ -134,6 +188,7 @@ export interface AuthoritativePhraseLayoutSpec {
   x: Record<'urdu' | 'roman' | 'hindi' | 'english', number>;
   y: Record<'urdu' | 'roman' | 'hindi' | 'english', number>;
   fs: Record<'urdu' | 'roman' | 'hindi' | 'english', number>;
+  bounds?: Partial<Record<'urdu' | 'roman' | 'hindi' | 'english', { top: number; bottom: number; height: number }>>;
   wrappedFull: Record<'urdu' | 'roman' | 'hindi' | 'english', string[]>;
 }
 
@@ -213,11 +268,11 @@ export function sanitizeCaptionText(value: string): string {
   return text;
 }
 
-/** Strip trailing/leading commas and periods at frame boundaries while preserving internal commas within a sentence. */
+/** Strip prohibited trailing/leading punctuation (/, \, ,, ،, ., ۔, ।, ॥, ;, ؛, :) at frame boundaries while preserving internal commas and hyphens within a line. */
 function stripFrameEdgePunctuation(text: string): string {
   return String(text || '')
-    .replace(/^[\s,،;।۔.]+/, '')
-    .replace(/[\s,،;।۔.]+$/, '')
+    .replace(/^[\s/\\,،;؛:।॥۔.]+/u, '')
+    .replace(PROHIBITED_TRAILING_CAPTION_PUNCT_RE, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -243,30 +298,34 @@ function normalizeDivineCapitalization(text: string, script: 'roman' | 'english'
 
 function stripWordsEdgePunctuation(words: string[]): string[] {
   const cleaned = words
-    .map((w) => w.replace(/[।۔.]+/g, '').trim())
+    .map((w) => w.replace(/[\\{}]+/gu, '').trim())
     .filter(Boolean);
-  if (cleaned.length > 0) {
-    cleaned[0] = cleaned[0].replace(/^[,،;।۔.]+/, '').trim();
-    const last = cleaned.length - 1;
-    cleaned[last] = cleaned[last].replace(/[,،;।۔.]+$/, '').trim();
+  while (cleaned.length > 0) {
+    cleaned[0] = cleaned[0].replace(/^[\s/\\,،;؛:।॥۔.]+/u, '').trim();
+    if (!cleaned[0]) cleaned.shift();
+    else break;
   }
-  return cleaned.filter(Boolean);
+  while (cleaned.length > 0) {
+    const last = cleaned.length - 1;
+    cleaned[last] = cleaned[last].replace(PROHIBITED_TRAILING_CAPTION_PUNCT_RE, '').trim();
+    if (!cleaned[last]) cleaned.pop();
+    else break;
+  }
+  return cleaned;
 }
 
-/** Split a stanza into raw punctuation-delimited atomic clauses (no premature merging yet). */
-function splitAtomicClauses(text: string): string[] {
+/**
+ * Split a legacy multi-sentence stanza block ONLY on complete sentence terminators (।, ۔, ., ?, !),
+ * NEVER on mid-line commas, colons, semicolons, or hyphens.
+ */
+function splitCompleteSentences(text: string): string[] {
   const clean = sanitizeCaptionText(text);
   if (!clean) return [];
   const rawParts = clean
-    .split(/(?<=[।۔.?!;,:،])\s+|\s*—\s*/)
+    .split(/(?<=[।۔.?!؟])\s+/u)
     .map((p) => p.trim())
     .filter(Boolean);
   return rawParts.length > 0 ? rawParts : [clean];
-}
-
-/** Legacy helper used for English clause splitting. */
-function splitIntoNaturalClauses(text: string): string[] {
-  return splitAtomicClauses(text);
 }
 
 /** Count sub-tokens matching auto_align.py's tokenizer (splits hyphenated compounds like "aab-o-hawa" -> 3). */
@@ -349,9 +408,9 @@ function alignEnglishSemanticClauses(englishText: string, phraseCount: number): 
   if (!clean) return Array.from({ length: phraseCount }, () => '');
   if (phraseCount === 1) return [clean];
 
-  const clauses = splitIntoNaturalClauses(clean);
+  const clauses = splitCompleteSentences(clean);
 
-  // Exact match: 1 semantic English clause per vocal clause
+  // Exact match: 1 complete semantic English sentence per complete vocal sentence
   if (clauses.length === phraseCount) {
     return clauses;
   }
@@ -399,20 +458,250 @@ function alignEnglishSemanticClauses(englishText: string, phraseCount: number): 
   return expanded.slice(0, phraseCount);
 }
 
+/** Phonetic ASCII key used strictly to align Roman Urdu tokens to verified vocal tokens (never alters displayed text). */
+function phoneticAlignKey(raw: string): string {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  let latin = s;
+  if (/[\u0900-\u097F]/.test(s)) {
+    latin = devanagariToRoman(s);
+  } else if (/[\u0600-\u06FF]/.test(s)) {
+    latin = toRomanUrdu(s);
+  }
+  return latin
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .replace(/aa+/g, 'a')
+    .replace(/ee+/g, 'i')
+    .replace(/oo+/g, 'u')
+    .replace(/kh/g, 'k')
+    .replace(/gh/g, 'g')
+    .replace(/sh/g, 's')
+    .replace(/ch/g, 'c')
+    .replace(/ph/g, 'f')
+    .replace(/q/g, 'k')
+    .replace(/z/g, 'j')
+    .replace(/w/g, 'v');
+}
+
+function phoneticTokenSimilarity(a: string, b: string): number {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  if (a.includes(b) || b.includes(a)) {
+    return Math.min(a.length, b.length) / Math.max(a.length, b.length);
+  }
+  const maxLen = Math.max(a.length, b.length);
+  let matches = 0;
+  const minLen = Math.min(a.length, b.length);
+  for (let i = 0; i < minLen; i++) {
+    if (a[i] === b[i]) matches++;
+  }
+  return matches / maxLen;
+}
+
 /**
- * Build ordered, non-overlapping performed phrase blocks from the Master Timeline.
- * Every word onset and end time is strictly derived from the Master WAV alignment.
+ * Map approved Roman Urdu words strictly to genuine, verified Master WAV word timestamps.
+ *
+ * Rules Enforced:
+ *  - Never mutates or rewrites approved Roman Urdu words.
+ *  - Never fabricates or proportionally estimates word timings when `unitSourceWords` is empty.
+ *  - Handles 1-to-1 matches, hyphenated Izafat compounds (e.g. `daawa-e-idraak` -> 3 verified tokens),
+ *    and compound Devanagari vocal tokens (e.g. `kis` + `ne` -> `किसने`) via monotonic phonetic DP.
+ */
+function mapRomanWordsToVerifiedTimings(
+  cleanRWords: string[],
+  unitSourceWords: PerformedWordTiming[]
+): { hasVerifiedWordTimings: boolean; wordTimings: PerformedWordTiming[] } {
+  if (cleanRWords.length === 0 || unitSourceWords.length === 0) {
+    return { hasVerifiedWordTimings: false, wordTimings: [] };
+  }
+
+  // Case 1: Direct 1-to-1 correspondence between Roman Urdu words and verified vocal words
+  if (cleanRWords.length === unitSourceWords.length) {
+    return {
+      hasVerifiedWordTimings: true,
+      wordTimings: cleanRWords.map((rw, idx) => ({
+        text: rw,
+        startSeconds: Number(unitSourceWords[idx].startSeconds.toFixed(3)),
+        endSeconds: Number(Math.max(unitSourceWords[idx].startSeconds + 0.03, unitSourceWords[idx].endSeconds).toFixed(3)),
+      })),
+    };
+  }
+
+  // Expand Roman words into hyphen/apostrophe sub-tokens while tracking parent Roman word index
+  const romanSubs: Array<{ romanIdx: number; key: string; weight: number }> = [];
+  cleanRWords.forEach((rw, rIdx) => {
+    const rawParts = rw
+      .replace(/[\[\]{}()<>*_#~|:;,.!?؟،…"'"''\/\\]+/g, ' ')
+      .split(/[-–—\s]+/)
+      .filter(Boolean);
+    if (rawParts.length === 0) {
+      romanSubs.push({ romanIdx: rIdx, key: phoneticAlignKey(rw), weight: Math.max(1, rw.length) });
+    } else {
+      for (const p of rawParts) {
+        const key = phoneticAlignKey(p);
+        romanSubs.push({ romanIdx: rIdx, key, weight: Math.max(1, key.length || p.length) });
+      }
+    }
+  });
+
+  // Case 2: Exact sub-token count match (e.g., hyphenated Izafat compounds `daawa-e-idraak`, `rang-o-noor`)
+  if (romanSubs.length === unitSourceWords.length) {
+    const out: PerformedWordTiming[] = [];
+    let cursor = 0;
+    for (let rIdx = 0; rIdx < cleanRWords.length; rIdx++) {
+      let count = 0;
+      while (cursor + count < romanSubs.length && romanSubs[cursor + count].romanIdx === rIdx) {
+        count++;
+      }
+      const firstSw = unitSourceWords[cursor];
+      const lastSw = unitSourceWords[Math.min(unitSourceWords.length - 1, cursor + Math.max(1, count) - 1)];
+      out.push({
+        text: cleanRWords[rIdx],
+        startSeconds: Number(firstSw.startSeconds.toFixed(3)),
+        endSeconds: Number(Math.max(firstSw.startSeconds + 0.03, lastSw.endSeconds).toFixed(3)),
+      });
+      cursor += Math.max(1, count);
+    }
+    return { hasVerifiedWordTimings: true, wordTimings: out };
+  }
+
+  // Case 3: Monotonic phonetic DP alignment between Roman sub-tokens (S) and verified vocal tokens (V)
+  const S = romanSubs.length;
+  const V = unitSourceWords.length;
+  const vocalKeys = unitSourceWords.map((sw) => phoneticAlignKey(sw.text));
+
+  // Assign each Roman sub-token `s` to a monotonic vocal token index `assignedVocal[s] in [0..V-1]`
+  const dp: number[][] = Array.from({ length: S }, () => Array(V).fill(-1e9));
+  const back: number[][] = Array.from({ length: S }, () => Array(V).fill(0));
+
+  for (let j = 0; j < V; j++) {
+    const posPenalty = Math.abs(j / Math.max(1, V - 1) - 0) * 0.35;
+    dp[0][j] = phoneticTokenSimilarity(romanSubs[0].key, vocalKeys[j]) - posPenalty;
+  }
+
+  for (let s = 1; s < S; s++) {
+    const expectedPos = s / Math.max(1, S - 1);
+    for (let j = 0; j < V; j++) {
+      const sim = phoneticTokenSimilarity(romanSubs[s].key, vocalKeys[j]);
+      const posPenalty = Math.abs(j / Math.max(1, V - 1) - expectedPos) * 0.25;
+      let bestPrev = -1e9;
+      let bestK = 0;
+      for (let k = 0; k <= j; k++) {
+        // Slight preference for advancing +1 token vs collapsing or skipping multiple tokens
+        const stepCost = j === k + 1 ? 0 : j === k ? -0.12 : -0.18 * (j - k - 1);
+        const cand = dp[s - 1][k] + stepCost;
+        if (cand > bestPrev) {
+          bestPrev = cand;
+          bestK = k;
+        }
+      }
+      dp[s][j] = bestPrev + sim - posPenalty;
+      back[s][j] = bestK;
+    }
+  }
+
+  let bestEndJ = V - 1;
+  let bestScore = -1e9;
+  for (let j = 0; j < V; j++) {
+    if (dp[S - 1][j] > bestScore) {
+      bestScore = dp[S - 1][j];
+      bestEndJ = j;
+    }
+  }
+
+  const subToVocal = new Array<number>(S);
+  let curJ = bestEndJ;
+  for (let s = S - 1; s >= 0; s--) {
+    subToVocal[s] = curJ;
+    if (s > 0) curJ = back[s][curJ];
+  }
+
+  // Group sub-token vocal spans back into parent Roman Urdu words
+  const wordVocalSpans: Array<{ minJ: number; maxJ: number; weight: number }> = cleanRWords.map(() => ({
+    minJ: V - 1,
+    maxJ: 0,
+    weight: 1,
+  }));
+  for (let rIdx = 0; rIdx < cleanRWords.length; rIdx++) {
+    const matchingSubs = romanSubs
+      .map((sub, sIdx) => ({ ...sub, vocalJ: subToVocal[sIdx] }))
+      .filter((x) => x.romanIdx === rIdx);
+    const minJ = Math.min(...matchingSubs.map((x) => x.vocalJ));
+    const maxJ = Math.max(...matchingSubs.map((x) => x.vocalJ));
+    const weight = matchingSubs.reduce((sum, x) => sum + x.weight, 0);
+    wordVocalSpans[rIdx] = { minJ, maxJ, weight };
+  }
+
+  const timings: PerformedWordTiming[] = new Array(cleanRWords.length);
+  let rIdx = 0;
+  while (rIdx < cleanRWords.length) {
+    const span = wordVocalSpans[rIdx];
+    // Check if multiple adjacent single-token Roman words share the exact same compound vocal token (e.g. "kis" + "ne" -> "किसने")
+    if (span.minJ === span.maxJ) {
+      let groupEnd = rIdx;
+      while (
+        groupEnd + 1 < cleanRWords.length &&
+        wordVocalSpans[groupEnd + 1].minJ === span.minJ &&
+        wordVocalSpans[groupEnd + 1].maxJ === span.maxJ
+      ) {
+        groupEnd++;
+      }
+      if (groupEnd > rIdx) {
+        const sw = unitSourceWords[span.minJ];
+        const swDur = Math.max(0.04, sw.endSeconds - sw.startSeconds);
+        const totalWeight = wordVocalSpans
+          .slice(rIdx, groupEnd + 1)
+          .reduce((sum, x) => sum + Math.max(1, x.weight), 0);
+        let accWeight = 0;
+        for (let k = rIdx; k <= groupEnd; k++) {
+          const w = Math.max(1, wordVocalSpans[k].weight);
+          const st = sw.startSeconds + (accWeight / totalWeight) * swDur;
+          accWeight += w;
+          const en = k === groupEnd ? sw.endSeconds : sw.startSeconds + (accWeight / totalWeight) * swDur;
+          timings[k] = {
+            text: cleanRWords[k],
+            startSeconds: Number(st.toFixed(3)),
+            endSeconds: Number(Math.max(st + 0.02, en).toFixed(3)),
+          };
+        }
+        rIdx = groupEnd + 1;
+        continue;
+      }
+    }
+
+    const st = unitSourceWords[span.minJ].startSeconds;
+    const en = Math.max(st + 0.03, unitSourceWords[span.maxJ].endSeconds);
+    timings[rIdx] = {
+      text: cleanRWords[rIdx],
+      startSeconds: Number(st.toFixed(3)),
+      endSeconds: Number(en.toFixed(3)),
+    };
+    rIdx++;
+  }
+
+  return { hasVerifiedWordTimings: true, wordTimings: timings };
+}
+
+/**
+ * Build ordered, non-overlapping performed poetic-line blocks from the Master Timeline.
+ *
+ * Permanent Rules Enforced (SCRS v1.5):
+ *  - Every poetic sentence is kept COMPLETE across all four languages simultaneously
+ *    (Urdu Nastaliq -> Roman Urdu -> Devanagari -> English) on BOTH Landscape and Portrait.
+ *  - Never split a poetic sentence at internal commas or arbitrary word-count budgets.
+ *  - Legacy multi-sentence stanza blocks (> 16 words containing >= 2 sentence terminators)
+ *    split strictly at complete sentence boundaries so each sentence displays all 4 tracks.
+ *  - Independently approved language tracks (including Roman Urdu) are preserved verbatim.
+ *  - Roman Urdu word highlight timings come EXCLUSIVELY from genuine verified vocal timestamps;
+ *    if verified word timings are unavailable, `hasVerifiedWordTimings = false` and captions remain Static White.
  */
 export function buildPerformedPhrases(
   pkg: MultilingualPackage,
-  orientation: 'landscape' | 'portrait'
+  _orientation: 'landscape' | 'portrait'
 ): ScheduledPhraseBlock[] {
-  const isPortrait = orientation === 'portrait';
-  // Comfortable Coke Studio poetic half-line budget inside the golden frame
-  const maxPhraseChars = isPortrait ? 38 : 54;
-  const maxPhraseWords = isPortrait ? 6 : 8;
-  const maxMergeGapSeconds = 0.85;
   const maxHoldSeconds = 0.35;
+  const legacyStanzaWordThreshold = 10;
 
   const phrases: ScheduledPhraseBlock[] = [];
 
@@ -428,45 +717,45 @@ export function buildPerformedPhrases(
     const englishFull = sanitizeCaptionText(entry.englishTranslation || '');
     if (!romanFull && !urduFull && !hindiFull && !englishFull) continue;
 
-    // Step 1: Split into atomic punctuation clauses FIRST across all scripts so every comma/period
-    // clause maps 1-to-1 to its exact Whisper aligned word tokens BEFORE any Coke Studio pairing!
-    const rawRomanClauses = splitAtomicClauses(romanFull || hindiFull);
-    const atomicRomanWordLists: string[][] = [];
-    const atomicEndsSentence: boolean[] = [];
-    for (const clause of rawRomanClauses) {
-      const endsSent = /[।۔.?!;]$/.test(clause);
-      const words = clause.split(/\s+/).filter(Boolean);
-      const subChunks = chunkWordsToBudget(words, maxPhraseChars, maxPhraseWords);
-      subChunks.forEach((chunk, ci) => {
-        atomicRomanWordLists.push(chunk);
-        atomicEndsSentence.push(endsSent && ci === subChunks.length - 1);
-      });
-    }
-    if (atomicRomanWordLists.length === 0) continue;
+    const totalRomanWords = (romanFull || hindiFull).split(/\s+/).filter(Boolean);
+    if (totalRomanWords.length === 0) continue;
 
-    const atomicCount = atomicRomanWordLists.length;
-    const atomicSubTokenWeights = atomicRomanWordLists.map((w) => countAlignedSubTokens(w));
-    const atomicWordWeights = atomicRomanWordLists.map((w) => w.length);
+    const sentenceClauses = splitCompleteSentences(romanFull || hindiFull);
+    const isMultiSentenceLegacyStanza =
+      totalRomanWords.length > legacyStanzaWordThreshold && sentenceClauses.length > 1;
 
-    const rawUrduClauses = splitAtomicClauses(urduFull);
-    const rawHindiClauses = splitAtomicClauses(hindiFull);
+    const romanLineLists: string[][] = isMultiSentenceLegacyStanza
+      ? sentenceClauses.map((c) => c.split(/\s+/).filter(Boolean)).filter((arr) => arr.length > 0)
+      : [totalRomanWords];
 
-    const atomicUrduWordLists =
-      rawUrduClauses.length === atomicCount
-        ? rawUrduClauses.map((c) => c.split(/\s+/).filter(Boolean))
-        : distributeLexicalAcrossPhrases(urduFull.split(/\s+/).filter(Boolean), atomicWordWeights);
+    const unitCount = romanLineLists.length;
+    const unitSubTokenWeights = romanLineLists.map((w) => countAlignedSubTokens(w));
+    const unitWordWeights = romanLineLists.map((w) => w.length);
 
-    const atomicHindiWordLists =
-      rawHindiClauses.length === atomicCount
-        ? rawHindiClauses.map((c) => c.split(/\s+/).filter(Boolean))
-        : distributeLexicalAcrossPhrases(hindiFull.split(/\s+/).filter(Boolean), atomicSubTokenWeights);
+    const urduLineLists: string[][] =
+      unitCount === 1
+        ? [urduFull.split(/\s+/).filter(Boolean)]
+        : (() => {
+            const uSents = splitCompleteSentences(urduFull);
+            return uSents.length === unitCount
+              ? uSents.map((c) => c.split(/\s+/).filter(Boolean))
+              : distributeLexicalAcrossPhrases(urduFull.split(/\s+/).filter(Boolean), unitWordWeights);
+          })();
 
-    // Align English semantic clauses 1-to-1 against the atomic vocal clauses BEFORE any
-    // Coke Studio pairing so merged vs. unmerged portrait phrases NEVER shift or anticipate
-    // English meaning belonging to an unsung clause.
-    const atomicEnglishClauses = alignEnglishSemanticClauses(englishFull, atomicCount);
+    const hindiLineLists: string[][] =
+      unitCount === 1
+        ? [hindiFull.split(/\s+/).filter(Boolean)]
+        : (() => {
+            const hSents = splitCompleteSentences(hindiFull);
+            return hSents.length === unitCount
+              ? hSents.map((c) => c.split(/\s+/).filter(Boolean))
+              : distributeLexicalAcrossPhrases(hindiFull.split(/\s+/).filter(Boolean), unitSubTokenWeights);
+          })();
 
-    // Derive word-level timing strictly from entry.words (Master WAV forced alignment).
+    const englishLineClauses: string[] =
+      unitCount === 1 ? [englishFull] : alignEnglishSemanticClauses(englishFull, unitCount);
+
+    // Extract genuine verified word timings strictly from entry.words (Master WAV forced alignment).
     const sourceWords: PerformedWordTiming[] =
       Array.isArray(entry.words) && entry.words.length > 0
         ? entry.words
@@ -474,183 +763,94 @@ export function buildPerformedPhrases(
             .map((w) => ({
               text: String(w.text || '').trim(),
               startSeconds: Math.max(lineStart, Number(w.startSeconds)),
-              endSeconds: Math.min(lineEnd, Math.max(Number(w.startSeconds) + 0.04, Number(w.endSeconds))),
+              endSeconds: Math.min(lineEnd, Math.max(Number(w.startSeconds) + 0.03, Number(w.endSeconds))),
             }))
         : [];
 
-    // Use Hindi sub-token counts (exact script auto_align.py aligned!) for exact 1-to-1 Whisper mapping.
-    const atomicAlignedCounts = atomicHindiWordLists.map((hWords, idx) =>
-      hWords.length > 0 ? countAlignedSubTokens(hWords) : atomicSubTokenWeights[idx]
+    // Anti-early-pull guard on leading verified word if stretched >2.4s across pre-vocal instrumental silence
+    if (sourceWords.length > 1) {
+      const leadingSpan = sourceWords[1].startSeconds - sourceWords[0].startSeconds;
+      if (leadingSpan > 2.4 && sourceWords[0].endSeconds >= sourceWords[1].startSeconds - 0.05) {
+        sourceWords[0].startSeconds = Math.max(
+          sourceWords[0].startSeconds,
+          Number((sourceWords[1].startSeconds - 0.45).toFixed(3))
+        );
+      }
+    }
+
+    const unitAlignedCounts = hindiLineLists.map((hWords, idx) =>
+      hWords.length > 0 ? countAlignedSubTokens(hWords) : unitSubTokenWeights[idx]
     );
-    const totalSubTokens = atomicAlignedCounts.reduce((s, w) => s + w, 0);
+    const totalSubTokens = Math.max(1, unitAlignedCounts.reduce((s, w) => s + w, 0));
+    let sourceWordCursor = 0;
 
-    interface AtomicClauseUnit {
-      rWords: string[];
-      uWords: string[];
-      hWords: string[];
-      eClauses: string[];
-      timings: PerformedWordTiming[];
-      endsSentence: boolean;
-      startSeconds: number;
-      endSeconds: number;
-    }
+    for (let u = 0; u < unitCount; u++) {
+      const cleanRWords = stripWordsEdgePunctuation(romanLineLists[u]);
+      const cleanUWords = stripWordsEdgePunctuation(urduLineLists[u] || []);
+      const cleanHWords = stripWordsEdgePunctuation(hindiLineLists[u] || []);
+      const cleanEClause = stripFrameEdgePunctuation(englishLineClauses[u] || '');
 
-    const atomicUnits: AtomicClauseUnit[] = [];
-    let subTokenCursor = 0;
-
-    for (let a = 0; a < atomicCount; a++) {
-      const rWords = atomicRomanWordLists[a];
-      const uWords = atomicUrduWordLists[a] || [];
-      const hWords = atomicHindiWordLists[a] || [];
-      const clauseSubCount = atomicAlignedCounts[a];
-
-      const clauseTimings: PerformedWordTiming[] = [];
-      let localSubOffset = 0;
-      for (let wi = 0; wi < rWords.length; wi++) {
-        const wSubCount = countAlignedSubTokens([rWords[wi]]);
-        const globalSubStart = subTokenCursor + Math.min(Math.max(0, clauseSubCount - 1), localSubOffset);
-        const globalSubEnd = Math.min(totalSubTokens, subTokenCursor + localSubOffset + wSubCount);
-        localSubOffset += wSubCount;
-
-        let st: number;
-        let en: number;
-
-        if (sourceWords.length > 0) {
-          const mappedStartIdx = Math.min(
-            sourceWords.length - 1,
-            Math.floor((globalSubStart * sourceWords.length) / Math.max(1, totalSubTokens))
-          );
-          const mappedEndIdx = Math.min(
-            sourceWords.length - 1,
-            Math.max(mappedStartIdx, Math.floor(((globalSubEnd - 1) * sourceWords.length) / Math.max(1, totalSubTokens)))
-          );
-          const swStart = sourceWords[mappedStartIdx];
-          const swEnd = sourceWords[mappedEndIdx];
-
-          st = swStart.startSeconds;
-          en = Math.max(st + 0.05, swEnd.endSeconds);
-
-          // Anti-early-pull guard: ONLY trim when an unmatched leading word was stretched backward
-          // across a >2.4s silent instrumental pause (never clip genuine 1-2s held Sufi notes!).
-          if (wi === 0 && mappedStartIdx + 1 < sourceWords.length) {
-            const nextSw = sourceWords[mappedStartIdx + 1];
-            const leadingSpan = nextSw.startSeconds - st;
-            if (leadingSpan > 2.4 && en >= nextSw.startSeconds - 0.05) {
-              st = Math.max(st, Number((nextSw.startSeconds - 0.45).toFixed(3)));
-            }
-          }
+      let unitSourceWords: PerformedWordTiming[] = [];
+      if (sourceWords.length > 0) {
+        if (unitCount === 1) {
+          unitSourceWords = sourceWords;
+        } else if (u === unitCount - 1) {
+          unitSourceWords = sourceWords.slice(sourceWordCursor);
         } else {
-          const span = Math.max(0.2, lineEnd - lineStart);
-          st = lineStart + (globalSubStart / Math.max(1, totalSubTokens)) * span;
-          en = lineStart + (globalSubEnd / Math.max(1, totalSubTokens)) * span;
-        }
-
-        if (wi > 0 && st < clauseTimings[wi - 1].startSeconds + 0.04) {
-          st = clauseTimings[wi - 1].startSeconds + 0.04;
-        }
-        st = Math.min(st, Math.max(lineStart, lineEnd - 0.04));
-        en = Math.min(lineEnd, Math.max(st + 0.04, en));
-
-        clauseTimings.push({
-          text: rWords[wi],
-          startSeconds: Number(st.toFixed(3)),
-          endSeconds: Number(en.toFixed(3)),
-        });
-      }
-
-      subTokenCursor += clauseSubCount;
-      if (clauseTimings.length === 0) continue;
-
-      atomicUnits.push({
-        rWords,
-        uWords,
-        hWords,
-        eClauses: atomicEnglishClauses[a] ? [atomicEnglishClauses[a]] : [],
-        timings: clauseTimings,
-        endsSentence: atomicEndsSentence[a],
-        startSeconds: clauseTimings[0].startSeconds,
-        endSeconds: Math.max(clauseTimings[0].startSeconds + 0.08, clauseTimings[clauseTimings.length - 1].endSeconds),
-      });
-    }
-
-    // Step 2: Pair adjacent short comma clauses into calm Coke Studio half-lines ONLY when:
-    //  - The previous clause did not end a sentence
-    //  - Combined length stays inside the golden-frame single/compact phrase budget
-    //  - There is NO silent vocal pause (> 0.85s) between the two clauses!
-    const groupedUnits: AtomicClauseUnit[] = [];
-    for (const unit of atomicUnits) {
-      if (groupedUnits.length > 0) {
-        const prev = groupedUnits[groupedUnits.length - 1];
-        const vocalGap = unit.startSeconds - prev.endSeconds;
-        const combinedRoman = [...prev.rWords, ...unit.rWords].join(' ');
-        const combinedWordCount = prev.rWords.length + unit.rWords.length;
-        const canPair =
-          !prev.endsSentence &&
-          vocalGap <= maxMergeGapSeconds &&
-          Array.from(combinedRoman).length <= maxPhraseChars &&
-          combinedWordCount <= maxPhraseWords &&
-          (prev.rWords.length <= 3 || unit.rWords.length <= 3) &&
-          // Never build an overly long > 9s mega-phrase
-          unit.endSeconds - prev.startSeconds <= 9.0;
-
-        if (canPair) {
-          prev.rWords = [...prev.rWords, ...unit.rWords];
-          prev.uWords = [...prev.uWords, ...unit.uWords];
-          prev.hWords = [...prev.hWords, ...unit.hWords];
-          prev.eClauses = [...prev.eClauses, ...unit.eClauses];
-          prev.timings = [...prev.timings, ...unit.timings];
-          prev.endsSentence = unit.endsSentence;
-          prev.endSeconds = unit.endSeconds;
-          continue;
+          // Partition legacy multi-sentence verified words at sentence boundary
+          const remainingUnits = unitCount - u;
+          const remainingSw = sourceWords.length - sourceWordCursor;
+          const idealTake = Math.round((sourceWords.length * unitAlignedCounts[u]) / totalSubTokens);
+          const take = Math.max(
+            remainingSw >= remainingUnits ? 1 : 0,
+            Math.min(remainingSw - (remainingUnits - 1), idealTake)
+          );
+          unitSourceWords = sourceWords.slice(sourceWordCursor, sourceWordCursor + Math.max(0, take));
+          sourceWordCursor += Math.max(0, take);
         }
       }
-      groupedUnits.push({ ...unit });
-    }
 
-    for (let g = 0; g < groupedUnits.length; g++) {
-      const unit = groupedUnits[g];
-      const cleanRWords = stripWordsEdgePunctuation(unit.rWords).map((w) =>
-        normalizeDivineCapitalization(w, 'roman')
-      );
-      if (cleanRWords.length > 0) {
-        cleanRWords[0] = capitalizeCaptionStart(cleanRWords[0]);
-      }
-      const cleanUWords = stripWordsEdgePunctuation(unit.uWords);
-      const cleanHWords = stripWordsEdgePunctuation(unit.hWords);
-      // Deduplicate consecutive identical fallback clauses if any, then join cleanly and enforce sentence + divine capitalization.
-      const dedupedEnglish: string[] = [];
-      for (const ec of unit.eClauses) {
-        const trimmed = ec.trim();
-        if (trimmed && dedupedEnglish[dedupedEnglish.length - 1] !== trimmed) {
-          dedupedEnglish.push(trimmed);
-        }
-      }
-      const cleanEClause = capitalizeCaptionStart(
-        normalizeDivineCapitalization(stripFrameEdgePunctuation(dedupedEnglish.join(' ')), 'english')
-      );
-      const cleanTimings = unit.timings.map((t, idx) => ({
-        ...t,
-        text: cleanRWords[idx] || t.text.replace(/[,،;।۔.]+$/, ''),
-      }));
+      const mapped = mapRomanWordsToVerifiedTimings(cleanRWords, unitSourceWords);
+
+      const unitStart =
+        mapped.hasVerifiedWordTimings && mapped.wordTimings.length > 0
+          ? unitCount === 1
+            ? Math.min(lineStart, mapped.wordTimings[0].startSeconds)
+            : mapped.wordTimings[0].startSeconds
+          : unitCount === 1
+          ? lineStart
+          : lineStart + (u / unitCount) * (lineEnd - lineStart);
+
+      const unitEnd =
+        mapped.hasVerifiedWordTimings && mapped.wordTimings.length > 0
+          ? unitCount === 1
+            ? Math.max(lineEnd, mapped.wordTimings[mapped.wordTimings.length - 1].endSeconds)
+            : Math.max(
+                mapped.wordTimings[0].startSeconds + 0.08,
+                mapped.wordTimings[mapped.wordTimings.length - 1].endSeconds
+              )
+          : unitCount === 1
+          ? lineEnd
+          : lineStart + ((u + 1) / unitCount) * (lineEnd - lineStart);
 
       phrases.push({
         phraseIndex: phrases.length,
         sourceLineIndex: entry.lineIndex,
-        startSeconds: unit.startSeconds,
-        endSeconds: unit.endSeconds,
-        holdEndSeconds: Number((unit.endSeconds + maxHoldSeconds).toFixed(3)),
+        startSeconds: Number(unitStart.toFixed(3)),
+        endSeconds: Number(unitEnd.toFixed(3)),
+        holdEndSeconds: Number((unitEnd + maxHoldSeconds).toFixed(3)),
         romanWords: cleanRWords,
         urduWords: cleanUWords,
         hindiWords: cleanHWords,
         englishClause: cleanEClause,
-        wordTimings: cleanTimings,
-        confidence: Number(entry.confidence ?? 1),
+        wordTimings: mapped.wordTimings,
+        hasVerifiedWordTimings: mapped.hasVerifiedWordTimings,
+        confidence: Number(entry.confidence ?? (mapped.hasVerifiedWordTimings ? 1 : 0)),
       });
     }
   }
 
-  // Strictly enforce non-overlapping monotonic boundaries across all phrases and internal word timings
-  // (auto-clearing cleanly during instrumental pauses > 0.35s).
+  // Strictly enforce non-overlapping monotonic phrase boundaries WITHOUT fabricating uniform word timings
   for (let i = 0; i < phrases.length; i++) {
     const cur = phrases[i];
     if (i > 0 && cur.startSeconds < phrases[i - 1].holdEndSeconds) {
@@ -662,148 +862,141 @@ export function buildPerformedPhrases(
     cur.endSeconds = Number(Math.min(Math.max(cur.startSeconds + 0.04, cur.endSeconds), maxAllowedEnd).toFixed(3));
     cur.holdEndSeconds = Number(Math.min(Math.max(cur.endSeconds, cur.holdEndSeconds), maxAllowedEnd).toFixed(3));
 
-    // Re-clamp internal wordTimings strictly inside [cur.startSeconds, cur.holdEndSeconds]
-    const n = cur.wordTimings.length;
-    if (n > 0) {
-      const span = Math.max(0.04, cur.holdEndSeconds - cur.startSeconds);
-      const needsRebalance =
-        cur.wordTimings[0].startSeconds < cur.startSeconds ||
-        cur.wordTimings[n - 1].startSeconds >= cur.holdEndSeconds - 0.01 ||
-        cur.wordTimings.some((w, idx) => idx > 0 && w.startSeconds <= cur.wordTimings[idx - 1].startSeconds);
-
-      if (needsRebalance) {
-        const step = span / n;
-        cur.wordTimings = cur.wordTimings.map((w, idx) => ({
-          ...w,
-          startSeconds: Number((cur.startSeconds + idx * step).toFixed(3)),
-          endSeconds: Number((idx === n - 1 ? cur.holdEndSeconds : cur.startSeconds + (idx + 1) * step).toFixed(3)),
-        }));
-      }
+    // Clamp verified word timings non-destructively within [cur.startSeconds, cur.holdEndSeconds]
+    if (cur.hasVerifiedWordTimings && cur.wordTimings.length > 0) {
+      let floorT = cur.startSeconds;
+      cur.wordTimings = cur.wordTimings.map((w) => {
+        const st = Number(Math.min(Math.max(floorT, w.startSeconds), Math.max(cur.startSeconds, cur.holdEndSeconds - 0.02)).toFixed(3));
+        const en = Number(Math.min(cur.holdEndSeconds, Math.max(st + 0.02, w.endSeconds)).toFixed(3));
+        floorT = st;
+        return { ...w, startSeconds: st, endSeconds: en };
+      });
     }
   }
 
   return phrases;
 }
 
-/** Build progressive reveal frames for a phrase block (used by both ASS compiler & Cockpit preview). */
+/**
+ * Build full-sentence vocal sync steps with EXCLUSIVE Roman Urdu active-word golden highlighting.
+ *
+ * Permanent Rules (SCRS v1.5):
+ *  - Complete poetic sentences are displayed simultaneously across all 4 languages from `phrase.startSeconds`
+ *    to `phrase.holdEndSeconds`.
+ *  - Urdu Nastaliq, Devanagari, and English remain static White (#FFFFFF) throughout.
+ *  - ONLY the currently sung Roman Urdu word (`activeRomanWordIndex`, 1-based) turns golden (#FFC83D).
+ *  - When the singer advances to the next word, the previous word returns to White (#FFFFFF).
+ *  - During intra-sentence vocal pauses (>= 80ms), pre-word lead-in, post-word hold, or when verified
+ *    word timings are unavailable, `activeRomanWordIndex` is `null` (complete sentence remains static White).
+ */
 export function buildProgressiveStepsForPhrase(
   phrase: ScheduledPhraseBlock,
   mode: CaptionRenderMode
 ): CaptionStepFrame[] {
-  const totalWords = phrase.wordTimings.length;
-  if (totalWords === 0) return [];
+  const totalWords = phrase.romanWords.length;
+  const fullRomanText = stripFrameEdgePunctuation(phrase.romanWords.join(' '));
+  const fullUrduText = stripFrameEdgePunctuation(phrase.urduWords.join(' '));
+  const fullHindiText = stripFrameEdgePunctuation(phrase.hindiWords.join(' '));
+  const fullEnglishText = stripFrameEdgePunctuation(phrase.englishClause);
 
-  const fullRomanText = phrase.romanWords.join(' ');
-  const fullUrduText = phrase.urduWords.join(' ');
-  const fullHindiText = phrase.hindiWords.join(' ');
-
-  if (mode === 'vocal_phrase') {
-    return [
-      {
-        phraseIndex: phrase.phraseIndex,
-        stepIndex: 0,
-        startSeconds: phrase.startSeconds,
-        endSeconds: phrase.holdEndSeconds,
-        revealedWordCount: totalWords,
-        totalPhraseWords: totalWords,
-        romanText: fullRomanText,
-        urduText: fullUrduText,
-        hindiText: fullHindiText,
-        englishText: phrase.englishClause,
-        fullRomanText,
-        fullUrduText,
-        fullHindiText,
-        revealedUrduCount: phrase.urduWords.length,
-        revealedHindiCount: phrase.hindiWords.length,
-      },
-    ];
+  if (!fullRomanText && !fullUrduText && !fullHindiText && !fullEnglishText) {
+    return [];
   }
 
-  // Coalesce ultra-short micro-steps (<= 0.08s = 80ms target onset window) starting at the
-  // grouped word's true vocal onset so ZERO words ever appear prematurely AND no lone word
-  // flashes for 1-2 video frames.
-  const minStepDurationSec = 0.08;
-  const beatIndices: Array<{ startSeconds: number; endSeconds: number; revealedCount: number }> = [];
-  let idx = 0;
-  while (idx < totalWords) {
-    const firstStart = phrase.wordTimings[idx].startSeconds;
-    let endIdx = idx;
-    while (endIdx + 1 < totalWords) {
-      const candidateStart = phrase.wordTimings[endIdx + 1].startSeconds;
-      if (candidateStart - firstStart <= minStepDurationSec) {
-        endIdx++;
-      } else {
-        break;
-      }
-    }
-    const beatStart = phrase.wordTimings[endIdx].startSeconds;
-    const rawEnd = endIdx + 1 < totalWords ? phrase.wordTimings[endIdx + 1].startSeconds : phrase.holdEndSeconds;
-    const beatEnd = Math.min(phrase.holdEndSeconds, rawEnd);
-    if (beatEnd > beatStart + 0.005) {
-      beatIndices.push({
-        startSeconds: Number(beatStart.toFixed(3)),
-        endSeconds: Number(beatEnd.toFixed(3)),
-        revealedCount: endIdx + 1,
-      });
-    }
-    idx = endIdx + 1;
+  const makeStep = (
+    stepIndex: number,
+    startSeconds: number,
+    endSeconds: number,
+    activeRomanWordIndex: number | null
+  ): CaptionStepFrame => ({
+    phraseIndex: phrase.phraseIndex,
+    stepIndex,
+    startSeconds: Number(startSeconds.toFixed(3)),
+    endSeconds: Number(endSeconds.toFixed(3)),
+    activeRomanWordIndex,
+    revealedWordCount: activeRomanWordIndex ?? 0,
+    totalPhraseWords: totalWords,
+    romanText: fullRomanText,
+    urduText: fullUrduText,
+    hindiText: fullHindiText,
+    englishText: fullEnglishText,
+    fullRomanText,
+    fullUrduText,
+    fullHindiText,
+    revealedUrduCount: phrase.urduWords.length,
+    revealedHindiCount: phrase.hindiWords.length,
+    activeRomanWord:
+      activeRomanWordIndex !== null ? phrase.romanWords[activeRomanWordIndex - 1] : undefined,
+  });
+
+  // Static White fallback when in `vocal_phrase` mode OR when verified word timings are unavailable
+  if (
+    mode === 'vocal_phrase' ||
+    !phrase.hasVerifiedWordTimings ||
+    phrase.wordTimings.length === 0 ||
+    totalWords === 0
+  ) {
+    return [makeStep(0, phrase.startSeconds, phrase.holdEndSeconds, null)];
   }
 
-  const steps: CaptionStepFrame[] = [];
-  for (let sIdx = 0; sIdx < beatIndices.length; sIdx++) {
-    const { startSeconds: stepStart, endSeconds: stepEnd, revealedCount } = beatIndices[sIdx];
-    const progress = revealedCount / totalWords;
+  const INTRA_PAUSE_THRESHOLD_SEC = 0.08;
+  const rawIntervals: Array<{ start: number; end: number; activeIdx: number | null }> = [];
+  const timings = phrase.wordTimings;
+  const M = Math.min(totalWords, timings.length);
 
-    const romanSlice = phrase.romanWords.slice(0, revealedCount);
-    const urduCount = phrase.urduWords.length
-      ? Math.max(1, Math.min(phrase.urduWords.length, Math.round(progress * phrase.urduWords.length)))
-      : 0;
-    const hindiCount = phrase.hindiWords.length
-      ? Math.max(1, Math.min(phrase.hindiWords.length, Math.round(progress * phrase.hindiWords.length)))
-      : 0;
+  let cursor = phrase.startSeconds;
 
-    const urduSlice = phrase.urduWords.slice(0, urduCount);
-    const hindiSlice = phrase.hindiWords.slice(0, hindiCount);
+  // Pre-vocal lead-in inside the cue (if first word starts > 30ms after phrase onset)
+  if (timings[0].startSeconds > cursor + 0.03) {
+    rawIntervals.push({ start: cursor, end: timings[0].startSeconds, activeIdx: null });
+    cursor = timings[0].startSeconds;
+  }
 
-    // Progressive semantic English disclosure: reveal English sub-clauses ONLY as their
-    // corresponding vocal sub-clauses begin singing — never anticipate an unsung semantic unit!
-    let englishShown = phrase.englishClause;
-    if (englishShown) {
-      const subParts = englishShown.split(/(?<=[,;—])\s+/).filter(Boolean);
-      if (subParts.length >= 2) {
-        // Count how many Roman sub-clauses have started up to the currently revealed word
-        let startedVocalClauses = 1;
-        for (let rIdx = 0; rIdx < romanSlice.length - 1; rIdx++) {
-          if (/[,;—]$/.test(romanSlice[rIdx])) startedVocalClauses++;
-        }
-        const visibleParts = Math.max(1, Math.min(subParts.length, startedVocalClauses));
-        englishShown = stripFrameEdgePunctuation(subParts.slice(0, visibleParts).join(' '));
+  for (let i = 0; i < M; i++) {
+    const w = timings[i];
+    const nextStart = i + 1 < M ? timings[i + 1].startSeconds : null;
+    const actStart = i === 0 ? cursor : Math.max(cursor, w.startSeconds);
+
+    // If there was a gap between cursor and actStart, emit an intra-sentence static-white vocal pause
+    if (actStart > cursor + 0.02) {
+      rawIntervals.push({ start: cursor, end: actStart, activeIdx: null });
+    }
+
+    let actEnd = Math.max(actStart + 0.02, Math.min(phrase.holdEndSeconds, w.endSeconds));
+    if (nextStart !== null) {
+      if (nextStart < actEnd) {
+        // Overlapping word boundary: hand off cleanly at next word's genuine onset
+        actEnd = Math.max(actStart + 0.015, nextStart);
+      } else if (nextStart - actEnd < INTRA_PAUSE_THRESHOLD_SEC) {
+        // Continuous legato singing (< 80ms micro-gap): seamless word-to-word handoff
+        actEnd = nextStart;
       }
     }
 
-    steps.push({
-      phraseIndex: phrase.phraseIndex,
-      stepIndex: sIdx,
-      startSeconds: stepStart,
-      endSeconds: stepEnd,
-      revealedWordCount: revealedCount,
-      totalPhraseWords: totalWords,
-      romanText: romanSlice.join(' '),
-      urduText: urduSlice.join(' '),
-      hindiText: hindiSlice.join(' '),
-      englishText: englishShown,
-      fullRomanText,
-      fullUrduText,
-      fullHindiText,
-      revealedUrduCount: urduCount,
-      revealedHindiCount: hindiCount,
-      activeRomanWord: romanSlice[romanSlice.length - 1],
-      activeUrduWord: urduSlice[urduSlice.length - 1],
-      activeHindiWord: hindiSlice[hindiSlice.length - 1],
-    });
+    if (actEnd > actStart + 0.005) {
+      rawIntervals.push({ start: actStart, end: actEnd, activeIdx: i + 1 });
+      cursor = actEnd;
+    }
+
+    // Intra-sentence vocal pause (>= 80ms before next word starts): maintain complete sentence in static White!
+    if (nextStart !== null && nextStart > cursor + 0.02) {
+      rawIntervals.push({ start: cursor, end: nextStart, activeIdx: null });
+      cursor = nextStart;
+    }
   }
 
-  return steps;
+  // Post-word hold until cue disappears: complete sentence remains static White with no active word highlighted
+  if (phrase.holdEndSeconds > cursor + 0.02) {
+    rawIntervals.push({ start: cursor, end: phrase.holdEndSeconds, activeIdx: null });
+  } else if (rawIntervals.length > 0) {
+    rawIntervals[rawIntervals.length - 1].end = phrase.holdEndSeconds;
+  }
+
+  if (rawIntervals.length === 0) {
+    return [makeStep(0, phrase.startSeconds, phrase.holdEndSeconds, null)];
+  }
+
+  return rawIntervals.map((iv, idx) => makeStep(idx, iv.start, iv.end, iv.activeIdx));
 }
 
 type RowKey = 'roman' | 'urdu' | 'hindi' | 'english';
@@ -940,50 +1133,32 @@ function measureScriptLine(text: string, script: RowKey, fs: number): OpticalLin
     }
   }
 
-  const ascentPx = fs * (hasTallAscender ? 0.84 : 0.66) + (hasDiacritic ? fs * 0.10 : 0);
-  const descentPx = fs * (hasDeepDescender ? 0.72 : 0.44) + (hasDiacritic ? fs * 0.10 : 0);
+  const ascentPx = fs * (hasTallAscender ? 1.05 : 0.86) + (hasDiacritic ? fs * 0.12 : 0);
+  const descentPx = fs * (hasDeepDescender ? 0.98 : 0.68) + (hasDiacritic ? fs * 0.12 : 0);
   return {
     widthPx: Math.ceil(width),
     ascentPx: Math.ceil(ascentPx),
     descentPx: Math.ceil(descentPx),
-    heightPx: Math.ceil(ascentPx + descentPx + fs * 0.12),
+    heightPx: Math.ceil(ascentPx + descentPx + fs * 0.16),
   };
 }
 
 /**
- * Width-aware balanced word-wrapper using actual script glyph pixel width instead of character count.
+ * Permanent single-line track normalizer (High 04 — HS-08 / HS-09).
+ * Under `SIGNATURE_CAPTION_STYLE.maxLinesPerTrack === 1`, lyric tracks NEVER break across multiple lines;
+ * unusually long future sentences are accommodated via per-track responsive font-size scaling inside `safeWidth`.
  */
-function wrapBalancedByWidth(text: string, script: RowKey, fs: number, maxWidthPx: number): string[] {
+function wrapBalancedByWidth(text: string, _script: RowKey, _fs: number, _maxWidthPx: number): string[] {
   if (!text) return [];
-  const full = measureScriptLine(text, script, fs);
-  if (full.widthPx <= maxWidthPx) return [text];
-
-  const words = text.split(/\s+/).filter(Boolean);
-  if (words.length <= 1) return [text];
-
-  const targetLines = Math.max(2, Math.ceil(full.widthPx / Math.max(120, maxWidthPx * 0.90)));
-  const targetWidth = Math.min(maxWidthPx, Math.ceil(full.widthPx / targetLines) + fs * 2.0);
-
-  const lines: string[] = [];
-  let current = '';
-  for (const w of words) {
-    const candidate = current ? `${current} ${w}` : w;
-    const candW = measureScriptLine(candidate, script, fs).widthPx;
-    if (current && (candW > maxWidthPx || (candW > targetWidth && candW > maxWidthPx * 0.78))) {
-      lines.push(current);
-      current = w;
-    } else {
-      current = candidate;
-    }
-  }
-  if (current) lines.push(current);
-  return lines;
+  const singleLine = text.replace(/\s+/g, ' ').trim();
+  return singleLine ? [singleLine] : [];
 }
 
 interface PhraseLayout {
   fs: Record<RowKey, number>;
   x: Record<RowKey, number>;
   y: Record<RowKey, number>;
+  bounds?: Partial<Record<RowKey, { top: number; bottom: number; height: number }>>;
   maxWidthPx: number;
   wrappedFull: Record<RowKey, string[]>;
   estimatedMaxWidthPx: number;
@@ -1002,7 +1177,8 @@ interface PhraseLayout {
 function solvePhraseLayout(
   phrase: ScheduledPhraseBlock,
   box: SafeContainerSpec,
-  orientation: 'landscape' | 'portrait'
+  orientation: 'landscape' | 'portrait',
+  baseSizeOverrides?: Partial<Record<RowKey, number>>
 ): PhraseLayout {
   const isPortrait = orientation === 'portrait';
 
@@ -1011,19 +1187,28 @@ function solvePhraseLayout(
   //   2. Roman Urdu    (Secondary, Medium sans-serif, Soft White):          50px Landscape / 46px Portrait
   //   3. Hindi         (Supporting, Regular Devanagari, Soft White):        50px Landscape / 46px Portrait
   //   4. English       (Supporting, Regular sans-serif, Champagne Gold):    42px Landscape / 38px Portrait
-  const baseSizes: Record<RowKey, number> = isPortrait
-    ? { ...SIGNATURE_CAPTION_STYLE.baseSizes.portrait }
-    : { ...SIGNATURE_CAPTION_STYLE.baseSizes.landscape };
+  const defaultBase = isPortrait
+    ? SIGNATURE_CAPTION_STYLE.baseSizes.portrait
+    : SIGNATURE_CAPTION_STYLE.baseSizes.landscape;
+  const baseSizes: Record<RowKey, number> = {
+    urdu: baseSizeOverrides?.urdu ?? defaultBase.urdu,
+    roman: baseSizeOverrides?.roman ?? defaultBase.roman,
+    hindi: baseSizeOverrides?.hindi ?? defaultBase.hindi,
+    english: baseSizeOverrides?.english ?? defaultBase.english,
+  };
   const minSizes: Record<RowKey, number> = isPortrait
     ? { ...SIGNATURE_CAPTION_STYLE.minSizes.portrait }
     : { ...SIGNATURE_CAPTION_STYLE.minSizes.landscape };
+  const floorSizes: Record<RowKey, number> = isPortrait
+    ? { ...SIGNATURE_CAPTION_STYLE.responsiveFloorSizes.portrait }
+    : { ...SIGNATURE_CAPTION_STYLE.responsiveFloorSizes.landscape };
 
   // Normalized editorial gap between adjacent script pairs (added to actual ascender/descender clearance)
   const pairGap = (upper: RowKey, lower: RowKey, scale: number): number => {
-    if (upper === 'urdu' && lower === 'roman') return Math.round((isPortrait ? 18 : 16) * scale);
-    if (upper === 'roman' && lower === 'hindi') return Math.round((isPortrait ? 18 : 16) * scale);
-    if (lower === 'english') return Math.round((isPortrait ? 24 : 22) * scale);
-    return Math.round(16 * scale);
+    if (upper === 'urdu' && lower === 'roman') return Math.round((isPortrait ? 32 : 30) * scale);
+    if (upper === 'roman' && lower === 'hindi') return Math.round((isPortrait ? 22 : 20) * scale);
+    if (lower === 'english') return Math.round((isPortrait ? 28 : 26) * scale);
+    return Math.round(20 * scale);
   };
 
   const fullTexts: Record<RowKey, string> = {
@@ -1034,11 +1219,11 @@ function solvePhraseLayout(
   };
 
   const activeKeys = (['urdu', 'roman', 'hindi', 'english'] as RowKey[]).filter((k) => Boolean(fullTexts[k]));
-  const maxLinesPerRow = isPortrait ? 3 : 2;
+  const maxLinesPerRow = SIGNATURE_CAPTION_STYLE.maxLinesPerTrack;
 
   let chosen: PhraseLayout | null = null;
 
-  for (let scale = 1.0; scale >= 0.62; scale = Math.round((scale - 0.04) * 100) / 100) {
+  for (let scale = 1.0; scale >= 0.50; scale = Math.round((scale - 0.04) * 100) / 100) {
     const fs = {} as Record<RowKey, number>;
     const wrappedFull = { urdu: [], roman: [], hindi: [], english: [] } as Record<RowKey, string[]>;
     const rowBoxes = {} as Record<RowKey, { height: number; topAscent: number; bottomDescent: number }>;
@@ -1046,11 +1231,37 @@ function solvePhraseLayout(
     let withinLineCap = true;
 
     for (const k of ['urdu', 'roman', 'hindi', 'english'] as RowKey[]) {
-      fs[k] = Math.max(minSizes[k], Math.round(baseSizes[k] * scale));
+      const scaledNominal = Math.max(
+        scale >= 0.62 ? minSizes[k] : floorSizes[k],
+        Math.round(baseSizes[k] * scale)
+      );
+      fs[k] = scaledNominal;
       if (!fullTexts[k]) {
         rowBoxes[k] = { height: 0, topAscent: 0, bottomDescent: 0 };
         continue;
       }
+      // Responsive per-track single-line horizontal fit so an unusually long sentence in one script
+      // scales down cleanly on ONE single line without forcing Urdu Nastaliq to lose visual dominance.
+      const estAtNominal = measureScriptLine(fullTexts[k], k, fs[k]);
+      if (estAtNominal.widthPx > box.safeWidth * 0.96) {
+        const fitFs = Math.floor((fs[k] * (box.safeWidth * 0.95)) / Math.max(1, estAtNominal.widthPx));
+        fs[k] = Math.max(floorSizes[k], fitFs);
+      }
+    }
+
+    // Preserve Urdu Nastaliq visual dominance over Roman/Devanagari/English even on ultra-long sentences
+    const maxSubordinateFs = Math.max(fs.roman || 0, fs.hindi || 0, fs.english || 0);
+    if (fullTexts.urdu && fs.urdu <= maxSubordinateFs) {
+      const maxAllowedSub = Math.max(floorSizes.roman, fs.urdu - 4);
+      if (fs.roman > maxAllowedSub) fs.roman = maxAllowedSub;
+      if (fs.hindi > maxAllowedSub) fs.hindi = maxAllowedSub;
+      if (fs.english > Math.max(floorSizes.english, maxAllowedSub - 2)) {
+        fs.english = Math.max(floorSizes.english, maxAllowedSub - 2);
+      }
+    }
+
+    for (const k of ['urdu', 'roman', 'hindi', 'english'] as RowKey[]) {
+      if (!fullTexts[k]) continue;
       const wrapped = wrapBalancedByWidth(fullTexts[k], k, fs[k], box.safeWidth);
       wrappedFull[k] = wrapped;
       if (wrapped.length > maxLinesPerRow) withinLineCap = false;
@@ -1082,22 +1293,30 @@ function solvePhraseLayout(
     }
 
     const y = { roman: box.yCenter, urdu: box.yCenter, hindi: box.yCenter, english: box.yCenter };
-    let cursorY = box.yCenter - Math.round(totalHeightPx / 2);
+    const bounds: Partial<Record<RowKey, { top: number; bottom: number; height: number }>> = {};
+    let cursorY = Math.max(box.safeTop, box.yCenter - Math.round(totalHeightPx / 2));
     for (let i = 0; i < activeKeys.length; i++) {
       const k = activeKeys[i];
       if (i > 0) {
         cursorY += pairGap(activeKeys[i - 1], k, scale);
       }
+      const rowH = rowBoxes[k].height;
       // Optically center each row's visual ink box (compensating for Nastaliq's deep descenders vs ascenders)
       const opticalShift = k === 'urdu' ? Math.round((rowBoxes[k].bottomDescent - rowBoxes[k].topAscent) * 0.15) : 0;
-      y[k] = Math.round(cursorY + rowBoxes[k].height / 2) - opticalShift;
-      cursorY += rowBoxes[k].height;
+      y[k] = Math.round(cursorY + rowH / 2) - opticalShift;
+      bounds[k] = {
+        top: Math.round(cursorY),
+        bottom: Math.round(cursorY + rowH),
+        height: Math.round(rowH),
+      };
+      cursorY += rowH;
     }
 
     chosen = {
       fs,
       x: { urdu: box.xCenter, roman: box.xCenter, hindi: box.xCenter, english: box.xCenter },
       y,
+      bounds,
       maxWidthPx: box.safeWidth,
       wrappedFull,
       estimatedMaxWidthPx: maxWidthPx,
@@ -1112,18 +1331,29 @@ function solvePhraseLayout(
 }
 
 /**
- * Zero-jitter progressive ASS line builder using real width-wrapped lines.
+ * Exclusive Roman Urdu active-word golden ASS formatter (SCRS v1.5).
+ *
+ * Rules Enforced:
+ *  - Complete Roman Urdu sentence remains visible in White (&H00FFFFFF&) at all times.
+ *  - ONLY the single currently sung word (`activeRomanWordIndex`, 1-based) becomes Golden (#FFC83D -> &H003DC8FF&).
+ *  - When `activeRomanWordIndex === null` (vocal pause or unverified timing), all words remain pure White.
+ *  - Never alters font size, positioning, spacing, or line wrapping.
  */
-function formatAnchoredAssLine(
-  fullText: string,
-  revealedWordCount: number,
-  script: RowKey,
+export function formatRomanActiveWordAss(
+  fullRomanText: string,
+  activeRomanWordIndex: number | null,
   fs: number,
   maxWidthPx: number,
-  highlightActiveWord: boolean
+  activeGoldAssOverride?: string
 ): string {
-  const wrapped = wrapBalancedByWidth(fullText, script, fs, maxWidthPx);
+  const wrapped = wrapBalancedByWidth(fullRomanText, 'roman', fs, maxWidthPx);
   if (wrapped.length === 0) return '';
+  if (activeRomanWordIndex === null || activeRomanWordIndex <= 0) {
+    return wrapped.join('\\N');
+  }
+
+  const goldAss = activeGoldAssOverride || SIGNATURE_CAPTION_STYLE.highlightPalette.activeGoldAss;
+  const whiteAss = SIGNATURE_CAPTION_STYLE.highlightPalette.staticWhiteAss;
 
   let wordIdx = 0;
   const outLines: string[] = [];
@@ -1133,34 +1363,13 @@ function formatAnchoredAssLine(
     const tokens: string[] = [];
     for (const w of words) {
       wordIdx++;
-      if (wordIdx < revealedWordCount) {
-        tokens.push(w);
-      } else if (wordIdx === revealedWordCount) {
-        // Never leave a dangling trailing comma on the active final revealed word mid-phrase
-        const displayWord = revealedWordCount < fullText.split(/\s+/).filter(Boolean).length
-          ? w.replace(/[,،;]+$/, '')
-          : w;
-        const restoreColor =
-          script === 'urdu'
-            ? '&H00FFFFFF&'
-            : script === 'roman'
-              ? '&H00EFEFEF&'
-              : script === 'hindi'
-                ? '&H00EAECEF&'
-                : '&H008DD5F3&';
-        tokens.push(
-          highlightActiveWord
-            ? `{\\c&H008DD5F3&}${displayWord}{\\c${restoreColor}}`
-            : displayWord
-        );
+      if (wordIdx === activeRomanWordIndex) {
+        tokens.push(`{\\c${goldAss}}${w}{\\c${whiteAss}}`);
       } else {
-        // Unsung word: 100% invisible (0% fill, outline, shadow) — preserves rock-steady layout without showing future words.
-        tokens.push(`{\\1a&HFF&\\3a&HFF&\\4a&HFF&}${w}{\\1a&H00&\\3a&H00&\\4a&H00&}`);
+        tokens.push(w);
       }
     }
-    const joined = tokens.join(' ');
-    // Preserve authentic Right-to-Left BiDi run across alpha-override tags for Urdu Nastaliq
-    outLines.push(script === 'urdu' ? `\u202B${joined}\u202C` : joined);
+    outLines.push(tokens.join(' '));
   }
 
   return outLines.join('\\N');
@@ -1175,6 +1384,7 @@ export function compileProgressiveQuadAss(
     orientation?: 'landscape' | 'portrait';
     mode?: CaptionRenderMode;
     enablePixelPreflight?: boolean;
+    styleOverrides?: CaptionStyleOverrides;
   }
 ): {
   ass: string;
@@ -1190,14 +1400,25 @@ export function compileProgressiveQuadAss(
 
   const outline = isPortrait ? 2.4 : 2.6;
   const shadow = isPortrait ? 0.8 : 1.0;
-  const initFs = isPortrait ? SIGNATURE_CAPTION_STYLE.baseSizes.portrait : SIGNATURE_CAPTION_STYLE.baseSizes.landscape;
+  const oriOverrides = isPortrait ? options?.styleOverrides?.portrait : options?.styleOverrides?.landscape;
+  const defaultInitFs = isPortrait ? SIGNATURE_CAPTION_STYLE.baseSizes.portrait : SIGNATURE_CAPTION_STYLE.baseSizes.landscape;
+  const initFs = {
+    urdu: oriOverrides?.urdu ?? defaultInitFs.urdu,
+    roman: oriOverrides?.roman ?? defaultInitFs.roman,
+    hindi: oriOverrides?.hindi ?? defaultInitFs.hindi,
+    english: oriOverrides?.english ?? defaultInitFs.english,
+  };
+  const activeGoldAss = options?.styleOverrides?.highlightGoldHex
+    ? hexColorToAssBgr(options.styleOverrides.highlightGoldHex)
+    : SIGNATURE_CAPTION_STYLE.highlightPalette.activeGoldAss;
+  const activeGoldAssHeader = activeGoldAss.replace(/&$/, '');
 
   const doc: string[] = [
     '[Script Info]',
     `; SufiPulse Signature Caption Engine (${SIGNATURE_CAPTION_STYLE.version}) [${mode}]`,
     `Title: SufiPulse ${SIGNATURE_CAPTION_STYLE.version} Master (Rev ${pkg.revision}) [${orientation.toUpperCase()}]`,
     'ScriptType: v4.00+',
-    'WrapStyle: 0',
+    'WrapStyle: 2',
     'ScaledBorderAndShadow: yes',
     'YCbCr Matrix: TV.709',
     `PlayResX: ${box.playResX}`,
@@ -1205,20 +1426,19 @@ export function compileProgressiveQuadAss(
     '',
     '[V4+ Styles]',
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    `Style: Urdu,Noto Nastaliq Urdu,${initFs.urdu},&H00FFFFFF,&H008DD5F3,&H000C0C0E,&H78000000,-1,0,0,0,100,100,0,0,1,${(outline * 1.1).toFixed(1)},${(shadow * 1.2).toFixed(1)},5,${box.marginH},${box.marginH},0,1`,
-    `Style: RomanUrdu,Segoe UI,${initFs.roman},&H00EFEFEF,&H008DD5F3,&H000C0C0E,&H78000000,0,0,0,0,100,100,0.25,0,1,${(outline * 0.85).toFixed(1)},${shadow},5,${box.marginH},${box.marginH},0,1`,
-    `Style: Hindi,Nirmala UI,${initFs.hindi},&H00EAECEF,&H008DD5F3,&H000C0C0E,&H78000000,0,0,0,0,100,100,0,0,1,${outline},${shadow},5,${box.marginH},${box.marginH},0,1`,
-    `Style: English,Segoe UI,${initFs.english},&H008DD5F3,&H00FFFFFF,&H000C0C0E,&H78000000,0,0,0,0,100,100,0.2,0,1,${(outline * 0.85).toFixed(1)},${shadow},5,${box.marginH},${box.marginH},0,1`,
+    `Style: Urdu,Noto Nastaliq Urdu,${initFs.urdu},&H00FFFFFF,&H00FFFFFF,&H000C0C0E,&H78000000,-1,0,0,0,100,100,0,0,1,${(outline * 1.1).toFixed(1)},${(shadow * 1.2).toFixed(1)},5,${box.marginH},${box.marginH},0,1`,
+    `Style: RomanUrdu,Segoe UI,${initFs.roman},&H00FFFFFF,${activeGoldAssHeader},&H000C0C0E,&H78000000,0,0,0,0,100,100,0.25,0,1,${(outline * 0.85).toFixed(1)},${shadow},5,${box.marginH},${box.marginH},0,1`,
+    `Style: Hindi,Nirmala UI,${initFs.hindi},&H00FFFFFF,&H00FFFFFF,&H000C0C0E,&H78000000,0,0,0,0,100,100,0,0,1,${outline},${shadow},5,${box.marginH},${box.marginH},0,1`,
+    `Style: English,Segoe UI,${initFs.english},&H00FFFFFF,&H00FFFFFF,&H000C0C0E,&H78000000,0,0,0,0,100,100,0.2,0,1,${(outline * 0.85).toFixed(1)},${shadow},5,${box.marginH},${box.marginH},0,1`,
     '',
     '[Events]',
     'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
   ];
 
   const phrases = buildPerformedPhrases(pkg, orientation);
-  const highlightActive = mode === 'active_word_highlight';
 
   // Step 1: Initial optical layout for every phrase
-  const phraseLayouts: PhraseLayout[] = phrases.map((p) => solvePhraseLayout(p, box, orientation));
+  const phraseLayouts: PhraseLayout[] = phrases.map((p) => solvePhraseLayout(p, box, orientation, oriOverrides));
   const phraseGaps: Array<{ urduToRoman: number | null; romanToHindi: number | null; hindiToEnglish: number | null }> =
     phrases.map(() => ({ urduToRoman: null, romanToHindi: null, hindiToEnglish: null }));
 
@@ -1226,6 +1446,7 @@ export function compileProgressiveQuadAss(
   // and reposition every script zone from its true pixel [minX, maxX, minY, maxY] (including outlines,
   // shadows, Nastaliq ascenders/descenders, and Devanagari matras) with guaranteed collision-free gaps.
   let pixelPreflight: SCRSPixelPreflightReport | undefined;
+  const latestMeasuredByIdx = new Map<number, ReturnType<typeof measureAllPhrasesWithLibass>[number]>();
   if (enablePixelPreflight && phrases.length > 0) {
     const buildProbes = (indices: number[]): SCRSPhraseProbeInput[] =>
       indices.map((idx) => {
@@ -1247,12 +1468,17 @@ export function compileProgressiveQuadAss(
 
     const allIdx = phrases.map((_, i) => i);
     const initialMeasured = measureAllPhrasesWithLibass(buildProbes(allIdx), orientation, outline, shadow);
+    const floorSizes = isPortrait
+      ? SIGNATURE_CAPTION_STYLE.responsiveFloorSizes.portrait
+      : SIGNATURE_CAPTION_STYLE.responsiveFloorSizes.landscape;
     const overflowIndices: number[] = [];
 
     for (let i = 0; i < phrases.length; i++) {
+      latestMeasuredByIdx.set(i, initialMeasured[i]);
       const resolved = solveProtectedZonesFromPixels(initialMeasured[i], phraseLayouts[i].fs, box, orientation);
       phraseLayouts[i].x = resolved.x;
       phraseLayouts[i].y = resolved.y;
+      phraseLayouts[i].bounds = resolved.bounds;
       phraseLayouts[i].estimatedMaxWidthPx = resolved.maxBlockWidthPx;
       phraseLayouts[i].totalHeightPx = resolved.totalBlockHeightPx;
       phraseGaps[i] = resolved.gapsPx;
@@ -1261,24 +1487,44 @@ export function compileProgressiveQuadAss(
       }
     }
 
-    // Auto-scale any phrase whose real libass ink exceeded safeWidth or safeHeight and re-measure ONLY those frames
-    for (const shrink of [0.88, 0.78, 0.70]) {
+    // Per-track exact single-line pixel-width & safeHeight fit loop (up to 4 refinement passes)
+    for (let pass = 0; pass < 4; pass++) {
       if (overflowIndices.length === 0) break;
       for (const idx of overflowIndices) {
-        phraseLayouts[idx].fs = {
-          urdu: Math.max(36, Math.round(phraseLayouts[idx].fs.urdu * shrink)),
-          roman: Math.max(24, Math.round(phraseLayouts[idx].fs.roman * shrink)),
-          hindi: Math.max(24, Math.round(phraseLayouts[idx].fs.hindi * shrink)),
-          english: Math.max(22, Math.round(phraseLayouts[idx].fs.english * shrink)),
-        };
+        const m = latestMeasuredByIdx.get(idx);
+        const curFs = { ...phraseLayouts[idx].fs };
+        const heightRatio =
+          phraseLayouts[idx].totalHeightPx > box.safeHeight
+            ? (box.safeHeight - 10) / Math.max(1, phraseLayouts[idx].totalHeightPx)
+            : 1.0;
+
+        for (const k of ['urdu', 'roman', 'hindi', 'english'] as RowKey[]) {
+          const mw = m?.[k]?.widthPx || 0;
+          const widthRatio = mw > box.safeWidth - 6 ? (box.safeWidth - 14) / mw : 1.0;
+          const combinedRatio = Math.min(widthRatio, heightRatio, widthRatio < 1 || heightRatio < 1 ? 0.94 : 1.0);
+          if (combinedRatio < 1.0) {
+            curFs[k] = Math.max(floorSizes[k], Math.floor(curFs[k] * combinedRatio));
+          }
+        }
+        // Maintain Nastaliq visual dominance when subordinate scripts are present
+        const maxSub = Math.max(curFs.roman, curFs.hindi, curFs.english);
+        if (phrases[idx].urduWords.length > 0 && curFs.urdu <= maxSub) {
+          const cap = Math.max(floorSizes.roman, curFs.urdu - 3);
+          curFs.roman = Math.min(curFs.roman, cap);
+          curFs.hindi = Math.min(curFs.hindi, cap);
+          curFs.english = Math.min(curFs.english, Math.max(floorSizes.english, cap - 1));
+        }
+        phraseLayouts[idx].fs = curFs;
       }
       const reMeasured = measureAllPhrasesWithLibass(buildProbes(overflowIndices), orientation, outline, shadow);
       const stillOverflow: number[] = [];
       for (let j = 0; j < overflowIndices.length; j++) {
         const idx = overflowIndices[j];
+        latestMeasuredByIdx.set(idx, reMeasured[j]);
         const resolved = solveProtectedZonesFromPixels(reMeasured[j], phraseLayouts[idx].fs, box, orientation);
         phraseLayouts[idx].x = resolved.x;
         phraseLayouts[idx].y = resolved.y;
+        phraseLayouts[idx].bounds = resolved.bounds;
         phraseLayouts[idx].estimatedMaxWidthPx = resolved.maxBlockWidthPx;
         phraseLayouts[idx].totalHeightPx = resolved.totalBlockHeightPx;
         phraseGaps[idx] = resolved.gapsPx;
@@ -1317,6 +1563,13 @@ export function compileProgressiveQuadAss(
   let temporalOverlapCount = 0;
   let scriptLeakCount = 0;
   let strayQuoteCount = 0;
+  let trailingPunctuationCount = 0;
+  let multilineBreakCount = 0;
+  let unreadableFitCount = 0;
+  const unreadableFitPhrases: UnreadableFitDiagnostic[] = [];
+  const minReadableSizes = isPortrait
+    ? SIGNATURE_CAPTION_STYLE.minimumReadableSizes.portrait
+    : SIGNATURE_CAPTION_STYLE.minimumReadableSizes.landscape;
   let lowConfidencePhrases = 0;
   let crushedPhrases = 0;
   let maxWidthUsagePct = 0;
@@ -1349,85 +1602,121 @@ export function compileProgressiveQuadAss(
       issues.push(`Phrase #${phrase.phraseIndex + 1} height ${layout.totalHeightPx}px > safeHeight ${box.safeHeight}px`);
     }
 
+    // WP07 Minimum Readable Font-Size Floor Enforcement:
+    // Explicitly flag any sentence that cannot fit on a single horizontal line at the minimum readable font size.
+    const rawTracksForFloor: Record<RowKey, string> = {
+      urdu: stripFrameEdgePunctuation(phrase.urduWords.join(' ')),
+      roman: stripFrameEdgePunctuation(phrase.romanWords.join(' ')),
+      hindi: stripFrameEdgePunctuation(phrase.hindiWords.join(' ')),
+      english: stripFrameEdgePunctuation(phrase.englishClause),
+    };
+    for (const sk of ['urdu', 'roman', 'hindi', 'english'] as RowKey[]) {
+      const txt = rawTracksForFloor[sk];
+      if (!txt) continue;
+      const minReadable = minReadableSizes[sk];
+      const libassTrack = latestMeasuredByIdx.get(pIdx)?.[sk];
+      const estWidthAtFloor =
+        libassTrack && libassTrack.widthPx > 0 && layout.fs[sk] > 0
+          ? (libassTrack.widthPx * minReadable) / layout.fs[sk]
+          : measureScriptLine(txt, sk, minReadable).widthPx;
+      if (estWidthAtFloor > box.safeWidth * 1.02) {
+        const requiredFs = Math.max(1, Math.floor((minReadable * (box.safeWidth * 0.96)) / estWidthAtFloor));
+        unreadableFitCount++;
+        unreadableFitPhrases.push({
+          phraseIndex: phrase.phraseIndex,
+          script: sk,
+          requiredFontSizePx: requiredFs,
+          minimumReadableFontSizePx: minReadable,
+          measuredWidthPx: Math.round(estWidthAtFloor),
+          safeWidthPx: box.safeWidth,
+          previewText: txt.slice(0, 60),
+        });
+        issues.push(
+          `Phrase #${phrase.phraseIndex + 1} (${sk}) exceeds single-line safe width even at minimum readable font size ${minReadable}px (requires ~${requiredFs}px, ${Math.round(estWidthAtFloor)}px > ${box.safeWidth}px) — split into shorter lyric lines.`
+        );
+      }
+    }
+
     const steps = buildProgressiveStepsForPhrase(phrase, mode);
+
+    // Emit ONE continuous Static White Dialogue event across the entire sentence duration for
+    // Urdu Nastaliq (Layer 0), Devanagari (Layer 2), and English (Layer 3) — guaranteeing 100%
+    // uninterrupted Nastaliq ligatures, zero flicker, and static white stability.
+    const phraseStartAss = formatAssTime(phrase.startSeconds);
+    const phraseEndAss = formatAssTime(phrase.holdEndSeconds);
+    const phraseDurMs = Math.max(0, Math.round((phrase.holdEndSeconds - phrase.startSeconds) * 1000));
+    const phraseFadeTag =
+      mode === 'vocal_phrase'
+        ? `\\fad(${Math.min(140, Math.floor(phraseDurMs * 0.2))},${Math.min(180, Math.floor(phraseDurMs * 0.2))})`
+        : '';
+
+    const fullUrStr = stripFrameEdgePunctuation(phrase.urduWords.join(' '));
+    const fullHiStr = stripFrameEdgePunctuation(phrase.hindiWords.join(' '));
+    const fullEnStr = stripFrameEdgePunctuation(phrase.englishClause);
+
+    if (phraseStartAss !== phraseEndAss) {
+      if (fullUrStr) {
+        const formattedUr = wrapBalancedByWidth(fullUrStr, 'urdu', layout.fs.urdu, layout.maxWidthPx).join('\\N');
+        if (formattedUr.includes('\\N')) multilineBreakCount++;
+        doc.push(`Dialogue: 0,${phraseStartAss},${phraseEndAss},Urdu,,0,0,0,,{\\an5\\pos(${layout.x.urdu},${layout.y.urdu})\\fs${layout.fs.urdu}${phraseFadeTag}}${formattedUr}`);
+      }
+      if (fullHiStr) {
+        const formattedHi = wrapBalancedByWidth(fullHiStr, 'hindi', layout.fs.hindi, layout.maxWidthPx).join('\\N');
+        if (formattedHi.includes('\\N')) multilineBreakCount++;
+        doc.push(`Dialogue: 2,${phraseStartAss},${phraseEndAss},Hindi,,0,0,0,,{\\an5\\pos(${layout.x.hindi},${layout.y.hindi})\\fs${layout.fs.hindi}${phraseFadeTag}}${formattedHi}`);
+      }
+      if (fullEnStr) {
+        const formattedEn = wrapBalancedByWidth(fullEnStr, 'english', layout.fs.english, layout.maxWidthPx).join('\\N');
+        if (formattedEn.includes('\\N')) multilineBreakCount++;
+        doc.push(`Dialogue: 3,${phraseStartAss},${phraseEndAss},English,,0,0,0,,{\\an5\\pos(${layout.x.english},${layout.y.english})\\fs${layout.fs.english}${phraseFadeTag}}${formattedEn}`);
+      }
+    }
 
     for (const step of steps) {
       totalSteps++;
-      const checkWordIdx =
-        mode === 'vocal_phrase'
-          ? 0
-          : Math.min(phrase.wordTimings.length - 1, step.revealedWordCount - 1);
-      const activeWordTiming = phrase.wordTimings[checkWordIdx];
-      if (activeWordTiming && step.startSeconds < activeWordTiming.startSeconds - 0.015) {
-        prematureWords++;
-        issues.push(`Phrase #${phrase.phraseIndex + 1} step ${step.stepIndex + 1} appeared before vocal onset.`);
+      if (step.activeRomanWordIndex !== null && step.activeRomanWordIndex > 0) {
+        const checkWordIdx = Math.min(phrase.wordTimings.length - 1, step.activeRomanWordIndex - 1);
+        const activeWordTiming = phrase.wordTimings[checkWordIdx];
+        if (activeWordTiming && step.startSeconds < activeWordTiming.startSeconds - 0.015) {
+          prematureWords++;
+          issues.push(`Phrase #${phrase.phraseIndex + 1} step ${step.stepIndex + 1} highlighted before vocal onset.`);
+        }
       }
       if (prevStepEnd > step.startSeconds + 0.02) {
         temporalOverlapCount++;
       }
       prevStepEnd = step.endSeconds;
 
-      // Script purity & stray quote checks
+      // Script purity, stray quote, and mandatory trailing-punctuation checks
       if (/[\u0900-\u097F\u0600-\u06FF]/.test(step.romanText)) scriptLeakCount++;
       if (/[\u0900-\u097F]/.test(step.urduText)) scriptLeakCount++;
       if (/^'[^']*'/.test(step.romanText) || /^'[A-Z]/.test(step.englishText)) strayQuoteCount++;
+      if (
+        hasProhibitedTrailingPunctuation(step.urduText) ||
+        hasProhibitedTrailingPunctuation(step.romanText) ||
+        hasProhibitedTrailingPunctuation(step.hindiText) ||
+        hasProhibitedTrailingPunctuation(step.englishText)
+      ) {
+        trailingPunctuationCount++;
+        issues.push(`Phrase #${phrase.phraseIndex + 1} step ${step.stepIndex + 1} ended with prohibited trailing punctuation.`);
+      }
 
       const start = formatAssTime(step.startSeconds);
       const end = formatAssTime(step.endSeconds);
       if (start === end) continue;
 
-      // Coke Studio cinematic dissolve for phrase mode (clamped for short phrases)
-      const stepDurMs = Math.max(0, Math.round((step.endSeconds - step.startSeconds) * 1000));
-      const fadeTag =
-        mode === 'vocal_phrase'
-          ? `\\fad(${Math.min(140, Math.floor(stepDurMs * 0.2))},${Math.min(180, Math.floor(stepDurMs * 0.2))})`
-          : '';
-
-      if (step.urduText) {
-        const formatted =
-          mode === 'vocal_phrase'
-            ? wrapBalancedByWidth(step.urduText, 'urdu', layout.fs.urdu, layout.maxWidthPx).join('\\N')
-            : formatAnchoredAssLine(
-                step.fullUrduText,
-                step.revealedUrduCount,
-                'urdu',
-                layout.fs.urdu,
-                layout.maxWidthPx,
-                highlightActive
-              );
-        doc.push(`Dialogue: 0,${start},${end},Urdu,,0,0,0,,{\\an5\\pos(${layout.x.urdu},${layout.y.urdu})\\fs${layout.fs.urdu}${fadeTag}}${formatted}`);
-      }
+      // Layer 1 (`RomanUrdu`): Complete sentence in White, with ONLY the currently sung word in Gold (#FFC83D)
       if (step.romanText) {
-        const formatted =
-          mode === 'vocal_phrase'
-            ? wrapBalancedByWidth(step.romanText, 'roman', layout.fs.roman, layout.maxWidthPx).join('\\N')
-            : formatAnchoredAssLine(
-                step.fullRomanText,
-                step.revealedWordCount,
-                'roman',
-                layout.fs.roman,
-                layout.maxWidthPx,
-                highlightActive
-              );
-        doc.push(`Dialogue: 1,${start},${end},RomanUrdu,,0,0,0,,{\\an5\\pos(${layout.x.roman},${layout.y.roman})\\fs${layout.fs.roman}${fadeTag}}${formatted}`);
-      }
-      if (step.hindiText) {
-        const formatted =
-          mode === 'vocal_phrase'
-            ? wrapBalancedByWidth(step.hindiText, 'hindi', layout.fs.hindi, layout.maxWidthPx).join('\\N')
-            : formatAnchoredAssLine(
-                step.fullHindiText,
-                step.revealedHindiCount,
-                'hindi',
-                layout.fs.hindi,
-                layout.maxWidthPx,
-                highlightActive
-              );
-        doc.push(`Dialogue: 2,${start},${end},Hindi,,0,0,0,,{\\an5\\pos(${layout.x.hindi},${layout.y.hindi})\\fs${layout.fs.hindi}${fadeTag}}${formatted}`);
-      }
-      if (step.englishText) {
-        const formatted = wrapBalancedByWidth(step.englishText, 'english', layout.fs.english, layout.maxWidthPx).join('\\N');
-        doc.push(`Dialogue: 3,${start},${end},English,,0,0,0,,{\\an5\\pos(${layout.x.english},${layout.y.english})\\fs${layout.fs.english}${fadeTag}}${formatted}`);
+        const formattedRom = formatRomanActiveWordAss(
+          step.fullRomanText || step.romanText,
+          mode === 'vocal_phrase' ? null : step.activeRomanWordIndex,
+          layout.fs.roman,
+          layout.maxWidthPx,
+          activeGoldAss
+        );
+        if (formattedRom.includes('\\N')) multilineBreakCount++;
+        const romFade = mode === 'vocal_phrase' ? phraseFadeTag : '';
+        doc.push(`Dialogue: 1,${start},${end},RomanUrdu,,0,0,0,,{\\an5\\pos(${layout.x.roman},${layout.y.roman})\\fs${layout.fs.roman}${romFade}}${formattedRom}`);
       }
     }
   }
@@ -1452,6 +1741,9 @@ export function compileProgressiveQuadAss(
     temporalOverlapCount === 0 &&
     scriptLeakCount === 0 &&
     strayQuoteCount === 0 &&
+    trailingPunctuationCount === 0 &&
+    multilineBreakCount === 0 &&
+    unreadableFitCount === 0 &&
     (pixelPreflight ? pixelPreflight.passed : true);
 
   const performedWordCount = pkg.lines
@@ -1469,6 +1761,7 @@ export function compileProgressiveQuadAss(
       x: { ...phraseLayouts[idx].x },
       y: { ...phraseLayouts[idx].y },
       fs: { ...phraseLayouts[idx].fs },
+      bounds: phraseLayouts[idx].bounds ? { ...phraseLayouts[idx].bounds } : undefined,
       wrappedFull: {
         urdu: wrapBalancedByWidth(p.urduWords.join(' '), 'urdu', phraseLayouts[idx].fs.urdu, box.safeWidth),
         roman: wrapBalancedByWidth(p.romanWords.join(' '), 'roman', phraseLayouts[idx].fs.roman, box.safeWidth),
@@ -1477,6 +1770,12 @@ export function compileProgressiveQuadAss(
       },
     })),
   };
+
+  const unverifiedWordTimingPhrases = phrases.filter((p) => !p.hasVerifiedWordTimings).length;
+  const wordSyncDeficiency =
+    unverifiedWordTimingPhrases > 0
+      ? `${unverifiedWordTimingPhrases}/${phrases.length} sentence(s) lack verified word-level vocal timestamps — displayed in static white until Auto-Sync is completed.`
+      : null;
 
   return {
     ass: doc.join('\n'),
@@ -1490,12 +1789,18 @@ export function compileProgressiveQuadAss(
       totalSteps,
       performedWordCount,
       validatedWordStates: totalSteps,
+      unverifiedWordTimingPhrases,
+      wordSyncDeficiency,
+      unreadableFitCount,
+      unreadableFitPhrases,
       prematureWords,
       overflowCount,
       verticalOverlapCount,
       temporalOverlapCount,
       scriptLeakCount,
       strayQuoteCount,
+      trailingPunctuationCount,
+      multilineBreakCount,
       lowConfidencePhrases,
       crushedPhrases,
       maxWidthUsagePct,

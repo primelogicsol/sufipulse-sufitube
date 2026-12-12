@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import path from 'node:path';
 import fs from 'node:fs';
 import { requireAdmin } from '@/server/middleware/authenticate';
-import { pipelineDraftStorage, isValidDraftId } from '@/server/storage/pipeline-draft-storage';
+import { pipelineDraftStorage, isValidDraftId, getDraftDir } from '@/server/storage/pipeline-draft-storage';
 import { probeMediaFile } from '@/server/services/media-prober';
+import { applySelectiveInvalidationToDraft } from '@/lib/hybrid-studio-dependencies';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { getFfmpegPath } from '@/server/services/video-renderer';
@@ -98,8 +99,13 @@ export async function POST(
           uploadedAt: new Date().toISOString(),
         };
 
-        pipelineDraftStorage.saveDraft(draft);
-        return NextResponse.json({ success: true, partC: draft.video.partC, draft });
+        const nextPartC = draft.video.partC;
+        const { draft: fresh } = await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
+          if (!latest.video) latest.video = { status: 'PENDING', renderedAt: new Date().toISOString(), formats: {} } as any;
+          latest.video!.partC = nextPartC;
+          applySelectiveInvalidationToDraft(latest);
+        });
+        return NextResponse.json({ success: true, partC: fresh.video?.partC, draft: fresh });
       }
 
       // Settings update
@@ -119,8 +125,13 @@ export async function POST(
         trimEndSeconds: body.trimEndSeconds,
       };
 
-      pipelineDraftStorage.saveDraft(draft);
-      return NextResponse.json({ success: true, partC: draft.video.partC, draft });
+      const nextPartC = draft.video.partC;
+      const { draft: fresh } = await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
+        if (!latest.video) latest.video = { status: 'PENDING', renderedAt: new Date().toISOString(), formats: {} } as any;
+        latest.video!.partC = { ...(latest.video!.partC || {}), ...nextPartC };
+        applySelectiveInvalidationToDraft(latest);
+      });
+      return NextResponse.json({ success: true, partC: fresh.video?.partC, draft: fresh });
     }
 
     // Direct MP4 streaming / multipart upload
@@ -159,7 +170,7 @@ export async function POST(
         return NextResponse.json({ error: 'No video data received' }, { status: 400 });
       }
 
-      const videoDir = path.join(process.cwd(), '.data', 'pipeline-drafts', draftId, 'video');
+      const videoDir = path.join(getDraftDir(draftId), 'video');
       fs.mkdirSync(videoDir, { recursive: true });
       const targetPath = path.join(videoDir, `canva_part_c_${Date.now()}.mp4`);
       fs.writeFileSync(targetPath, fileBuffer);
@@ -200,8 +211,13 @@ export async function POST(
         uploadedAt: new Date().toISOString(),
       };
 
-      pipelineDraftStorage.saveDraft(draft);
-      return NextResponse.json({ success: true, partC: draft.video.partC, draft });
+      const nextPartC = draft.video.partC;
+      const { draft: fresh } = await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
+        if (!latest.video) latest.video = { status: 'PENDING', renderedAt: new Date().toISOString(), formats: {} } as any;
+        latest.video!.partC = nextPartC;
+        applySelectiveInvalidationToDraft(latest);
+      });
+      return NextResponse.json({ success: true, partC: fresh.video?.partC, draft: fresh });
     }
 
     return NextResponse.json({ error: 'Unsupported Content-Type' }, { status: 400 });

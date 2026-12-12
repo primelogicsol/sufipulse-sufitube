@@ -41,7 +41,12 @@ import {
   Save,
   Loader2,
 } from 'lucide-react';
-import { toRomanUrdu, devanagariToUrdu } from '@/lib/transliteration';
+import { toRomanUrdu, devanagariToUrdu, sanitizeLyricLine, normalizeRenderedCaptionLine } from '@/lib/transliteration';
+import {
+  evaluateMasterFormatReadiness,
+  validateDraftVocalSynchronization,
+  type MasterFormatKey,
+} from '@/lib/hybrid-studio-integrity';
 
 type LangTab = 'ur' | 'en' | 'en-rom' | 'ur-deva';
 
@@ -56,6 +61,8 @@ export default function PipelineCockpitPage() {
   const [draft, setDraft] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const draftLoadedRef = useRef(false);
+  const autoHydratedDraftRef = useRef<string | null>(null);
 
   // Audio Playback & Waveform Scrubber
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
@@ -181,10 +188,12 @@ export default function PipelineCockpitPage() {
     }
   };
 
-  const fetchDraft = async () => {
+  const fetchDraft = async (opts?: { silent?: boolean }) => {
     if (!draftId) return;
     try {
-      setLoading(true);
+      if (!opts?.silent && !draftLoadedRef.current) {
+        setLoading(true);
+      }
       const res = await fetch(`/api/admin/pipeline/drafts/${draftId}?_t=${Date.now()}`, {
         cache: 'no-store',
         headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate' },
@@ -194,6 +203,7 @@ export default function PipelineCockpitPage() {
         throw new Error(`Failed to load draft (${res.status}): ${d.error || res.statusText}`);
       }
       const data = await res.json();
+      draftLoadedRef.current = true;
       setDraft(data.draft);
       if (data.draft?.productionStatus?.stage) {
         const stageMap: Record<string, any> = {
@@ -264,14 +274,45 @@ export default function PipelineCockpitPage() {
       if (data.draft?.masterTimeline?.durationSeconds) {
         setAudioDuration(data.draft.masterTimeline.durationSeconds);
       }
+      // Auto-hydrate all 4 languages once if any vocal cue is missing English / Urdu Nastaliq or contains trailing `\`
+      const rawServerLines: any[] = data.draft?.masterTimeline?.lines || [];
+      const needsAutoHydration =
+        rawServerLines.length > 0 &&
+        data.draft?.alignmentStatus?.state !== 'running' &&
+        data.draft?.productionStatus?.state !== 'running' &&
+        rawServerLines.some(
+          (l: any) =>
+            !l.isProductionDirection &&
+            l.text?.trim() &&
+            (!l.englishTranslation?.trim() ||
+              !l.urduNastaliq?.trim() ||
+              /\\$/.test(String(l.text || '').trim()) ||
+              /\\$/.test(String(l.romanUrdu || '').trim()))
+        );
+      if (needsAutoHydration && autoHydratedDraftRef.current !== draftId) {
+        autoHydratedDraftRef.current = draftId;
+        setGeneratingMulti(true);
+        fetch(`/api/admin/pipeline/drafts/${draftId}/multilingual`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'generate', force: false }),
+        })
+          .then((r) => (r.ok ? fetchDraft({ silent: true }) : undefined))
+          .catch(() => {})
+          .finally(() => setGeneratingMulti(false));
+      }
     } catch (err: any) {
-      setError(err.message || 'Error fetching draft');
+      if (!draftLoadedRef.current) {
+        setError(err.message || 'Error fetching draft');
+      }
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
+    draftLoadedRef.current = false;
+    autoHydratedDraftRef.current = null;
     if (isAdmin && draftId) {
       fetchDraft();
     }
@@ -290,7 +331,7 @@ export default function PipelineCockpitPage() {
         if (!res.ok) return;
         const data = await res.json();
         if (data.draft?.alignmentStatus?.state !== 'running') {
-          await fetchDraft();
+          await fetchDraft({ silent: true });
         }
       } catch {}
     }, 8000);
@@ -506,13 +547,18 @@ export default function PipelineCockpitPage() {
   const productionRunning = serverProduction?.state === 'running';
   useEffect(() => {
     if (!productionRunning || !draftId) return;
-    const t = setInterval(() => { fetchDraft(); }, 6000);
+    const t = setInterval(() => { fetchDraft({ silent: true }); }, 6000);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productionRunning, draftId]);
 
   const handleResetAlignment = async () => {
-    if (!draftId || !confirm('Reset alignment to natural phrasing for all 136 lines?')) return;
+    const lineTotal = editingLines.length || draft?.masterTimeline?.lines?.length || 0;
+    const hasVerifiedWords = editingLines.some((l: any) => Array.isArray(l?.words) && l.words.length > 0);
+    const msg = hasVerifiedWords
+      ? `Switch all ${lineTotal} lines from verified vocal alignment to estimated proportional preview timing? (You can restore verified vocal timing anytime by clicking "Auto-Sync Audio + Lyrics".)`
+      : `Reset alignment to natural proportional phrasing for all ${lineTotal} lines?`;
+    if (!draftId || !confirm(msg)) return;
     setIsSavingTimeline(true);
     try {
       const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/timeline`, {
@@ -1636,117 +1682,304 @@ export default function PipelineCockpitPage() {
                     : 'Upload Audio Variant'}
                 </button>
 
-                {productionStage !== 'idle' && (
-                  <div className="rounded-xl border border-white/10 bg-black/30 p-3 space-y-2" role="status" aria-live="polite">
-                    <div className="flex items-center justify-between gap-3 text-[11px]">
-                      <span className="font-semibold text-white/80">Production Progress</span>
-                      <div className="flex items-center gap-2">
-                        {productionRunning && (
-                          <button
-                            type="button"
-                            onClick={handleStopProduction}
-                            className="rounded border border-red-400/40 bg-red-500/15 hover:bg-red-500/25 px-2 py-0.5 text-[10px] font-semibold text-red-200 transition-colors"
-                          >
-                            Stop Render
-                          </button>
-                        )}
-                        <span className={`font-mono ${
-                          productionStage === 'failed'
-                            ? 'text-red-300'
-                            : productionStage === 'complete'
-                            ? 'text-emerald-300'
-                            : 'text-amber-300'
-                        }`}>
-                          {productionStage === 'complete'
-                            ? 'COMPLETE'
-                            : productionStage === 'failed'
-                            ? (serverProduction?.state === 'cancelled' ? 'STOPPED' : 'FAILED')
-                            : 'RUNNING'}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                      {[
-                        ['fetching', 'Fetch'],
-                        ['master', 'WAV'],
-                        ['aligning', 'Auto-Sync'],
-                        ['subtitles', 'Subtitles'],
-                        ['render1', '1/4 Landscape Lyric'],
-                        ['render2', '2/4 Landscape Clean'],
-                        ['render3', '3/4 Portrait Lyric'],
-                        ['render4', '4/4 Portrait Clean'],
-                      ].map(([stage, label], index, all) => {
-                        const order = all.map(([s]) => s);
-                        const currentIndex = order.indexOf(productionStage);
-                        const failedStageMap: Record<string, string> = {
-                          align: 'aligning', subtitles: 'subtitles', render1: 'render1', render2: 'render2',
-                          render3: 'render3', render4: 'render4',
-                        };
-                        const failedUiStage = serverProduction?.failedStage
-                          ? (failedStageMap[serverProduction.failedStage] || serverProduction.failedStage)
-                          : null;
-                        const completedLabels: string[] = Array.isArray(serverProduction?.completed) ? serverProduction.completed : [];
-                        const hasImportedAudio = Boolean(
-                          draft?.masterAudio?.filePath ||
-                          Object.values(draft?.variants || {}).some((v: any) => v?.sourceType === 'audio_upload')
-                        );
-                        const inferredDone =
-                          (stage === 'fetching' && hasImportedAudio) ||
-                          (stage === 'master' && Boolean(draft?.masterAudio?.filePath)) ||
-                          (stage === 'aligning' && Boolean(draft?.downstreamStatus?.timestampsValid)) ||
-                          (stage === 'subtitles' && Boolean(draft?.downstreamStatus?.subtitlesValid)) ||
-                          (stage === 'render1' && (completedLabels.includes('Landscape Lyric') || Boolean(draft?.video?.formats?.lyric_master_landscape?.verified))) ||
-                          (stage === 'render2' && (completedLabels.includes('Landscape Clean') || Boolean(draft?.video?.formats?.clean_cinematic_landscape?.verified))) ||
-                          (stage === 'render3' && (completedLabels.includes('Portrait Lyric') || Boolean(draft?.video?.formats?.lyric_master_portrait?.verified))) ||
-                          (stage === 'render4' && (completedLabels.includes('Portrait Clean') || Boolean(draft?.video?.formats?.clean_cinematic_portrait?.verified)));
-                        const isFailed = productionStage === 'failed' && (
-                          failedUiStage === stage ||
-                          (!failedUiStage && !inferredDone && index === order.findIndex((s) => {
-                            if (s === 'fetching') return !hasImportedAudio;
-                            if (s === 'master') return !draft?.masterAudio?.filePath;
-                            if (s === 'aligning') return !draft?.downstreamStatus?.timestampsValid;
-                            if (s === 'subtitles') return !draft?.downstreamStatus?.subtitlesValid;
-                            return true;
-                          }))
-                        );
-                        const isDone = !isFailed && (
-                          productionStage === 'complete' ||
-                          (currentIndex >= 0 && index < currentIndex) ||
-                          (productionStage === 'failed' && inferredDone)
-                        );
-                        const isActive = stage === productionStage;
-                        return (
-                          <div
-                            key={stage}
-                            className={`rounded-lg border px-2 py-1.5 text-[10px] font-medium ${
-                              isFailed
-                                ? 'border-red-400/60 bg-red-500/15 text-red-200'
-                                : isActive
-                                ? 'border-amber-400/60 bg-amber-500/15 text-amber-200'
-                                : isDone
-                                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                                : 'border-white/10 bg-white/[0.03] text-white/40'
+                {productionStage !== 'idle' && (() => {
+                  const syncValidation = validateDraftVocalSynchronization(draft);
+                  const hasVerifiedTiming = Boolean(
+                    draft?.downstreamStatus?.timestampsValid &&
+                    syncValidation.wordSyncComplete &&
+                    syncValidation.shaMatchesAudio
+                  );
+                  const r1Eval = evaluateMasterFormatReadiness(draft, 'lyric_master_landscape', undefined, syncValidation);
+                  const r2Eval = evaluateMasterFormatReadiness(draft, 'clean_cinematic_landscape', undefined, syncValidation);
+                  const r3Eval = evaluateMasterFormatReadiness(draft, 'lyric_master_portrait', undefined, syncValidation);
+                  const r4Eval = evaluateMasterFormatReadiness(draft, 'clean_cinematic_portrait', undefined, syncValidation);
+                  const r1Ready = r1Eval.ready;
+                  const r2Ready = r2Eval.ready;
+                  const r3Ready = r3Eval.ready;
+                  const r4Ready = r4Eval.ready;
+                  const r1Stale = r1Eval.status === 'CAPTION UPDATE' || r1Eval.status === 'STALE REVISION';
+                  const r3Stale = r3Eval.status === 'CAPTION UPDATE' || r3Eval.status === 'STALE REVISION';
+                  const allFourExist = r1Ready && r2Ready && r3Ready && r4Ready;
+                  const anyBurnStale = r1Stale || r3Stale;
+                  const trulyComplete =
+                    productionStage === 'complete' &&
+                    hasVerifiedTiming &&
+                    syncValidation.multilingualComplete &&
+                    Boolean(draft?.downstreamStatus?.subtitlesValid) &&
+                    allFourExist &&
+                    !anyBurnStale;
+                  const needsRefresh = productionStage === 'complete' && !trulyComplete;
+
+                  const tel: any = (serverProduction as any)?.telemetry || null;
+                  const formatClock = (sec?: number | null) => {
+                    if (sec === null || sec === undefined || !Number.isFinite(sec) || sec < 0) return '—';
+                    const m = Math.floor(sec / 60);
+                    const s = Math.floor(sec % 60);
+                    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+                  };
+
+                  const hasImportedAudio = Boolean(
+                    draft?.masterAudio?.filePath ||
+                    Object.values(draft?.variants || {}).some((v: any) => v?.sourceType === 'audio_upload')
+                  );
+
+                  const inferredPercent = (() => {
+                    if (trulyComplete) return 100;
+                    if (typeof tel?.overallPercent === 'number') return tel.overallPercent;
+                    const doneFlags = [
+                      hasImportedAudio,
+                      Boolean(draft?.masterAudio?.filePath),
+                      hasVerifiedTiming,
+                      Boolean(draft?.downstreamStatus?.subtitlesValid),
+                      r1Ready && !r1Stale,
+                      r2Ready,
+                      r3Ready && !r3Stale,
+                      r4Ready,
+                    ];
+                    return Math.round((doneFlags.filter(Boolean).length / doneFlags.length) * 100);
+                  })();
+
+                  const activeEncoderDisplay =
+                    tel?.activeEncoder ||
+                    (draft?.video?.formats?.lyric_master_landscape as any)?.encoderUsed ||
+                    'CPU libx264';
+                  const fpsDisplay =
+                    typeof tel?.encodingFps === 'number' && tel.encodingFps > 0
+                      ? `${tel.encodingFps} FPS`
+                      : trulyComplete
+                      ? 'Verified'
+                      : '—';
+
+                  const intelligenceStages: Array<{
+                    uiStage: string;
+                    telKey: string;
+                    label: string;
+                    ready: boolean;
+                    stale?: boolean;
+                  }> = [
+                    { uiStage: 'fetching', telKey: 'audioIngestion', label: 'Audio ingestion', ready: hasImportedAudio },
+                    { uiStage: 'master', telKey: 'masterWav', label: 'Master WAV', ready: Boolean(draft?.masterAudio?.filePath) },
+                    { uiStage: 'aligning', telKey: 'vocalSync', label: 'Vocal synchronization', ready: hasVerifiedTiming },
+                    {
+                      uiStage: 'subtitles',
+                      telKey: 'multilingualTracks',
+                      label: 'Four language tracks',
+                      ready: Boolean(draft?.downstreamStatus?.subtitlesValid && syncValidation.multilingualComplete),
+                    },
+                    {
+                      uiStage: 'partc_cache',
+                      telKey: 'partCCache',
+                      label: 'Part C promotional assets',
+                      ready: Boolean(tel?.stages?.partCCache?.status === 'complete' || tel?.stages?.partCCache?.status === 'cache_hit' || allFourExist),
+                    },
+                    {
+                      uiStage: 'partb_cache',
+                      telKey: 'partBCache',
+                      label: 'Part B background assets',
+                      ready: Boolean(tel?.stages?.partBCache?.status === 'complete' || tel?.stages?.partBCache?.status === 'cache_hit' || allFourExist),
+                    },
+                    { uiStage: 'render1', telKey: 'lyricLandscape', label: 'Landscape Lyric', ready: r1Ready && !r1Stale, stale: r1Ready && r1Stale },
+                    { uiStage: 'render2', telKey: 'cleanLandscape', label: 'Landscape Clean', ready: r2Ready },
+                    { uiStage: 'render3', telKey: 'lyricPortrait', label: 'Portrait Lyric', ready: r3Ready && !r3Stale, stale: r3Ready && r3Stale },
+                    { uiStage: 'render4', telKey: 'cleanPortrait', label: 'Portrait Clean', ready: r4Ready },
+                  ];
+
+                  const failedStageMap: Record<string, string> = {
+                    align: 'aligning',
+                    subtitles: 'subtitles',
+                    render1: 'render1',
+                    render2: 'render2',
+                    render3: 'render3',
+                    render4: 'render4',
+                  };
+                  const failedUiStage = serverProduction?.failedStage
+                    ? failedStageMap[serverProduction.failedStage] || serverProduction.failedStage
+                    : null;
+
+                  return (
+                    <div
+                      data-testid="production-intelligence-panel"
+                      className="rounded-xl border border-white/15 bg-black/45 p-3.5 space-y-3"
+                      role="status"
+                      aria-live="polite"
+                    >
+                      {/* Header + Overall Progress % */}
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-bold tracking-wide text-white">
+                            SufiPulse Production Intelligence
+                          </span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold border ${
+                              productionStage === 'failed'
+                                ? 'border-red-400/40 bg-red-500/15 text-red-200'
+                                : trulyComplete
+                                ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
+                                : 'border-amber-400/40 bg-amber-500/15 text-amber-300'
                             }`}
                           >
-                            {isFailed ? '✕ ' : isDone ? '✓ ' : isActive ? '● ' : '○ '}{label}
+                            {trulyComplete
+                              ? 'COMPLETE'
+                              : needsRefresh
+                              ? anyBurnStale && allFourExist
+                                ? 'CAPTION UPDATE PENDING'
+                                : 'NEEDS RE-SYNC'
+                              : productionStage === 'failed'
+                              ? serverProduction?.state === 'cancelled'
+                                ? 'STOPPED'
+                                : 'FAILED'
+                              : 'RUNNING'}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2.5">
+                          {productionRunning && (
+                            <button
+                              type="button"
+                              onClick={handleStopProduction}
+                              className="rounded border border-red-400/40 bg-red-500/15 hover:bg-red-500/25 px-2.5 py-0.5 text-[10px] font-semibold text-red-200 transition-colors"
+                            >
+                              Stop Render
+                            </button>
+                          )}
+                          <div className="text-right">
+                            <span className="text-[10px] text-white/50 mr-1.5">Overall progress</span>
+                            <span className="font-mono text-sm font-bold text-amber-300">{inferredPercent}%</span>
                           </div>
-                        );
-                      })}
+                        </div>
+                      </div>
+
+                      {/* Smooth Progress Bar */}
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                        <div
+                          className={`h-full transition-all duration-500 ${
+                            productionStage === 'failed'
+                              ? 'bg-red-400'
+                              : trulyComplete
+                              ? 'bg-emerald-400'
+                              : 'bg-amber-400'
+                          }`}
+                          style={{ width: `${Math.max(2, Math.min(100, inferredPercent))}%` }}
+                        />
+                      </div>
+
+                      {/* 10-Stage Operational Telemetry Matrix */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                        {intelligenceStages.map((item) => {
+                          const telSt = tel?.stages?.[item.telKey];
+                          const isFailed =
+                            productionStage === 'failed' &&
+                            (failedUiStage === item.uiStage || telSt?.status === 'failed');
+                          const isCacheHit = !isFailed && !item.stale && telSt?.status === 'cache_hit';
+                          const isActive =
+                            !isFailed &&
+                            productionRunning &&
+                            (productionStage === item.uiStage || telSt?.status === 'running');
+                          const isDone =
+                            !isFailed &&
+                            !item.stale &&
+                            !isActive &&
+                            (item.ready || telSt?.status === 'complete' || isCacheHit);
+
+                          const statusBadge = isFailed
+                            ? 'Failed'
+                            : item.stale
+                            ? 'Caption update'
+                            : isActive
+                            ? telSt?.detail || (typeof telSt?.percent === 'number' && telSt.percent > 0 ? `Rendering ${telSt.percent}%` : 'Running')
+                            : isCacheHit
+                            ? 'Cache hit'
+                            : isDone
+                            ? 'Complete'
+                            : 'Queued';
+
+                          return (
+                            <div
+                              key={item.telKey}
+                              className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-[10px] ${
+                                isFailed
+                                  ? 'border-red-400/60 bg-red-500/15 text-red-200'
+                                  : isActive || item.stale
+                                  ? 'border-amber-400/60 bg-amber-500/15 text-amber-200'
+                                  : isCacheHit
+                                  ? 'border-cyan-400/35 bg-cyan-500/10 text-cyan-200'
+                                  : isDone
+                                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                                  : 'border-white/10 bg-white/[0.03] text-white/45'
+                              }`}
+                            >
+                              <span className="font-medium truncate">
+                                {isFailed ? '✕ ' : item.stale ? '↻ ' : isDone ? '✓ ' : isActive ? '● ' : '○ '}
+                                {item.label}
+                              </span>
+                              <span className="font-mono text-[9.5px] shrink-0 opacity-90">{statusBadge}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Real-Time Throughput, Encoder & Cache Metrics */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-white/10 text-[10px]">
+                        <div className="rounded-lg bg-white/[0.03] border border-white/10 px-2.5 py-1.5">
+                          <div className="text-white/45">Elapsed time</div>
+                          <div className="font-mono text-xs font-semibold text-white">
+                            {formatClock(tel?.elapsedSeconds)}
+                          </div>
+                        </div>
+                        <div className="rounded-lg bg-white/[0.03] border border-white/10 px-2.5 py-1.5">
+                          <div className="text-white/45">Estimated remaining</div>
+                          <div className="font-mono text-xs font-semibold text-white">
+                            {trulyComplete ? '00:00' : formatClock(tel?.estimatedRemainingSeconds)}
+                          </div>
+                        </div>
+                        <div className="rounded-lg bg-white/[0.03] border border-white/10 px-2.5 py-1.5">
+                          <div className="text-white/45">Active encoder</div>
+                          <div className="font-mono text-xs font-semibold text-amber-300 truncate" title={activeEncoderDisplay}>
+                            {activeEncoderDisplay}
+                          </div>
+                        </div>
+                        <div className="rounded-lg bg-white/[0.03] border border-white/10 px-2.5 py-1.5">
+                          <div className="text-white/45">Encoding speed</div>
+                          <div className="font-mono text-xs font-semibold text-emerald-300">{fpsDisplay}</div>
+                        </div>
+                      </div>
+
+                      {tel && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[9.5px] font-mono text-white/45">
+                          <span>
+                            Cache: {tel.cacheHits ?? 0} hit(s) / {tel.cacheMisses ?? 0} miss(es)
+                            {tel.processedFrames ? ` • Frames: ${tel.processedFrames}/${tel.totalFrames || '?'}` : ''}
+                          </span>
+                          <span>
+                            CPU {tel.systemUtilization?.cpuPercent ?? 0}% • RAM {tel.systemUtilization?.memoryUsedMb ?? 0}MB
+                            {tel.retryCount ? ` • Retries: ${tel.retryCount}` : ''}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="text-[10px] text-white/55">
+                        {productionStage === 'fetching' && 'Fetching authorized Suno recording...'}
+                        {productionStage === 'master' && 'Building genuine 48kHz lossless master WAV...'}
+                        {productionStage === 'aligning' && 'Running high-accuracy lyric/audio alignment...'}
+                        {productionStage === 'subtitles' && 'Compiling synchronized SCRS v1.5 4-script subtitle masters...'}
+                        {productionStage === 'render1' && 'Rendering Landscape Lyric master (segment cache + lossless stream assembly)...'}
+                        {productionStage === 'render2' && 'Rendering Landscape Clean master (reusing cached Part A & Part C)...'}
+                        {productionStage === 'render3' && 'Rendering Portrait Lyric master (segment cache + lossless stream assembly)...'}
+                        {productionStage === 'render4' && 'Rendering Portrait Clean master (reusing cached Part A & Part C)...'}
+                        {trulyComplete && 'All four 1080p masters generated and verified against disk & SHA-256 checksums.'}
+                        {needsRefresh &&
+                          (anyBurnStale && allFourExist
+                            ? 'Clean masters remain valid; Lyric Master captions were updated — re-render only affected Lyric Master(s) when ready.'
+                            : !hasVerifiedTiming
+                            ? 'Word-level alignment needs verification — click "Auto-Sync Audio + Lyrics".'
+                            : 'One or more video masters need rendering.')}
+                        {productionStage === 'failed' &&
+                          'Production stopped at the failed stage. ' +
+                            (tel?.failureReason || serverProduction?.error || 'Correct the reported error and retry to resume from the last valid checkpoint.')}
+                      </div>
                     </div>
-                    <div className="text-[10px] text-white/50">
-                      {productionStage === 'fetching' && 'Fetching authorized Suno recording...'}
-                      {productionStage === 'master' && 'Building genuine master WAV...'}
-                      {productionStage === 'aligning' && 'Running high-accuracy lyric/audio alignment...'}
-                      {productionStage === 'subtitles' && 'Compiling synchronized subtitle masters...'}
-                      {productionStage === 'render1' && 'Rendering Landscape Lyric master...'}
-                      {productionStage === 'render2' && 'Rendering Landscape Clean master...'}
-                      {productionStage === 'render3' && 'Rendering Portrait Lyric master...'}
-                      {productionStage === 'render4' && 'Rendering Portrait Clean master...'}
-                      {productionStage === 'complete' && 'All four masters generated successfully.'}
-                      {productionStage === 'failed' && ('Production stopped at the failed stage. ' + (serverProduction?.error || 'Correct the reported error and retry.'))}
-                    </div>
-                  </div>
-                )}
+                  );
+                })()}
               </form>
             </div>
 
@@ -1867,23 +2100,27 @@ export default function PipelineCockpitPage() {
                         (l) => audioCurrentTime >= l.startSeconds && audioCurrentTime <= l.endSeconds && !l.isProductionDirection
                       );
                       if (!activeLine) {
-                        if (audioCurrentTime >= 101.50 && audioCurrentTime < 125.56) {
-                          const remaining = Math.max(0, Math.ceil(125.56 - audioCurrentTime));
-                          return (
-                            <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-lg bg-purple-500/20 border border-purple-500/40 text-purple-200 text-xs animate-pulse">
-                              <span className="font-bold text-purple-300 font-mono">🎵 INTERLUDE</span>
-                              <span className="text-[11px] text-white/80">Flute & Rebab Solo (Resumes in {remaining}s at #32)</span>
-                            </div>
-                          );
-                        }
-                        if (audioCurrentTime >= 189.78 && audioCurrentTime < 202.76) {
-                          const remaining = Math.max(0, Math.ceil(202.76 - audioCurrentTime));
-                          return (
-                            <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-lg bg-purple-500/20 border border-purple-500/40 text-purple-200 text-xs animate-pulse">
-                              <span className="font-bold text-purple-300 font-mono">🎵 BRIDGE</span>
-                              <span className="text-[11px] text-white/80">Instrumental Break (Resumes in {remaining}s at #55)</span>
-                            </div>
-                          );
+                        const nextLine = editingLines.find(
+                          (l) => !l.isProductionDirection && Number(l.startSeconds) > audioCurrentTime
+                        );
+                        const prevLine = [...editingLines]
+                          .reverse()
+                          .find((l) => !l.isProductionDirection && Number(l.endSeconds) < audioCurrentTime);
+                        if (nextLine) {
+                          const gapStart = prevLine ? Number(prevLine.endSeconds) : 0;
+                          const gapTotal = Number(nextLine.startSeconds) - gapStart;
+                          const remaining = Math.max(0, Math.ceil(Number(nextLine.startSeconds) - audioCurrentTime));
+                          if (gapTotal >= 3.5 && remaining > 0) {
+                            const label = !prevLine ? '🎵 INTRO' : '🎵 INSTRUMENTAL';
+                            return (
+                              <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-lg bg-purple-500/20 border border-purple-500/40 text-purple-200 text-xs animate-pulse">
+                                <span className="font-bold text-purple-300 font-mono">{label}</span>
+                                <span className="text-[11px] text-white/80">
+                                  Vocals resume in {remaining}s at #{nextLine.vocalIndex || nextLine.lineIndex + 1}
+                                </span>
+                              </div>
+                            );
+                          }
                         }
                         return <div className="text-xs text-white/30 italic">No vocals active</div>;
                       }
@@ -1940,56 +2177,9 @@ export default function PipelineCockpitPage() {
                 </div>
               )}
 
-              {/* Speaker Filters & 4-Language Tabs */}
+              {/* Speaker Filters & 4-Language Complete Lyrics Interface */}
               <div className="space-y-3">
-                {/* Speaker Filter Pills */}
-                <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-white/40 font-medium mr-1">Speaker Filter:</span>
-                    <button
-                      onClick={() => setTimelineFilterSpeaker('all')}
-                      className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] transition-colors ${
-                        timelineFilterSpeaker === 'all'
-                          ? 'bg-white/20 text-white border border-white/30'
-                          : 'bg-white/5 text-white/50 hover:text-white border border-transparent'
-                      }`}
-                    >
-                      All ({editingLines.length})
-                    </button>
-                    <button
-                      onClick={() => setTimelineFilterSpeaker('शायर')}
-                      className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] transition-colors ${
-                        timelineFilterSpeaker === 'शायर'
-                          ? 'bg-amber-500/30 text-amber-300 border border-amber-500/50'
-                          : 'bg-white/5 text-amber-300/60 hover:text-amber-200 border border-transparent'
-                      }`}
-                    >
-                      शायर / Poet ({editingLines.filter((l) => (l.speaker || '').includes('शायर')).length})
-                    </button>
-                    <button
-                      onClick={() => setTimelineFilterSpeaker('रब')}
-                      className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] transition-colors ${
-                        timelineFilterSpeaker === 'रब'
-                          ? 'bg-purple-500/30 text-purple-300 border border-purple-500/50'
-                          : 'bg-white/5 text-purple-300/60 hover:text-purple-200 border border-transparent'
-                      }`}
-                    >
-                      रब / The Divine ({editingLines.filter((l) => (l.speaker || '').includes('रब')).length})
-                    </button>
-                    <button
-                      onClick={() => setTimelineFilterSpeaker('नौजवान')}
-                      className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] transition-colors ${
-                        timelineFilterSpeaker === 'नौजवान'
-                          ? 'bg-emerald-500/30 text-emerald-300 border border-emerald-500/50'
-                          : 'bg-white/5 text-emerald-300/60 hover:text-emerald-200 border border-transparent'
-                      }`}
-                    >
-                      नौजवान / Youth ({editingLines.filter((l) => (l.speaker || '').includes('नौजवान')).length})
-                    </button>
-                  </div>
-                </div>
-
-                {/* Vocal Synchronization Intelligence & Progressive Caption Preview */}
+                {/*Vocal Synchronization Intelligence & Progressive Caption Preview*/}
                 {hasMasterAudio && (
                   <ProgressiveCaptionPreview
                     draftId={draftId}
@@ -1997,85 +2187,220 @@ export default function PipelineCockpitPage() {
                     isPlayingAudio={isPlayingAudio}
                     draftUpdatedAt={draft?.updatedAt}
                     onSeek={handleSeekAudio}
-                    onModeChanged={fetchDraft}
+                    onModeChanged={() => fetchDraft({ silent: true })}
                   />
                 )}
 
-                {/* 4-Language Representation Script Tabs (Permanent SufiPulse Signature Order) */}
-                <div className="flex border-b border-white/10 gap-1 overflow-x-auto">
-                  <button
-                    onClick={() => setSelectedLang('ur')}
-                    className={`px-4 py-2 text-xs font-semibold transition-colors border-b-2 whitespace-nowrap ${
-                      selectedLang === 'ur'
-                        ? 'border-amber-400 text-amber-300'
-                        : 'border-transparent text-white/50 hover:text-white'
-                    }`}
-                  >
-                    1. Urdu (Nastaliq)
-                  </button>
-                  <button
-                    onClick={() => setSelectedLang('en-rom')}
-                    className={`px-4 py-2 text-xs font-semibold transition-colors border-b-2 whitespace-nowrap ${
-                      selectedLang === 'en-rom'
-                        ? 'border-amber-400 text-amber-300'
-                        : 'border-transparent text-white/50 hover:text-white'
-                    }`}
-                  >
-                    2. Roman Urdu
-                  </button>
-                  <button
-                    onClick={() => setSelectedLang('ur-deva')}
-                    className={`px-4 py-2 text-xs font-semibold transition-colors border-b-2 whitespace-nowrap ${
-                      selectedLang === 'ur-deva'
-                        ? 'border-amber-400 text-amber-300'
-                        : 'border-transparent text-white/50 hover:text-white'
-                    }`}
-                  >
-                    3. Hindi (Devanagari)
-                  </button>
-                  <button
-                    onClick={() => setSelectedLang('en')}
-                    className={`px-4 py-2 text-xs font-semibold transition-colors border-b-2 whitespace-nowrap ${
-                      selectedLang === 'en'
-                        ? 'border-amber-400 text-amber-300'
-                        : 'border-transparent text-white/50 hover:text-white'
-                    }`}
-                  >
-                    4. English
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      timelineDirtyRef.current = false;
-                      setTimelineDirty(false);
-                      await fetchDraft();
-                    }}
-                    className="ml-auto my-auto px-2.5 py-1 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-[10px] font-semibold whitespace-nowrap"
-                    title="Reload fresh 4-language cues from the authoritative master lexicon"
-                  >
-                    ↻ Refresh 4-Language Cues
-                  </button>
-                </div>
+                {/* Speaker Filter Pills (only displays speakers actually present in the current song) */}
+                {(() => {
+                  const shayarCount = editingLines.filter((l) => (l.speaker || '').includes('शायर')).length;
+                  const rabCount = editingLines.filter((l) => (l.speaker || '').includes('रब')).length;
+                  const youthCount = editingLines.filter((l) => (l.speaker || '').includes('नौजवान')).length;
+                  const hasMultipleSpeakers = [shayarCount, rabCount, youthCount].filter((c) => c > 0).length > 1;
+                  if (!hasMultipleSpeakers) return null;
+                  return (
+                    <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-white/40 font-medium mr-1">Speaker Filter:</span>
+                        <button
+                          type="button"
+                          onClick={() => setTimelineFilterSpeaker('all')}
+                          className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] transition-colors ${
+                            timelineFilterSpeaker === 'all'
+                              ? 'bg-white/20 text-white border border-white/30'
+                              : 'bg-white/5 text-white/50 hover:text-white border border-transparent'
+                          }`}
+                        >
+                          All ({editingLines.length})
+                        </button>
+                        {shayarCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setTimelineFilterSpeaker('शायर')}
+                            className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] transition-colors ${
+                              timelineFilterSpeaker === 'शायर'
+                                ? 'bg-amber-500/30 text-amber-300 border border-amber-500/50'
+                                : 'bg-white/5 text-amber-300/60 hover:text-amber-200 border border-transparent'
+                            }`}
+                          >
+                            शायर / Poet ({shayarCount})
+                          </button>
+                        )}
+                        {rabCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setTimelineFilterSpeaker('रब')}
+                            className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] transition-colors ${
+                              timelineFilterSpeaker === 'रब'
+                                ? 'bg-purple-500/30 text-purple-300 border border-purple-500/50'
+                                : 'bg-white/5 text-purple-300/60 hover:text-purple-200 border border-transparent'
+                            }`}
+                          >
+                            रब / The Divine ({rabCount})
+                          </button>
+                        )}
+                        {youthCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setTimelineFilterSpeaker('नौजवान')}
+                            className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] transition-colors ${
+                              timelineFilterSpeaker === 'नौजवान'
+                                ? 'bg-emerald-500/30 text-emerald-300 border border-emerald-500/50'
+                                : 'bg-white/5 text-emerald-300/60 hover:text-emerald-200 border border-transparent'
+                            }`}
+                          >
+                            नौजवान / Youth ({youthCount})
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* 4-Language Representation Script Tabs (Wrap cleanly — zero horizontal scrollbar) */}
+                {(() => {
+                  const urCount = editingLines.filter((l) =>
+                    Boolean(normalizeRenderedCaptionLine(l.urduNastaliq) || devanagariToUrdu(l.text))
+                  ).length;
+                  const romCount = editingLines.filter((l) =>
+                    Boolean(normalizeRenderedCaptionLine(l.romanUrdu) || toRomanUrdu(l.text))
+                  ).length;
+                  const devaCount = editingLines.filter((l) =>
+                    Boolean(normalizeRenderedCaptionLine(l.devanagariUrdu || l.text))
+                  ).length;
+                  const enCount = editingLines.filter((l) =>
+                    Boolean(normalizeRenderedCaptionLine(l.englishTranslation))
+                  ).length;
+
+                  const tabs: Array<{ key: LangTab; label: string; count: number }> = [
+                    { key: 'ur', label: 'Urdu (Nastaliq)', count: urCount },
+                    { key: 'en-rom', label: 'Roman Urdu', count: romCount },
+                    { key: 'ur-deva', label: 'Hindi (Devanagari)', count: devaCount },
+                    { key: 'en', label: 'English', count: enCount },
+                  ];
+                  const activeTabMeta = tabs.find((t) => t.key === selectedLang) || tabs[0];
+
+                  return (
+                    <div className="space-y-2.5">
+                      <div
+                        role="tablist"
+                        aria-label="Multilingual lyric tracks"
+                        className="flex flex-wrap items-center border-b border-white/10 gap-1"
+                      >
+                        {tabs.map((tab) => {
+                          const isSelected = selectedLang === tab.key;
+                          return (
+                            <button
+                              key={tab.key}
+                              type="button"
+                              role="tab"
+                              aria-selected={isSelected}
+                              onClick={() => setSelectedLang(tab.key)}
+                              className={`px-3.5 py-2 text-xs font-semibold transition-colors border-b-2 inline-flex items-center gap-1.5 ${
+                                isSelected
+                                  ? 'border-amber-400 text-amber-300 bg-amber-500/[0.06]'
+                                  : 'border-transparent text-white/60 hover:text-white hover:bg-white/[0.03]'
+                              }`}
+                            >
+                              <span>{tab.label}</span>
+                              <span
+                                className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                                  tab.count === editingLines.length && editingLines.length > 0
+                                    ? 'bg-emerald-500/15 text-emerald-300'
+                                    : 'bg-amber-500/20 text-amber-200'
+                                }`}
+                              >
+                                {tab.count}
+                              </span>
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            timelineDirtyRef.current = false;
+                            setTimelineDirty(false);
+                            await fetchDraft({ silent: true });
+                          }}
+                          className="ml-auto my-1 px-2.5 py-1 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-[10px] font-semibold"
+                          title="Reload fresh 4-language cues without resetting tab selection or scroll position"
+                        >
+                          ↻ Refresh Cues
+                        </button>
+                      </div>
+
+                      {/* Selected Track Active Status & Missing-Track Diagnostic Banner */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white/[0.03] border border-white/10 text-xs">
+                        <div className="flex items-center gap-2">
+                          <span className="text-white/50">Selected track:</span>
+                          <strong className="text-amber-300">{activeTabMeta.label}</strong>
+                          <span className="text-white/40 font-mono text-[11px]">
+                            ({activeTabMeta.count} / {editingLines.length} synchronized lines)
+                          </span>
+                        </div>
+                        {editingLines.length > 0 && activeTabMeta.count < editingLines.length && (
+                          <button
+                            type="button"
+                            disabled={generatingMulti}
+                            onClick={handleGenerateMultilingual}
+                            className="px-2.5 py-1 rounded bg-amber-500 text-black font-semibold text-[11px] hover:bg-amber-400 disabled:opacity-50"
+                          >
+                            {generatingMulti ? 'Hydrating Track…' : `Populate Missing ${activeTabMeta.label} Lines`}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
-              {/* Subtitle Cue Lines Interactive List */}
-              {editingLines.length > 0 ? (
-                <div className="space-y-3 max-h-[520px] overflow-y-auto pr-1">
-                  {editingLines.map((line: any, idx: number) => {
-                    if (
-                      timelineFilterSpeaker !== 'all' &&
-                      !(line.speaker || '').toLowerCase().includes(timelineFilterSpeaker.toLowerCase())
-                    ) {
-                      return null;
-                    }
+              {/* Complete Synchronized Lyric Track Content Panel */}
+              {(() => {
+                const filteredLines = editingLines
+                  .map((line: any, idx: number) => ({ line, idx }))
+                  .filter(({ line }) =>
+                    timelineFilterSpeaker === 'all' ||
+                    (line.speaker || '').toLowerCase().includes(timelineFilterSpeaker.toLowerCase())
+                  );
 
+                if (editingLines.length === 0) {
+                  return (
+                    <div className="p-8 text-center space-y-3 text-xs text-white/60 rounded-xl border border-amber-500/25 bg-amber-500/[0.04]">
+                      <div className="font-semibold text-amber-300">Track lyric dataset is not loaded yet</div>
+                      <p>
+                        {draft.masterAudio
+                          ? 'Master audio is ready. Click "Run Multilingual Engine" to load all 4 synchronized lyric tracks.'
+                          : 'Render the Master WAV first, then click "Run Multilingual Engine" to populate all 4 language tracks.'}
+                      </p>
+                    </div>
+                  );
+                }
+
+                if (filteredLines.length === 0) {
+                  return (
+                    <div className="p-6 text-center space-y-2.5 text-xs text-white/70 rounded-xl border border-amber-500/30 bg-amber-500/[0.05]">
+                      <div>No lyric lines match speaker filter <strong>{timelineFilterSpeaker}</strong>.</div>
+                      <button
+                        type="button"
+                        onClick={() => setTimelineFilterSpeaker('all')}
+                        className="px-3 py-1.5 rounded-lg bg-amber-500 text-black font-semibold text-xs hover:bg-amber-400"
+                      >
+                        Show All {editingLines.length} Lines
+                      </button>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div role="tabpanel" className="space-y-3 max-h-[560px] overflow-y-auto pr-1">
+                    {filteredLines.map(({ line, idx }) => {
                     const isActiveSinging =
                       audioCurrentTime >= line.startSeconds && audioCurrentTime <= line.endSeconds;
                     const isAuditioning = auditioningIndex === idx;
 
                     // Speaker Badge Coloring
                     let speakerBadgeClass = 'bg-sky-500/20 text-sky-300 border-sky-500/30';
-                    let speakerLabel = line.speaker || 'कोरस';
+                    let speakerLabel = line.speaker || 'शायर';
                     if (speakerLabel.includes('शायर')) {
                       speakerBadgeClass = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
                     } else if (speakerLabel.includes('रब')) {
@@ -2084,32 +2409,33 @@ export default function PipelineCockpitPage() {
                       speakerBadgeClass = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
                     }
 
-                    // Display text based on selected language tab
-                    let displayText = line.text;
+                    // Display text based on selected language tab (normalized under global trailing-punctuation rule)
+                    let displayText = normalizeRenderedCaptionLine(line.text);
                     let fontClass = '';
                     let isRtl = false;
 
                     if (selectedLang === 'ur') {
-                      const ur = String(line.urduNastaliq || '').trim();
+                      const ur = normalizeRenderedCaptionLine(line.urduNastaliq);
                       displayText = (ur && /[\u0600-\u06FF]/.test(ur))
                         ? ur
-                        : devanagariToUrdu(line.text);
+                        : normalizeRenderedCaptionLine(devanagariToUrdu(line.text));
                       fontClass = 'font-nastaliq text-xl leading-[2.4] text-amber-100';
                       isRtl = true;
                     } else if (selectedLang === 'en') {
-                      displayText = line.englishTranslation || '(Translating...)';
+                      const en = normalizeRenderedCaptionLine(line.englishTranslation);
+                      displayText = en || (generatingMulti ? '(Generating English translation...)' : '(English translation missing — click "Run Multilingual Engine")');
                       fontClass = 'italic text-sm text-emerald-300 leading-relaxed';
                     } else if (selectedLang === 'en-rom') {
-                      const roman = String(line.romanUrdu || '').trim();
+                      const roman = normalizeRenderedCaptionLine(line.romanUrdu);
                       displayText = (roman && !/[\u0600-\u06FF\u0900-\u097F]/.test(roman))
                         ? roman
-                        : toRomanUrdu(line.text) || '(Roman Urdu unavailable)';
+                        : normalizeRenderedCaptionLine(toRomanUrdu(line.text)) || '(Roman Urdu unavailable)';
                       fontClass = 'text-sm text-amber-200';
                     } else if (selectedLang === 'ur-deva') {
-                      const deva = String(line.devanagariUrdu || '').trim();
+                      const deva = normalizeRenderedCaptionLine(line.devanagariUrdu);
                       displayText = (deva && /[\u0900-\u097F]/.test(deva))
                         ? deva
-                        : (line.text || '(Devanagari unavailable)');
+                        : (normalizeRenderedCaptionLine(line.text) || '(Devanagari unavailable)');
                       fontClass = 'text-sm text-blue-200';
                     }
 
@@ -2315,12 +2641,9 @@ export default function PipelineCockpitPage() {
                     </Fragment>
                     );
                   })}
-                </div>
-              ) : (
-                <div className="p-8 text-center text-xs text-white/40 rounded-xl border border-white/5 bg-white/[0.01]">
-                  {draft.masterAudio ? "Master audio is ready. Run Multilingual Engine to generate lyric cues for review." : "Render the master WAV, then run Multilingual Engine to generate lyric cues."}
-                </div>
-              )}
+                  </div>
+                );
+              })()}
 
               {/* Subtitle Bundle Download Bar */}
               {hasSubtitles && (
@@ -2463,14 +2786,13 @@ export default function PipelineCockpitPage() {
                     >
                       {matrix.map((m) => {
                         const selected = videoFormat === m.fmt && videoOrientation === m.ori;
-                        const info = draft?.video?.formats?.[m.key] || (m.legacy ? draft?.video?.formats?.[m.legacy] : undefined);
-                        const isReady = Boolean(info?.outputPath);
+                        const readiness = evaluateMasterFormatReadiness(draft, m.key as MasterFormatKey);
                         const isRendering = renderingVideo && selected;
-                        const status = isRendering ? 'RENDERING' : isReady ? 'READY' : 'NOT RENDERED';
+                        const status = isRendering ? 'RENDERING' : readiness.status;
                         const statusClass =
                           status === 'READY'
                             ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
-                            : status === 'RENDERING'
+                            : status === 'RENDERING' || status === 'CAPTION UPDATE' || status === 'STALE REVISION' || status === 'SYNC INCOMPLETE' || status === 'UNVERIFIED'
                               ? 'text-amber-300 bg-amber-500/10 border-amber-500/30'
                               : 'text-white/50 bg-white/5 border-white/10';
                         return (
@@ -3282,13 +3604,13 @@ export default function PipelineCockpitPage() {
 
               {/* Video Player Preview / Status for Selected Combination */}
               {(() => {
-                const comboKey = `${videoFormat}_${videoOrientation}`;
+                const comboKey = `${videoFormat}_${videoOrientation}` as MasterFormatKey;
                 const formatsMap = draft?.video?.formats || {};
-                const isComboReady = Boolean(
-                  formatsMap[comboKey]?.outputPath ||
-                  (videoOrientation === 'landscape' && formatsMap[videoFormat]?.outputPath)
-                );
+                const comboReadiness = evaluateMasterFormatReadiness(draft, comboKey);
                 const comboMeta = formatsMap[comboKey] || (videoOrientation === 'landscape' ? formatsMap[videoFormat] : null);
+                const isComboReady = Boolean(
+                  comboMeta?.outputPath && comboReadiness.status !== 'NOT RENDERED'
+                );
 
                 return isComboReady ? (
                   <div className="space-y-3 pt-3 border-t border-white/10">

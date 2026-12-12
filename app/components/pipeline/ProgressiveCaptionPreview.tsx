@@ -12,6 +12,7 @@ import {
   Smartphone,
   Clock,
 } from 'lucide-react';
+import { normalizeRenderedCaptionLine } from '@/lib/transliteration';
 
 type CaptionRenderMode = 'progressive_word' | 'active_word_highlight' | 'vocal_phrase';
 type ScriptKey = 'urdu' | 'roman' | 'hindi' | 'english';
@@ -21,6 +22,7 @@ interface CaptionStepFrame {
   stepIndex: number;
   startSeconds: number;
   endSeconds: number;
+  activeRomanWordIndex?: number | null;
   revealedWordCount: number;
   totalPhraseWords: number;
   romanText: string;
@@ -32,6 +34,7 @@ interface CaptionStepFrame {
   fullHindiText?: string;
   revealedUrduCount?: number;
   revealedHindiCount?: number;
+  activeRomanWord?: string;
 }
 
 interface CaptionIntegrityReport {
@@ -42,12 +45,16 @@ interface CaptionIntegrityReport {
   totalSteps: number;
   performedWordCount?: number;
   validatedWordStates?: number;
+  unverifiedWordTimingPhrases?: number;
+  wordSyncDeficiency?: string | null;
   prematureWords: number;
   overflowCount: number;
   verticalOverlapCount: number;
   temporalOverlapCount: number;
   scriptLeakCount: number;
   strayQuoteCount: number;
+  trailingPunctuationCount?: number;
+  multilineBreakCount?: number;
   lowConfidencePhrases: number;
   maxWidthUsagePct: number;
   maxHeightUsagePct: number;
@@ -88,6 +95,14 @@ interface AuthoritativeLayoutBundle {
   style: {
     version: string;
     order: readonly ScriptKey[];
+    highlightPalette?: {
+      activeGoldHex: string;
+      activeGoldAss: string;
+      upcomingHex: string;
+      upcomingAss: string;
+      staticWhiteHex?: string;
+      staticWhiteAss?: string;
+    };
     fonts: Record<
       ScriptKey,
       {
@@ -104,12 +119,14 @@ interface AuthoritativeLayoutBundle {
     x: Record<ScriptKey, number>;
     y: Record<ScriptKey, number>;
     fs: Record<ScriptKey, number>;
+    bounds?: Partial<Record<ScriptKey, { top: number; bottom: number; height: number }>>;
     wrappedFull: Record<ScriptKey, string[]>;
   }>;
 }
 
 interface ExportStatusDiagnostics {
   partBVerified: boolean;
+  timestampsValid?: boolean;
   exportedVideoExists: boolean;
   exportedVideoFresh: boolean;
   renderedAt: string | null;
@@ -125,31 +142,70 @@ interface Props {
   onModeChanged?: () => void;
 }
 
-function renderAnchoredProgressiveLine(
+/**
+ * Render static white wrapped lines (Urdu Nastaliq, Devanagari, English, and Roman Urdu in phrase mode).
+ */
+function renderStaticWhiteLines(wrappedLines: string[], fullText: string) {
+  const lines =
+    Array.isArray(wrappedLines) && wrappedLines.length > 0
+      ? wrappedLines.map((ln) => normalizeRenderedCaptionLine(ln)).filter(Boolean)
+      : [normalizeRenderedCaptionLine(fullText)].filter(Boolean);
+  if (lines.length === 0) return null;
+
+  return lines.map((ln, lIdx) => (
+    <span key={`ln-${lIdx}`}>
+      {ln}
+      {lIdx < lines.length - 1 ? <br /> : null}
+    </span>
+  ));
+}
+
+/**
+ * Exclusive Roman Urdu active-word golden highlighter (1:1 parity with formatRomanActiveWordAss).
+ *
+ * Rules Enforced:
+ *  - All Roman Urdu words remain visible in White (#FFFFFF) except the single currently sung word,
+ *    which becomes Golden (#FFC83D).
+ *  - During intra-sentence vocal pauses (`activeWordIndex === null`) or when verified word timings
+ *    are unavailable, all words remain pure White (#FFFFFF) with no inactive word highlighted.
+ *  - Never alters font size, positioning, spacing, or line wrapping.
+ */
+function renderRomanExclusiveGoldHighlight(
+  wrappedLines: string[],
   fullText: string,
-  revealedCount: number,
-  highlightActive: boolean
+  activeWordIndex: number | null,
+  activeGoldHex = '#FFC83D',
+  staticWhiteHex = '#FFFFFF'
 ) {
-  if (!fullText) return null;
-  const words = fullText.split(/\s+/).filter(Boolean);
-  if (words.length === 0) return null;
-  return words.map((w, idx) => {
-    const pos = idx + 1;
-    const isVisible = pos <= revealedCount;
-    const isActive = highlightActive && pos === revealedCount;
+  const lines =
+    Array.isArray(wrappedLines) && wrappedLines.length > 0
+      ? wrappedLines.map((ln) => normalizeRenderedCaptionLine(ln)).filter(Boolean)
+      : [normalizeRenderedCaptionLine(fullText)].filter(Boolean);
+  if (lines.length === 0) return null;
+
+  if (activeWordIndex === null || activeWordIndex <= 0) {
+    return renderStaticWhiteLines(lines, fullText);
+  }
+
+  let globalWordPos = 0;
+  return lines.map((ln, lIdx) => {
+    const words = ln.split(/\s+/).filter(Boolean);
     return (
-      <span
-        key={`${idx}-${w}`}
-        className={
-          !isVisible
-            ? 'invisible select-none'
-            : isActive
-            ? 'text-[#F3D58D] drop-shadow-[0_0_10px_rgba(243,213,141,0.55)]'
-            : ''
-        }
-      >
-        {w}
-        {idx < words.length - 1 ? ' ' : ''}
+      <span key={`ln-${lIdx}`}>
+        {words.map((w, idx) => {
+          globalWordPos += 1;
+          const isCurrentWord = globalWordPos === activeWordIndex;
+          return (
+            <span
+              key={`${lIdx}-${idx}-${w}`}
+              style={{ color: isCurrentWord ? activeGoldHex : staticWhiteHex }}
+            >
+              {w}
+              {idx < words.length - 1 ? ' ' : ''}
+            </span>
+          );
+        })}
+        {lIdx < lines.length - 1 ? <br /> : null}
       </span>
     );
   });
@@ -264,7 +320,6 @@ export default function ProgressiveCaptionPreview({
     }
   }
 
-  const highlightActive = captionMode === 'active_word_highlight';
   const phraseLayout =
     currentStep && layoutBundle
       ? layoutBundle.phrases.find((p) => p.phraseIndex === currentStep!.phraseIndex) ||
@@ -287,14 +342,23 @@ export default function ProgressiveCaptionPreview({
       (activeReport.pixelPreflight ? activeReport.pixelPreflight.passed : true) &&
       activeReport.overflowCount === 0
   );
+  const hasVerifiedWordTimings = Boolean(
+    exportStatus?.timestampsValid !== false &&
+      (activeReport?.performedWordCount ?? 0) > 0 &&
+      (activeReport?.unverifiedWordTimingPhrases ?? 0) === 0
+  );
   const vocalSyncPassed = Boolean(
     activeReport &&
+      hasVerifiedWordTimings &&
       activeReport.totalSteps > 0 &&
       activeReport.prematureWords === 0 &&
       activeReport.temporalOverlapCount === 0
   );
   const semanticPassed = Boolean(
-    activeReport && activeReport.scriptLeakCount === 0 && activeReport.strayQuoteCount === 0
+    activeReport &&
+      activeReport.scriptLeakCount === 0 &&
+      activeReport.strayQuoteCount === 0 &&
+      (activeReport.trailingPunctuationCount ?? 0) === 0
   );
   const parityUnified = Boolean(layoutBundle && layoutBundle.version === exportStatus?.parityEngineVersion);
   const finalVideoPassed = Boolean(exportStatus?.exportedVideoFresh);
@@ -325,16 +389,20 @@ export default function ProgressiveCaptionPreview({
     },
     {
       title: 'Vocal Synchronization Integrity',
-      status: vocalSyncPassed ? 'pass' : activeReport ? 'fail' : 'pending',
-      detail: activeReport
-        ? `${activeReport.performedWordCount ?? '—'} words • ${steps.length} reveal states • ${activeReport.prematureWords} premature`
+      status: vocalSyncPassed ? 'pass' : !hasVerifiedWordTimings ? 'pending' : activeReport ? 'fail' : 'pending',
+      detail: activeReport?.wordSyncDeficiency
+        ? activeReport.wordSyncDeficiency
+        : !hasVerifiedWordTimings
+        ? 'Verified word timing unavailable — displaying static white captions'
+        : activeReport
+        ? `${activeReport.performedWordCount ?? '—'} verified words • Roman gold #FFC83D • ${activeReport.prematureWords} premature`
         : 'Awaiting alignment',
     },
     {
       title: 'Multilingual Semantic Integrity',
       status: semanticPassed ? 'pass' : activeReport ? 'fail' : 'pending',
       detail: activeReport
-        ? `Urdu → Roman → Hindi → EN • ${activeReport.scriptLeakCount} script leaks`
+        ? `Urdu → Roman → Hindi → EN • ${activeReport.scriptLeakCount} leaks • ${activeReport.trailingPunctuationCount ?? 0} trailing punct`
         : 'Awaiting validation',
     },
     {
@@ -351,7 +419,7 @@ export default function ProgressiveCaptionPreview({
   const renderTrack = (script: ScriptKey) => {
     if (!currentStep || !layoutBundle || !phraseLayout) return null;
     const font = layoutBundle.style.fonts[script];
-    const textValue =
+    const rawTextValue =
       script === 'urdu'
         ? currentStep.urduText
         : script === 'roman'
@@ -359,33 +427,76 @@ export default function ProgressiveCaptionPreview({
         : script === 'hindi'
         ? currentStep.hindiText
         : currentStep.englishText;
+    const textValue = normalizeRenderedCaptionLine(rawTextValue);
     if (!textValue) return null;
 
     const leftPx = phraseLayout.x[script] - cropOriginX;
-    const topPx = phraseLayout.y[script] - cropOriginY;
     const fontSizePx = phraseLayout.fs[script];
     const maxWidthPx = layoutBundle.safeBox.safeWidth;
 
+    // Use exact libass-measured ink bounding box center when available, plus guaranteed browser Nastaliq
+    // descender clearance so CSS DirectWrite font metrics never collide with Roman Urdu below.
+    const measuredBox = phraseLayout.bounds?.[script];
+    const urduBox = phraseLayout.bounds?.urdu;
+    let resolvedCenterY = measuredBox
+      ? Math.round((measuredBox.top + measuredBox.bottom) / 2)
+      : phraseLayout.y[script];
+
+    if (script === 'urdu') {
+      // Shift CSS Nastaliq box upward slightly to align Blink's tall Nastaliq em-box with FreeType's ink center
+      resolvedCenterY -= Math.round(fontSizePx * 0.14);
+    } else if (script === 'roman' && (urduBox || currentStep.urduText)) {
+      const minSafeRomanCenterY =
+        (urduBox ? urduBox.bottom : phraseLayout.y.urdu + Math.round(phraseLayout.fs.urdu * 0.85)) +
+        28 +
+        Math.round(fontSizePx * 0.55);
+      if (resolvedCenterY < minSafeRomanCenterY) {
+        resolvedCenterY = minSafeRomanCenterY;
+      }
+    } else if (script === 'hindi' && currentStep.romanText) {
+      const prevRomanY =
+        (phraseLayout.bounds?.roman
+          ? Math.round((phraseLayout.bounds.roman.top + phraseLayout.bounds.roman.bottom) / 2)
+          : phraseLayout.y.roman);
+      const minSafeHindiY = prevRomanY + Math.round(phraseLayout.fs.roman * 0.65 + fontSizePx * 0.65) + 18;
+      if (resolvedCenterY < minSafeHindiY) {
+        resolvedCenterY = minSafeHindiY;
+      }
+    } else if (script === 'english' && (currentStep.hindiText || currentStep.romanText)) {
+      const prevHindiY =
+        (phraseLayout.bounds?.hindi
+          ? Math.round((phraseLayout.bounds.hindi.top + phraseLayout.bounds.hindi.bottom) / 2)
+          : phraseLayout.y.hindi);
+      const minSafeEnY = prevHindiY + Math.round(phraseLayout.fs.hindi * 0.65 + fontSizePx * 0.65) + 22;
+      if (resolvedCenterY < minSafeEnY) {
+        resolvedCenterY = minSafeEnY;
+      }
+    }
+
+    const topPx = resolvedCenterY - cropOriginY;
+    const palette = layoutBundle.style.highlightPalette;
+    const wrappedForScript = phraseLayout.wrappedFull?.[script] || [];
+    const activeRomIdx =
+      captionMode === 'vocal_phrase'
+        ? null
+        : currentStep.activeRomanWordIndex !== undefined
+        ? currentStep.activeRomanWordIndex
+        : currentStep.revealedWordCount > 0
+        ? currentStep.revealedWordCount
+        : null;
+
+    // Permanent Rule: ONLY Roman Urdu receives #FFC83D golden active-word highlighting.
+    // Urdu Nastaliq, Devanagari, and English remain 100% Static White (#FFFFFF) throughout the sentence.
     const content =
-      script === 'english' || captionMode === 'vocal_phrase'
-        ? textValue
-        : script === 'urdu'
-        ? renderAnchoredProgressiveLine(
-            currentStep.fullUrduText || currentStep.urduText,
-            currentStep.revealedUrduCount ?? currentStep.revealedWordCount,
-            highlightActive
+      script === 'roman'
+        ? renderRomanExclusiveGoldHighlight(
+            wrappedForScript,
+            normalizeRenderedCaptionLine(currentStep.fullRomanText || currentStep.romanText),
+            activeRomIdx,
+            palette?.activeGoldHex || '#FFC83D',
+            '#FFFFFF'
           )
-        : script === 'roman'
-        ? renderAnchoredProgressiveLine(
-            currentStep.fullRomanText || currentStep.romanText,
-            currentStep.revealedWordCount,
-            highlightActive
-          )
-        : renderAnchoredProgressiveLine(
-            currentStep.fullHindiText || currentStep.hindiText,
-            currentStep.revealedHindiCount ?? currentStep.revealedWordCount,
-            highlightActive
-          );
+        : renderStaticWhiteLines(wrappedForScript, textValue);
 
     return (
       <div
@@ -401,12 +512,12 @@ export default function ProgressiveCaptionPreview({
           fontSize: `${fontSizePx}px`,
           fontWeight: font.weight,
           fontStyle: font.italic ? 'italic' : 'normal',
-          color: font.colorHex,
+          color: '#FFFFFF',
           textAlign: 'center',
-          lineHeight: script === 'urdu' ? 1.55 : 1.22,
+          lineHeight: script === 'urdu' ? 1.85 : 1.24,
           letterSpacing: script === 'roman' ? '0.25px' : script === 'english' ? '0.2px' : '0px',
           textShadow: '0 2px 6px rgba(0,0,0,0.92), 0 0 2px rgba(0,0,0,0.95)',
-          whiteSpace: 'normal',
+          whiteSpace: 'nowrap',
           pointerEvents: 'none',
         }}
       >
@@ -437,7 +548,7 @@ export default function ProgressiveCaptionPreview({
             )}
           </div>
           <p className="text-[11px] text-white/50 mt-0.5">
-            One authoritative layout engine governs both this preview and the exported MP4 video (Urdu Nastaliq → Roman Urdu → Hindi → English).
+            Four complete sentences simultaneously: Urdu Nastaliq, Devanagari &amp; English in static white; exclusive #FFC83D golden vocal sync on Roman Urdu.
           </p>
         </div>
 
@@ -445,9 +556,8 @@ export default function ProgressiveCaptionPreview({
         <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
-              ['progressive_word', 'SufiPulse Vocal Sync (Default)'],
-              ['vocal_phrase', 'SufiPulse Cinematic Phrase'],
-              ['active_word_highlight', 'SufiPulse Golden Word'],
+              ['progressive_word', 'SufiPulse Signature Vocal Sync (Default)'],
+              ['vocal_phrase', 'Static White Phrase'],
             ] as const
           ).map(([modeKey, label]) => (
             <button
@@ -531,8 +641,17 @@ export default function ProgressiveCaptionPreview({
               <Smartphone className="w-3 h-3" /> 9:16 Portrait
             </button>
             {currentStep && (
-              <span className="font-mono text-white/55">
-                Phrase {currentStep.phraseIndex + 1}/{phraseCount} • Word {currentStep.revealedWordCount}/{currentStep.totalPhraseWords} • {currentStep.startSeconds.toFixed(2)}s
+              <span className="font-mono text-white/65">
+                Sentence {currentStep.phraseIndex + 1}/{phraseCount} •{' '}
+                {currentStep.activeRomanWord ? (
+                  <>
+                    Currently sung word:{' '}
+                    <span className="font-semibold text-[#FFC83D]">{currentStep.activeRomanWord}</span>
+                  </>
+                ) : (
+                  <span className="text-white/45">Static white (vocal pause)</span>
+                )}{' '}
+                • {currentStep.startSeconds.toFixed(2)}s
               </span>
             )}
           </div>
