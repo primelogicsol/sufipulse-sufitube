@@ -3,6 +3,7 @@ import { requireAdmin } from '@/server/middleware/authenticate';
 import { pipelineDraftStorage, isValidDraftId } from '@/server/storage/pipeline-draft-storage';
 import { runProductionChain, isProductionRunning, cancelProductionChain } from '@/server/services/production-runner';
 import { scrapePublicSunoSong } from '@/server/integrations/suno-public-scraper';
+import {resumeImportedRecording} from '@/server/services/studio-intake-continuity';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -19,7 +20,9 @@ export async function POST(
   const draft = pipelineDraftStorage.getDraft(draftId);
   if (!draft) return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
   if (!draft.masterAudio?.filePath) {
-    return NextResponse.json({ error: 'Render the genuine master WAV first.' }, { status: 422 });
+    const handoff=await resumeImportedRecording(draftId);
+    if(handoff.state==='started'||handoff.state==='already_running')return NextResponse.json({started:true,handoff},{status:202});
+    return NextResponse.json({error:handoff.state==='lyrics_required'?'Master saved. Add canonical lyrics, then click Produce All 4 Masters.':'Select a genuine imported recording or retry the master handoff.',handoff},{status:422});
   }
   if (isProductionRunning(draftId)) {
     return NextResponse.json({ started: false, alreadyRunning: true, productionStatus: (draft as any).productionStatus }, { status: 202 });
@@ -72,5 +75,6 @@ export async function DELETE(
   const { draftId } = await params;
   if (!isValidDraftId(draftId)) return NextResponse.json({ error: 'Invalid draft ID' }, { status: 400 });
   const draft = cancelProductionChain(draftId);
+  if(draft?.productionStatus?.state!=='cancelled')return NextResponse.json({stopped:false,error:'No locally owned production worker could be stopped. Check recovery status.'},{status:409});
   return NextResponse.json({ stopped: true, productionStatus: (draft as any)?.productionStatus });
 }

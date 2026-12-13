@@ -1,22 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import fs from 'node:fs';
-import path from 'node:path';
-import crypto from 'node:crypto';
 import { requireAdmin } from '@/server/middleware/authenticate';
 import {
   pipelineDraftStorage,
-  BASE_DATA_DIR,
-  getDraftAudioDir,
-  computeFileSha256,
 } from '@/server/storage/pipeline-draft-storage';
-import { createEmptyWavBuffer } from '@/server/services/audio-splicer';
 import {
   extractSourceAssetId,
-  fetchConfiguredPrivateAudioAlignment,
-  normalizePrivateAudioAlignment,
 } from '@/server/integrations/private-audio-alignment';
 import { scrapePublicSunoSong } from '@/server/integrations/suno-public-scraper';
-import type { VariantSource } from '@/server/types/pipeline-draft';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,7 +22,6 @@ export async function GET(request: NextRequest) {
   }
 }
 
-import { parseDurationInput } from '@/server/services/duration-parser';
 
 export async function POST(request: NextRequest) {
   const auth = await requireAdmin(request);
@@ -51,7 +40,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const detectedAssetId = extractSourceAssetId(sunoUrl || title);
+    const detectedAssetId = extractSourceAssetId(sunoUrl || (/^https?:\/\/suno\.com\//i.test(title) || /^[0-9a-f-]{36}$/i.test(title) ? title : ''));
+    if(sunoUrl&&!detectedAssetId)return NextResponse.json({error:'Valid Suno song URL or asset ID required',code:'INVALID_SUNO_ID'},{status:400});
 
     const draft = pipelineDraftStorage.createDraft({
       title: title || (detectedAssetId ? `Suno Release (${detectedAssetId.slice(0, 8)})` : 'New Release'),
@@ -61,79 +51,15 @@ export async function POST(request: NextRequest) {
       initialSourceAssetId: detectedAssetId || undefined,
     });
 
-    // If Suno URL / Asset ID was provided, automatically ingest Variant 1
-    const effectiveSunoUrl = sunoUrl || (title.includes('suno.com') ? title : '');
-    if (detectedAssetId) {
-      try {
-        const audioDir = getDraftAudioDir(draft.draftId);
-        const variantId = `var_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
-        const fileName = `${variantId}_suno.wav`;
-        const filePath = path.join(audioDir, fileName);
-
-        const customDuration = parseDurationInput(body.duration);
-        let durationSeconds = customDuration || 30.0;
-        let alignmentPayload: any = null;
-
-        try {
-          const rawPayload = await fetchConfiguredPrivateAudioAlignment(detectedAssetId);
-          const normalized = normalizePrivateAudioAlignment(rawPayload);
-          durationSeconds = customDuration || normalized.durationSeconds || 30.0;
-          alignmentPayload = {
-            lines: normalized.lines.map((l) => ({
-              index: l.index,
-              text: l.text,
-              startSeconds: l.startSeconds,
-              endSeconds: l.endSeconds,
-              words: l.words,
-            })),
-            words: normalized.words,
-            alignmentQuality: normalized.alignmentQuality,
-          };
-        } catch (alignErr: any) {
-          console.warn(`[pipeline-create] Upstream alignment fetch skipped: ${alignErr.message}. Attempting public Suno metadata fallback.`);
-          try {
-            const scraped = await scrapePublicSunoSong(detectedAssetId);
-            if (scraped) {
-              if (scraped.durationSeconds > 0 && (!customDuration || (customDuration < 30 && scraped.durationSeconds >= 30))) {
-                durationSeconds = scraped.durationSeconds;
-              }
-              if (scraped.title && (draft.title.startsWith('Suno Release') || draft.title.startsWith('Untitled'))) {
-                draft.title = scraped.title;
-              }
-              if (scraped.lyrics && (!draft.canonicalLyrics.text || draft.canonicalLyrics.text.trim().length === 0)) {
-                draft.canonicalLyrics.text = scraped.lyrics;
-              }
-              pipelineDraftStorage.saveDraft(draft);
-            }
-          } catch (scrapeErr: any) {
-            console.warn(`[pipeline-create] Public Suno scrape notice: ${scrapeErr.message}`);
-          }
-        }
-
-        const buf = createEmptyWavBuffer(durationSeconds, 48000, 2, 16, true);
-        fs.writeFileSync(filePath, buf);
-
-        const variant: VariantSource = {
-          variantId,
-          label: 'Variant A (Primary Suno)',
-          sourceType: 'suno_url',
-          sourceAssetId: detectedAssetId,
-          sourceUrl: effectiveSunoUrl || `https://suno.com/song/${detectedAssetId}`,
-          fileName,
-          filePath,
-          format: 'wav',
-          durationSeconds,
-          sampleRate: 48000,
-          channels: 2,
-          sha256: computeFileSha256(filePath),
-          importedAt: new Date().toISOString(),
-          rawAlignment: alignmentPayload || undefined,
-        };
-
-        pipelineDraftStorage.addVariant(draft.draftId, variant);
-      } catch (ingestErr: any) {
-        console.error(`[pipeline-create] Auto-variant ingestion error:`, ingestErr);
-      }
+    // Metadata only. Real audio requires the authorized import endpoint.
+    if(detectedAssetId){
+      try{
+        const scraped=await scrapePublicSunoSong(detectedAssetId);
+        if(scraped)pipelineDraftStorage.mutateDraftSync(draft.draftId,latest=>{
+          if(scraped.title&&latest.title.startsWith('Suno Release'))latest.title=scraped.title;
+          if(scraped.lyrics&&!latest.canonicalLyrics.text.trim())latest.canonicalLyrics.text=scraped.lyrics;
+        });
+      }catch{}
     }
 
     const freshDraft = pipelineDraftStorage.getDraft(draft.draftId) || draft;

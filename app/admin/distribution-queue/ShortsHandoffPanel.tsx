@@ -1,0 +1,15 @@
+﻿"use client";
+import {useState} from 'react';
+type Packet={originalVideoId:string;originalUrl:string;slot:string;window:string;duration:number;width:number;height:number;renderRequest:{start:number;end:number;format:string};candidate?:{candidateVerified:boolean;privacy?:string;studioUrl?:string;shortsUrl?:string;code:string};code:string};
+export default function ShortsHandoffPanel({campaignId,jobId}:{campaignId:string;jobId:string}){
+ const [candidateId,setCandidateId]=useState(''),[data,setData]=useState<Packet|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ async function check(){
+  setBusy(true);setError('');setData(null);
+  try{
+   const q=new URLSearchParams({campaignId,jobId});if(candidateId.trim())q.set('candidateId',candidateId.trim());
+   const res=await fetch('/api/admin/distribution/shorts-handoff?'+q,{cache:'no-store'}),p=await res.json();
+   if(!res.ok)throw Error(p.error||'SHORTS_HANDOFF_UNAVAILABLE');setData(p);
+  }catch(e){setError(e instanceof Error?e.message:'SHORTS_HANDOFF_UNAVAILABLE');}finally{setBusy(false)}
+ }
+ return <details className="rounded border border-white/15 p-3 space-y-2"><summary className="cursor-pointer text-sm">YouTube Shorts verification handoff</summary><p className="text-xs text-neutral-300">Read-only check. No upload or publication is performed. A native Related Video link must be verified in YouTube Studio; metadata alone cannot complete this slot.</p><label className="block text-xs">Existing Short video ID (optional)<input value={candidateId} onChange={e=>{setCandidateId(e.target.value);setData(null)}} maxLength={11} className="mt-1 block w-full min-w-0 rounded border border-white/25 bg-black/30 p-2 text-white" placeholder="11-character ID"/></label><button type="button" onClick={()=>void check()} disabled={busy||!!candidateId&&!/^[A-Za-z0-9_-]{11}$/.test(candidateId)} className="rounded border border-white/30 px-3 py-2 text-xs disabled:opacity-50">{busy?'Checking...':'Verify production and candidate'}</button>{error&&<p role="alert" className="break-words text-xs text-red-300">{error}</p>}{data&&<div className="space-y-1 text-xs break-words"><p>Slot: {data.slot} | Window: {data.window}</p><p>Exact range: {data.renderRequest.start.toFixed(2)}–{data.renderRequest.end.toFixed(2)} seconds | {data.width} × {data.height}</p><p>Original: <a className="underline" href={data.originalUrl} target="_blank" rel="noreferrer">{data.originalVideoId}</a></p>{data.candidate&&<p>Candidate metadata: {data.candidate.candidateVerified?'Matched (not media/link proof)':data.candidate.code}</p>}{data.candidate?.studioUrl&&<a className="block underline" href={data.candidate.studioUrl} target="_blank" rel="noreferrer">Open existing Short in YouTube Studio</a>}<p>In Studio, select the original video as Related Video, then verify the clickable destination in the Shorts player. No automatic receipt or cleanup authorization is issued.</p><p className="text-amber-200">Related Video certification pending.</p></div>}</details>
+}

@@ -263,7 +263,7 @@ export default function VocalistCredentialsForm({ onSuccess, initialData }: { on
               <input 
                 type="text" 
                 value={formData.full_name}
-                onChange={e => setFormData({...formData, full_name: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, full_name: v })); }}
                 className="elite-input w-full"
                 placeholder="Required for registry"
               />
@@ -273,7 +273,7 @@ export default function VocalistCredentialsForm({ onSuccess, initialData }: { on
               <input 
                 type="text" 
                 value={formData.performance_name}
-                onChange={e => setFormData({...formData, performance_name: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, performance_name: v })); }}
                 className="elite-input w-full"
                 placeholder="Your stage or mystical title"
               />
@@ -283,18 +283,18 @@ export default function VocalistCredentialsForm({ onSuccess, initialData }: { on
               <input 
                 type="email" 
                 value={formData.email}
-                onChange={e => setFormData({...formData, email: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, email: v })); }}
                 className="elite-input w-full"
                 placeholder="Intake notifications will be sent here"
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label className="text-[10px] font-black uppercase tracking-widest text-neutral-500 ml-1">Country</label>
                 <input 
                   type="text" 
                   value={formData.country}
-                  onChange={e => setFormData({...formData, country: e.target.value})}
+                  onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, country: v })); }}
                   className="elite-input w-full"
                 />
               </div>
@@ -303,7 +303,7 @@ export default function VocalistCredentialsForm({ onSuccess, initialData }: { on
                 <input 
                   type="text" 
                   value={formData.city}
-                  onChange={e => setFormData({...formData, city: e.target.value})}
+                  onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, city: v })); }}
                   className="elite-input w-full"
                 />
               </div>
@@ -312,7 +312,7 @@ export default function VocalistCredentialsForm({ onSuccess, initialData }: { on
               <label className="text-[10px] font-black uppercase tracking-widest text-neutral-500 ml-1">Performance Experience</label>
               <select 
                 value={formData.years_experience}
-                onChange={e => setFormData({...formData, years_experience: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, years_experience: v })); }}
                 className="elite-input w-full appearance-none"
               >
                 <option value="">Select duration...</option>
@@ -346,7 +346,7 @@ export default function VocalistCredentialsForm({ onSuccess, initialData }: { on
                   return (
                     <button
                       key={range}
-                      onClick={() => setFormData({...formData, vocal_range: range})}
+                      onClick={() => setFormData(prev => ({ ...prev, vocal_range: range }))}
                       className={`px-4 py-2 rounded-lg border text-[11px] font-bold uppercase tracking-widest transition-all ${
                         isActive ? 'bg-amber-400 text-black border-amber-400' : 'bg-neutral-900 border-white/5 text-neutral-500 hover:border-white/20'
                       }`}
@@ -449,7 +449,7 @@ export default function VocalistCredentialsForm({ onSuccess, initialData }: { on
               <label className="text-[10px] font-black uppercase tracking-widest text-neutral-600 ml-1">Musical Training & Heritage</label>
               <textarea 
                 value={formData.musical_training}
-                onChange={e => setFormData({...formData, musical_training: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, musical_training: v })); }}
                 className="elite-input w-full h-32 p-4 text-sm leading-relaxed"
                 placeholder="Briefly describe your vocal lineage, formal training, teachers, or gharana affiliation..."
               />
@@ -489,7 +489,7 @@ export default function VocalistCredentialsForm({ onSuccess, initialData }: { on
                   type="url" 
                   required
                   value={formData.sample_link}
-                  onChange={e => setFormData({...formData, sample_link: e.target.value})}
+                  onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, sample_link: v })); }}
                   className="w-full rounded-2xl bg-black/40 border border-white/10 pl-16 pr-6 py-5 text-white placeholder:text-white/45 focus:border-amber-400 focus:outline-none transition-all"
                   placeholder="https://youtube.com/..."
                 />
@@ -500,14 +500,14 @@ export default function VocalistCredentialsForm({ onSuccess, initialData }: { on
               <label className="text-[11px] font-black uppercase tracking-widest text-neutral-400">Professional Context</label>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <button
-                  onClick={() => setFormData({...formData, worked_in_studio: true})}
+                  onClick={() => setFormData(prev => ({ ...prev, worked_in_studio: true }))}
                   className={`p-4 rounded-xl border text-left transition-all ${formData.worked_in_studio === true ? 'bg-amber-400/10 border-amber-400/50' : 'bg-neutral-950 border-white/5 text-neutral-500'}`}
                 >
                   <p className="text-[10px] font-black uppercase tracking-widest mb-1">Studio Experience</p>
                   <p className="text-xs font-bold text-white">Yes, I have worked in professional recording environments.</p>
                 </button>
                 <button
-                  onClick={() => setFormData({...formData, worked_in_studio: false})}
+                  onClick={() => setFormData(prev => ({ ...prev, worked_in_studio: false }))}
                   className={`p-4 rounded-xl border text-left transition-all ${formData.worked_in_studio === false ? 'bg-amber-400/10 border-amber-400/50' : 'bg-neutral-950 border-white/5 text-neutral-500'}`}
                 >
                   <p className="text-[10px] font-black uppercase tracking-widest mb-1">Studio Experience</p>
@@ -535,21 +535,21 @@ export default function VocalistCredentialsForm({ onSuccess, initialData }: { on
                 label="Assigned Performance Framework"
                 desc="I acknowledge that vocalists receive assigned kalam only after institutional editorial approval and I am willing to perform within the provided production guidelines."
                 checked={formData.willing_editorial_approval === true}
-                onChange={v => setFormData({...formData, willing_editorial_approval: v})}
+                onChange={v => setFormData(prev => ({ ...prev, willing_editorial_approval: v }))}
               />
 
               <GovernanceCard 
                 label="Producer & Studio Coordination"
                 desc="I understand that vocal interpretation operates within the strict coordination of assigned producers and studio engineers to ensure master-grade technical standards."
                 checked={formData.accept_producer_coordination}
-                onChange={v => setFormData({...formData, accept_producer_coordination: v})}
+                onChange={v => setFormData(prev => ({ ...prev, accept_producer_coordination: v }))}
               />
 
               <GovernanceCard 
                 label="Institutional Governance"
                 desc="I acknowledge that admission to the Ahl-e-Sada registry does not constitute a commitment for recording or publication, and SufiPulse maintains absolute institutional discretion."
                 checked={formData.accept_framework}
-                onChange={v => setFormData({...formData, accept_framework: v})}
+                onChange={v => setFormData(prev => ({ ...prev, accept_framework: v }))}
               />
             </div>
 
@@ -891,7 +891,7 @@ export default function VocalistCredentialsForm({ onSuccess, initialData }: { on
           <div className="space-y-6">
             <div>
               <p className="text-[10px] font-black text-white uppercase tracking-widest mb-3">If Approved:</p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {OUTCOMES[0].benefits?.map(b => (
                   <div key={b} className="flex items-center gap-2">
                     <div className="w-1 h-1 rounded-full bg-emerald-500" />

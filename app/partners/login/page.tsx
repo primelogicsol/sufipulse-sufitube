@@ -20,21 +20,22 @@ export default function PartnerLoginPage() {
     setError(null);
 
     try {
-      const res = await fetch(`/api/admin/kashmir-reach?q=${encodeURIComponent(partnerCode.trim())}`);
-      const data = await res.json();
-      if (data.success && data.partners?.length > 0) {
-        const matched = data.partners.find(
-          (p: any) =>
-            p.trackingCode.toLowerCase() === partnerCode.trim().toLowerCase() ||
-            p.id.toLowerCase() === partnerCode.trim().toLowerCase() ||
-            p.name.toLowerCase().includes(partnerCode.trim().toLowerCase())
-        );
-
-        if (matched) {
-          localStorage.setItem('kpn_partner_id', matched.id);
-          router.push(`/partners/dashboard?id=${matched.id}`);
-          return;
-        }
+      // Public partner endpoint (partners are not admin users, so /api/admin/* always rejected them).
+      const res = await fetch('/api/public/kpn-partner', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'login', code: partnerCode.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success && data.partner) {
+        localStorage.setItem('kpn_partner_code', partnerCode.trim());
+        localStorage.removeItem('kpn_partner_id');
+        router.push('/partners/dashboard');
+        return;
+      }
+      if (res.status === 429) {
+        setError('Too many attempts. Please wait a few minutes and try again.');
+        return;
       }
 
       setError('Partner identifier not recognized. Please check your assigned tracking code or contact SufiPulse admin.');

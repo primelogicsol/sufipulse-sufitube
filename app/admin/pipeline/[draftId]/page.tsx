@@ -8,6 +8,8 @@ import DashboardLayout from '../../../components/layout/DashboardLayout';
 import ProgressiveCaptionPreview from '../../../components/pipeline/ProgressiveCaptionPreview';
 import { YouTubeUploadPanel } from './YouTubeUploadPanel';
 import { SocialDistributionPanel } from './SocialDistributionPanel';
+import {StudioRecoveryPanel} from './StudioRecoveryPanel';
+import { CoverCopyPanel } from './CoverCopyPanel';
 import {
   ArrowLeft,
   Music,
@@ -203,6 +205,7 @@ export default function PipelineCockpitPage() {
         throw new Error(`Failed to load draft (${res.status}): ${d.error || res.statusText}`);
       }
       const data = await res.json();
+      if(!draftLoadedRef.current && data.draft?.initialSourceAssetId && !Object.values(data.draft.variants||{}).some((v:any)=>v.sourceType==='audio_upload'))setSunoUrl('https://suno.com/song/'+data.draft.initialSourceAssetId);
       draftLoadedRef.current = true;
       setDraft(data.draft);
       if (data.draft?.productionStatus?.stage) {
@@ -468,14 +471,14 @@ export default function PipelineCockpitPage() {
 
   // One server-owned chain: auto-sync -> subtitles -> 4 verified masters. Runs even if this tab is closed.
   const handleProduceAllMasters = async (masterJustRendered = false) => {
-    if (!draftId || (!hasMasterAudio && !masterJustRendered)) return;
+    if (!draftId) return;
     setAutoAligning(true);
     setProductionStage('aligning');
     try {
       const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/produce`, { method: 'POST' });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Could not start production');
       await fetchDraft();
+      if (!res.ok) throw new Error(data.error || 'Could not start production');
     } catch (err: any) {
       setProductionStage('failed');
       alert(`Could not start auto production: ${err.message}`);
@@ -632,6 +635,13 @@ export default function PipelineCockpitPage() {
       setVariantLabel('');
       setAudioFile(null);
 
+      if(fetchedFromSuno && imported.handoff){
+        await fetchDraft();
+        if(imported.handoff.state==='started'||imported.handoff.state==='already_running'){setProductionStage('aligning');return;}
+        if(imported.handoff.state==='lyrics_required'){setProductionStage('failed');alert('Recording and master saved. Add canonical lyrics, then click Produce All 4 Masters.');return;}
+        if(imported.handoff.state==='retry_required'||imported.handoff.state==='review_required'){setProductionStage('failed');alert('Recording saved. Review the selected source and click Resume Imported Recording & Produce.');return;}
+        if(imported.handoff.state==='not_selected'){setProductionStage('idle');return;}
+      }
       let masterReady = !imported.needsMasterRender;
       if (imported.needsMasterRender) {
         if (fetchedFromSuno) setProductionStage('master');
@@ -1188,6 +1198,7 @@ export default function PipelineCockpitPage() {
   const hasMasterAudio = Boolean(draft.masterAudio?.filePath);
   // True while every enabled assembly segment points to a placeholder "reference tone" (URL-only import)
   const enabledSegments = (draft.assembly?.segments || []).filter((s: any) => s.enabled);
+  const canResumeImportedMaster = !hasMasterAudio && !draft.publishingTx?.youtubeVideoId && !['approved_for_publishing','published'].includes(draft.downstreamStatus?.approvalStatus||'') && enabledSegments.length===1 && enabledSegments[0].sourceVariantId===draft.activeVariantId && draft.variants?.[draft.activeVariantId]?.sourceType==='audio_upload';
   const onlyReferenceTone =
     enabledSegments.length > 0 &&
     enabledSegments.every((s: any) => draft.variants?.[s.sourceVariantId]?.sourceType === 'suno_url');
@@ -1682,6 +1693,8 @@ export default function PipelineCockpitPage() {
                     : 'Upload Audio Variant'}
                 </button>
 
+                <StudioRecoveryPanel draftId={draftId} onRefresh={()=>{void fetchDraft({silent:true});}} />
+                {canResumeImportedMaster && <div className="rounded-lg border border-amber-500/40 p-3 space-y-2"><p className="text-xs text-amber-200">Recording already saved. Resume production without fetching it again.</p><button type="button" disabled={uploadingVariant||autoAligning||productionRunning} onClick={()=>handleProduceAllMasters(false)} className="w-full rounded-lg bg-amber-500 px-3 py-2 text-xs font-semibold text-black disabled:opacity-50">Resume Imported Recording &amp; Produce</button></div>}
                 {productionStage !== 'idle' && (() => {
                   const syncValidation = validateDraftVocalSynchronization(draft);
                   const hasVerifiedTiming = Boolean(
@@ -2977,6 +2990,7 @@ export default function PipelineCockpitPage() {
                       </div>
                     </div>
 
+                    <CoverCopyPanel draftId={draftId} revision={draft?.video?.partA?.uploadedAt || draft?.video?.partA?.thumbnailPath || ""} />
                     {showCustomThumbStudio && (
                       <div className="p-3 rounded-lg border border-white/10 bg-black/30 space-y-2.5">
                         <div className="flex flex-wrap items-center gap-2">
@@ -3593,12 +3607,12 @@ export default function PipelineCockpitPage() {
                 <button
                   type="button"
                   onClick={() => handleProduceAllMasters(false)}
-                  disabled={renderingVideo || productionRunning || autoAligning || !hasMasterAudio}
+                  disabled={renderingVideo || productionRunning || autoAligning || uploadingVariant || (!hasMasterAudio && !canResumeImportedMaster)}
                   className="w-full py-3 rounded-xl border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 font-semibold text-xs transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                   title="Render any outdated masters across all 4 formats (skips masters that are already up to date)"
                 >
                   <Sparkles className="w-4 h-4" />
-                  {productionRunning ? 'Rendering All 4 Masters...' : 'Produce All 4 Masters (Smart Skip)'}
+                  {productionRunning ? 'Rendering All 4 Masters...' : canResumeImportedMaster ? 'Resume Imported Recording & Produce' : 'Produce All 4 Masters (Smart Skip)'}
                 </button>
               </div>
 
@@ -3767,7 +3781,7 @@ export default function PipelineCockpitPage() {
                     cmsReleaseId={draft.downstreamStatus?.cmsReleaseId || 'studio_' + draftId}
                     onLinked={fetchDraft}
                   />
-                  <SocialDistributionPanel draftId={draftId} youtubeVideoId={draft.publishingTx?.youtubeVideoId} />
+                  <SocialDistributionPanel draftId={draftId} youtubeVideoId={draft.publishingTx?.youtubeVideoId} title={draft.title} playhead={audioCurrentTime} onSeek={handleSeekAudio} onAudition={(start, end) => handlePlayPhrase(start, end, -1)} />
                   <Link
                     href={`/admin/cms-releases/${draft.downstreamStatus?.cmsReleaseId || ('studio_' + draftId)}`}
                     className="block text-center w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs uppercase tracking-wider transition-colors shadow-lg shadow-amber-400/10"

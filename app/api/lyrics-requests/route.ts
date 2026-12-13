@@ -61,7 +61,8 @@ export async function POST(request: NextRequest) {
       sourceUrl 
     } = body as any;
 
-    if (!releaseTitle || !languageName || !requesterEmail) {
+    const normalizedEmail = typeof requesterEmail === 'string' ? requesterEmail.trim().toLowerCase() : '';
+    if (!releaseTitle || !languageName || (notifyWhenPublished && !normalizedEmail)) {
       return NextResponse.json({ error: 'Release title, target language, and email are required' }, { status: 400 });
     }
 
@@ -70,10 +71,10 @@ export async function POST(request: NextRequest) {
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-    const isDuplicate = allRequests.some(r => 
+    const isDuplicate = Boolean(normalizedEmail) && allRequests.some(r => 
       (r.releaseId === releaseId || r.releaseSlug === releaseSlug || (youtubeId && r.youtubeId === youtubeId)) && 
       (r.languageName === languageName || r.languageCode === languageCode) && 
-      r.requesterEmail?.toLowerCase() === requesterEmail.toLowerCase() &&
+      r.requesterEmail?.toLowerCase() === normalizedEmail &&
       new Date(r.createdAt) > thirtyDaysAgo
     );
 
@@ -97,7 +98,7 @@ export async function POST(request: NextRequest) {
       languageName,
       requestType: 'lyrics_translation',
       requesterName: requesterName || user?.full_name || '',
-      requesterEmail: requesterEmail.toLowerCase() || user?.email || '',
+      requesterEmail: normalizedEmail || user?.email || '',
       userId: user?.id,
       status: 'submitted',
       priority: 'normal',

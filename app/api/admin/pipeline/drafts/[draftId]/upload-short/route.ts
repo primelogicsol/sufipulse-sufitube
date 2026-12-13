@@ -48,6 +48,9 @@ export async function POST(
   if (auth instanceof NextResponse) return auth;
 
   const { draftId } = await params;
+  if (pipelineDraftStorage.getDraft(draftId)) {
+    return NextResponse.json({ error: 'STUDIO_SHORTS_RELATED_VIDEO_LINK_NOT_CERTIFIED' }, { status: 409 });
+  }
   const searchParams = request.nextUrl.searchParams;
   const asset = searchParams.get('asset');
 

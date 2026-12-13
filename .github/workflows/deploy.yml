@@ -295,6 +295,18 @@ jobs:
                     fs.copyFileSync(sp, path.join(dstDir, exact));
                   }
                 }
+                const artSrc = path.join(srcDir, "release-artwork");
+                const artDst = path.join(dstDir, "release-artwork");
+                if (fs.existsSync(artSrc)) {
+                  fs.mkdirSync(artDst, { recursive: true });
+                  for (const fn of fs.readdirSync(artSrc)) {
+                    const sfp = path.join(artSrc, fn);
+                    const dfp = path.join(artDst, fn);
+                    if (!fs.existsSync(dfp) && fs.statSync(sfp).isFile()) {
+                      fs.copyFileSync(sfp, dfp);
+                    }
+                  }
+                }
                 const mergeArrayByKey = (name, keyFn) => {
                   const sp = path.join(srcDir, name);
                   const dp = path.join(dstDir, name);

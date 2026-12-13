@@ -84,6 +84,7 @@ COPY --from=builder --chown=node:node /app/.data/youtube-studio-geography.json .
 COPY --from=builder --chown=node:node /app/.data/atlas_entities.json ./.data/atlas_entities.json
 COPY --from=builder --chown=node:node /app/.data/atlas_relationships.json ./.data/atlas_relationships.json
 COPY --from=builder --chown=node:node /app/.data/registries.json ./.data/registries.json
+COPY --from=builder --chown=node:node /app/.data/release-artwork ./.data/release-artwork
 
 # Switch to non-root user
 USER node

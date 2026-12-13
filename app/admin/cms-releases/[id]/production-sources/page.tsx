@@ -122,7 +122,7 @@ export default function ProductionSourcesPage() {
     try {
       setLoading(true);
       const [releaseRes, assemblyRes, connRes] = await Promise.all([
-        fetch(`/api/admin/releases/${encodeURIComponent(releaseId)}`, { cache: 'no-store' }),
+        fetch(`/api/releases/${encodeURIComponent(releaseId)}`, { cache: 'no-store' }),
         fetch(`/api/admin/releases/${encodeURIComponent(releaseId)}/audio-assembly`, { cache: 'no-store' }),
         fetch('/api/admin/studio-settings/private-production', { cache: 'no-store' }),
       ]);

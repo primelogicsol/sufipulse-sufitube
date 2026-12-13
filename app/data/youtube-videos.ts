@@ -1493,22 +1493,6 @@ export const STATIC_YOUTUBE_VIDEOS = [
     "canonicalStatus": "verified"
   },
   {
-    "id": "RJeRdBuRto0",
-    "title": "Dr. Kumar Foundation USA Launch",
-    "canonicalTitle": "Dr. Kumar Foundation USA Launch",
-    "youtubeTitle": "SufiPulse Studio I Dr Kumar Foundation USA is live!",
-    "subtitle": "Institutional Global Announcement",
-    "description": "",
-    "thumbnailUrl": "https://i.ytimg.com/vi/RJeRdBuRto0/maxresdefault_live.jpg",
-    "publishedDate": "2026-02-20",
-    "durationSeconds": 0,
-    "durationFormatted": "0:00",
-    "views": 0,
-    "source": "youtube",
-    "governanceOrigin": "native_governed",
-    "canonicalStatus": "verified"
-  },
-  {
     "id": "1iSM-HieULM",
     "title": "Thori Si Toh Lift Kar De",
     "canonicalTitle": "Thori Si Toh Lift Kar De",

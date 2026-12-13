@@ -65,17 +65,42 @@ export default function InstitutionalCollaboration() {
         setError(null);
 
         try {
+            // The API contract (partnershipSchema) requires `proposal_details` and `website`.
+            // Combine every narrative field so nothing the institution wrote is lost.
+            const proposalDetails = [
+                formData.proposal_description.trim(),
+                formData.proposed_timeline.trim() && `Proposed timeline: ${formData.proposed_timeline.trim()}`,
+                formData.resources_offered.trim() && `Resources offered: ${formData.resources_offered.trim()}`,
+                formData.partnership_goals.trim() && `Partnership goals: ${formData.partnership_goals.trim()}`,
+                formData.role_title.trim() && `Contact role: ${formData.role_title.trim()}`,
+                formData.organization_type.trim() && `Organization type: ${formData.organization_type.trim()}`,
+            ].filter(Boolean).join('\n\n').slice(0, 5000);
+
+            if (proposalDetails.length < 50) {
+                throw new Error('Please describe your proposal in at least 50 characters.');
+            }
+
             const res = await fetch('/api/partnerships', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     ...formData,
                     proposal_type: formData.partnership_type,
+                    proposal_details: proposalDetails,
+                    website: (() => {
+                        const w = formData.organization_website.trim();
+                        return w && !/^https?:\/\//i.test(w) ? `https://${w}` : w;
+                    })(),
                 }),
             });
             if (!res.ok) {
                 const err = await res.json().catch(() => ({}));
-                throw new Error(err.error || 'Failed to submit proposal.');
+                const firstDetail = Array.isArray(err?.error?.details) ? err.error.details[0]?.message : undefined;
+                throw new Error(
+                    firstDetail ||
+                    (typeof err?.error === 'string' ? err.error : err?.error?.message) ||
+                    'Failed to submit proposal.'
+                );
             }
 
             setSubmitted(true);

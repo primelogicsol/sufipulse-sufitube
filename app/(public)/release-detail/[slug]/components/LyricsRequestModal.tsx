@@ -71,9 +71,9 @@ export function LyricsRequestModal({
           youtubeId,
           languageName,
           languageCode,
-          requesterName: name,
-          requesterEmail: email,
-          note,
+          requesterName: name.trim() || undefined,
+          requesterEmail: email.trim() || undefined,
+          note: note.trim() || undefined,
           notifyWhenPublished,
           source: 'public_release_detail',
           sourceUrl: window.location.href
@@ -83,7 +83,13 @@ export function LyricsRequestModal({
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || data.error || 'Failed to submit request');
+        const firstDetail = Array.isArray(data?.error?.details) ? data.error.details[0]?.message : undefined;
+        throw new Error(
+          firstDetail ||
+          data.message ||
+          (typeof data.error === 'string' ? data.error : data.error?.message) ||
+          'Failed to submit request'
+        );
       }
 
       setSuccessMsg(data.message);
@@ -164,7 +170,7 @@ export function LyricsRequestModal({
                   </select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {/* Name */}
                   <div>
                     <label className="block text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1.5">

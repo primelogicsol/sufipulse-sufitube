@@ -94,7 +94,8 @@ export const googleLogin = () => {
 export const verifyEmail = (email: string, otp: string) => {
     return apiFetch(`${API_URL}/auth/verify-email`, {
         method: 'POST',
-        body: JSON.stringify({ email, otp })
+        // The verify-email route multiplexes verify | forgot | reset and requires an explicit action.
+        body: JSON.stringify({ action: 'verify', email, otp })
     });
 };
 

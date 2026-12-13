@@ -42,7 +42,7 @@ const EMPTY: Omit<WriterProfile, 'id'> = {
 };
 
 export default function WriterProfilePage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -54,11 +54,12 @@ export default function WriterProfilePage() {
   const [saveMsg, setSaveMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
+    if (authLoading) return; // wait for the session to be restored before redirecting
     if (!user) { router.push('/login'); return; }
     if (!hasRoleAccess(user as any, 'writer')) { router.push('/'); return; }
     setNotifications(getUserNotifications(user.id).map(n => ({ ...n, notification_type: n.event })));
     loadProfile();
-  }, [user]);
+  }, [user, authLoading]);
 
   const loadProfile = async () => {
     setLoading(true);

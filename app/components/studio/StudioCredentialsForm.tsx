@@ -212,7 +212,7 @@ export default function StudioCredentialsForm({
               <input 
                 type="text" 
                 value={formData.studio_name}
-                onChange={e => setFormData({...formData, studio_name: DOMPurify.sanitize(e.target.value)})}
+                onChange={e => { const v = DOMPurify.sanitize(e.target.value); setFormData(prev => ({ ...prev, studio_name: v })); }}
                 className="elite-input w-full"
                 placeholder="Professional Studio Name"
               />
@@ -222,7 +222,7 @@ export default function StudioCredentialsForm({
               <input 
                 type="text" 
                 value={formData.primary_contact_name}
-                onChange={e => setFormData({...formData, primary_contact_name: DOMPurify.sanitize(e.target.value)})}
+                onChange={e => { const v = DOMPurify.sanitize(e.target.value); setFormData(prev => ({ ...prev, primary_contact_name: v })); }}
                 className="elite-input w-full"
                 placeholder="Manager / Lead Engineer"
               />
@@ -232,7 +232,7 @@ export default function StudioCredentialsForm({
               <input 
                 type="email" 
                 value={formData.email}
-                onChange={e => setFormData({...formData, email: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, email: v })); }}
                 className="elite-input w-full"
                 placeholder="Registry contact email"
               />
@@ -242,17 +242,17 @@ export default function StudioCredentialsForm({
               <input 
                 type="tel" 
                 value={formData.phone}
-                onChange={e => setFormData({...formData, phone: DOMPurify.sanitize(e.target.value)})}
+                onChange={e => { const v = DOMPurify.sanitize(e.target.value); setFormData(prev => ({ ...prev, phone: v })); }}
                 className="elite-input w-full"
                 placeholder="+1 ..."
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label className="text-[10px] font-black uppercase tracking-widest text-neutral-500 ml-1">Country</label>
                 <select 
                   value={formData.country}
-                  onChange={e => setFormData({...formData, country: e.target.value})}
+                  onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, country: v })); }}
                   className="elite-input w-full"
                 >
                   <option value="">Select</option>
@@ -269,7 +269,7 @@ export default function StudioCredentialsForm({
                 <input 
                   type="text" 
                   value={formData.city}
-                  onChange={e => setFormData({...formData, city: DOMPurify.sanitize(e.target.value)})}
+                  onChange={e => { const v = DOMPurify.sanitize(e.target.value); setFormData(prev => ({ ...prev, city: v })); }}
                   className="elite-input w-full"
                 />
               </div>
@@ -293,7 +293,7 @@ export default function StudioCredentialsForm({
               <label className="text-[10px] font-black uppercase tracking-widest text-neutral-500 ml-1">Primary Equipment Overview</label>
               <textarea 
                 value={formData.equipment_overview}
-                onChange={e => setFormData({...formData, equipment_overview: DOMPurify.sanitize(e.target.value)})}
+                onChange={e => { const v = DOMPurify.sanitize(e.target.value); setFormData(prev => ({ ...prev, equipment_overview: v })); }}
                 className="elite-input w-full h-40 p-4 text-sm leading-relaxed"
                 placeholder="Microphones, Pre-amps, Interface, Monitors, DAW system..."
               />
@@ -358,7 +358,7 @@ export default function StudioCredentialsForm({
               <label className="text-[10px] font-black uppercase tracking-widest text-neutral-500 ml-1">Years in Operation</label>
               <select 
                 value={formData.years_in_operation}
-                onChange={e => setFormData({...formData, years_in_operation: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, years_in_operation: v })); }}
                 className="elite-input w-full"
               >
                 <option value="">Select experience</option>
@@ -374,7 +374,7 @@ export default function StudioCredentialsForm({
               <input 
                 type="url" 
                 value={formData.previous_work_link}
-                onChange={e => setFormData({...formData, previous_work_link: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, previous_work_link: v })); }}
                 className="elite-input w-full"
                 placeholder="Portfolio or SoundCloud/YouTube link"
               />
@@ -399,21 +399,21 @@ export default function StudioCredentialsForm({
                 label="Centralized Review"
                 desc="I agree to operate under centralized review and final master validation by the SufiPulse Central Studio."
                 checked={formData.agree_centralized_validation === true}
-                onChange={v => setFormData({...formData, agree_centralized_validation: v ? true : null})}
+                onChange={v => setFormData(prev => ({ ...prev, agree_centralized_validation: v ? true : null }))}
               />
 
               <GovernanceCard 
                 label="Authorization Authority"
                 desc="I understand that mixing, mastering, and publication authorization remain under the centralized authority of SufiPulse."
                 checked={formData.agree_centralized_authorization === true}
-                onChange={v => setFormData({...formData, agree_centralized_authorization: v ? true : null})}
+                onChange={v => setFormData(prev => ({ ...prev, agree_centralized_authorization: v ? true : null }))}
               />
 
               <GovernanceCard 
                 label="Institutional Framework"
                 desc="I acknowledge that network studios operate within a documented production framework and restrict sessions to approved contributors."
                 checked={formData.accept_terms}
-                onChange={v => setFormData({...formData, accept_terms: v})}
+                onChange={v => setFormData(prev => ({ ...prev, accept_terms: v }))}
               />
             </div>
           </div>

@@ -10,6 +10,11 @@ import { probeAudioFile } from '@/server/services/audio-splicer';
 import { hasChangingVideoFrames } from '@/server/services/video-motion-validator';
 import { validateDraftVocalSynchronization, type MasterFormatKey } from '@/lib/hybrid-studio-integrity';
 import { computeDiskBackedIntegritySummary } from '@/server/services/hybrid-studio-disk-verifier';
+import { inspectNativeMediaSources } from '@/server/services/distribution-media-source';
+import {
+  buildStudioCmsMultilingualPayload,
+  doesTextMatchPrimaryLanguageScript,
+} from '@/server/services/studio-cms-handoff';
 
 export const dynamic = 'force-dynamic';
 
@@ -185,8 +190,22 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return NextResponse.json({ error: 'Dual-track lyric master subtitles are missing.' }, { status: 422 });
     }
     const prior = cmsServerStorage.getReleaseBySlug(draft.slug);
-    if (prior?.status === 'published') {
+    if (body.dryRun !== true && prior?.status === 'published') {
       return NextResponse.json({ error: 'Cannot overwrite an already-published CMS release.' }, { status: 409 });
+    }
+
+    // Verify all 4 native masters satisfy distribution upload proof so YouTube upload never fails post-approval
+    const nativeMedia = await inspectNativeMediaSources(draftId);
+    const unreadyNative = nativeMedia.native.filter((n) => !n.ready);
+    if (body.dryRun !== true && (!nativeMedia.artwork || !nativeMedia.cinematic || !nativeMedia.audioMatches || unreadyNative.length > 0)) {
+      const details = unreadyNative.map((n: any) => `${n.key} (${n.code || 'NOT_READY'})`).join(', ');
+      return NextResponse.json(
+        {
+          error: `Distribution native master proof is incomplete (${details || 'source media mismatch'}). Click "Produce All 4 Masters (Smart Skip)" to refresh outdated masters before approving.`,
+          code: 'DISTRIBUTION_NATIVE_MASTER_PROOF_REQUIRED',
+        },
+        { status: 422 }
+      );
     }
 
     // Non-destructive dry-run mode for permanent automated regression verification (HS-15 / HS-17)
@@ -203,12 +222,37 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       });
     }
     const now = new Date().toISOString();
+    const actor = (auth as any).email || (auth as any).id || 'admin';
     const releaseId = prior?.id || 'studio_' + draftId;
     const partAUrl = a?.filePath ? `/api/admin/pipeline/drafts/${draftId}/media?asset=thumbnail` : '';
     const songEndMs = Math.round(((selected.partASeconds || 0) + (selected.partBSeconds || 0)) * 1000);
     const registeredReleaseId = (prior?.publicCredits as any)?.rights?.registeredReleaseId ||
       (prior as any)?.releaseRights?.registeredReleaseId ||
       cmsServerStorage.getNextRegisteredReleaseId();
+    const studioMultilingual = buildStudioCmsMultilingualPayload(draft, selected, actor, now);
+
+    // Preserve genuinely valid editorially approved canonicalLyrics on re-approval,
+    // while automatically repairing any prior raw paste whose script did not match primaryLanguage.
+    const keepPriorCanonicalLyrics =
+      Boolean(prior?.canonicalLyrics?.text?.trim()) &&
+      doesTextMatchPrimaryLanguageScript(
+        prior!.canonicalLyrics!.text,
+        prior!.canonicalLyrics!.primaryLanguage || studioMultilingual.defaultLanguage
+      );
+    const hasPriorLyricsMap = Boolean(prior?.lyrics && Object.keys(prior.lyrics).length >= 4);
+    const hasPriorLyricsStructure = Boolean(
+      prior?.lyricsStructure &&
+        studioMultilingual.availableLanguages.every(
+          (code) => Array.isArray(prior.lyricsStructure?.[code]) && prior.lyricsStructure![code].length > 0
+        )
+    );
+    const hasPriorSubtitleCues = Boolean(
+      Array.isArray(prior?.subtitleCues) &&
+        prior.subtitleCues.length > 0 &&
+        studioMultilingual.availableLanguages.every(
+          (code) => prior.subtitleTranslations?.[code] && Object.keys(prior.subtitleTranslations[code]).length > 0
+        )
+    );
 
     const saved = cmsServerStorage.saveRelease({
       ...(prior || {}),
@@ -228,25 +272,33 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       format: 'video',
       source: 'studio_pipeline',
       contentReadinessState: 'editorial_ready',
-      availableLanguages: draft.availableLanguages,
-      defaultLanguage: draft.primaryLanguage,
+      availableLanguages: studioMultilingual.availableLanguages,
+      defaultLanguage: studioMultilingual.defaultLanguage,
       thumbnailUrl: prior?.thumbnailUrl || partAUrl,
       canonicalThumbnail: prior?.canonicalThumbnail || partAUrl,
-      canonicalLyrics: prior?.canonicalLyrics || {
-        text: draft.canonicalLyrics.text,
-        primaryLanguage: draft.primaryLanguage,
-        languages: draft.availableLanguages,
-        source: 'MANUAL',
-        status: 'APPROVED',
-        approvedAt: now,
-        approvedBy: (auth as any).email || (auth as any).id || 'admin',
+      canonicalLyrics: keepPriorCanonicalLyrics
+        ? {
+            ...prior!.canonicalLyrics!,
+            languages: studioMultilingual.availableLanguages,
+          }
+        : studioMultilingual.canonicalLyrics,
+      lyrics: (hasPriorLyricsMap ? prior!.lyrics : studioMultilingual.lyrics) as any,
+      lyricsStructure: hasPriorLyricsStructure ? prior!.lyricsStructure : studioMultilingual.lyricsStructure,
+      subtitlesAvailable: studioMultilingual.subtitlesAvailable,
+      subtitleLanguages: studioMultilingual.subtitleLanguages,
+      subtitleLanguageStatuses: {
+        ...studioMultilingual.subtitleLanguageStatuses,
+        ...(prior?.subtitleLanguageStatuses || {}),
       },
+      subtitleCues: hasPriorSubtitleCues ? prior!.subtitleCues : studioMultilingual.subtitleCues,
+      subtitleTranslations: hasPriorSubtitleCues ? prior!.subtitleTranslations : studioMultilingual.subtitleTranslations,
+      masterTimingVersion: prior?.masterTimingVersion || studioMultilingual.masterTimingVersion,
       videoStructure: {
         songEndMs,
         postSongStartMs: songEndMs,
         boundarySource: 'PRODUCTION_TIMELINE',
         boundaryVerifiedAt: now,
-        boundaryVerifiedBy: (auth as any).email || (auth as any).id || 'admin',
+        boundaryVerifiedBy: actor,
       },
       publicCredits: {
         ...(typeof prior?.publicCredits === 'object' ? prior.publicCredits : {}),

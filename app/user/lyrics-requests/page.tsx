@@ -31,15 +31,15 @@ interface UserLyricsRequest {
 }
 
 export default function MyLyricsRequestsPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [requests, setRequests] = useState<UserLyricsRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (user === null) router.push('/login');
-  }, [user, router]);
+    if (!authLoading && user === null) router.push('/login');
+  }, [user, authLoading, router]);
 
   const fetchMyRequests = async () => {
     setLoading(true);

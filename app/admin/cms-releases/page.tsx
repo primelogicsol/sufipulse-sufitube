@@ -601,7 +601,7 @@ export default function CMSReleasesPage() {
                   <div className="bg-neutral-900 border border-neutral-800 rounded-lg p-4 mb-4">
                     <h3 className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-3">YouTube Reconciliation</h3>
                     
-                    <div className="grid grid-cols-6 gap-4 mb-4 font-mono text-sm">
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-4 mb-4 font-mono text-sm">
                       <div className="flex flex-col">
                         <span className="text-neutral-500 text-xs">Fetched</span>
                         <span className="text-white text-lg">{youtubeCount}</span>

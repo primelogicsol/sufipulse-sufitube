@@ -6,10 +6,11 @@ import UserDashboard from '@/app/components/dashboard/UserDashboard';
 import { hasRoleAccess } from '@/app/lib/role-access';
 
 export default function StudioDashboardPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
+    if (authLoading) return; // wait for the session to be restored before redirecting
     if (!user) {
       router.push('/login');
       return;
@@ -17,7 +18,7 @@ export default function StudioDashboardPage() {
     if (!hasRoleAccess(user as any, 'studio')) {
       router.push('/');
     }
-  }, [user]);
+  }, [user, authLoading]);
 
   return <UserDashboard role="studio" />;
 }

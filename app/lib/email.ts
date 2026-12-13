@@ -970,8 +970,8 @@ const templates: Record<EmailTemplate, (data: any) => { subject: string; html: s
     html: `<p>Dear ${name}, your studio profile has been archived. Ref: ${referenceId}</p>`,
   }),
 
-  'inquiry-confirmation': ({ name, referenceId, category }: any) => ({
-    subject: 'SufiPulse Inquiry Received',
+  'inquiry-confirmation': ({ name, referenceId, category, trackingUrl }: any) => ({
+    subject: `SufiPulse Inquiry Received [${referenceId}]`,
     html: `
       <div style="font-family: 'Inter', -apple-system, sans-serif; max-width: 600px; margin: 0 auto; padding: 40px; background-color: #0F172A; color: #F8FAFC; border-radius: 12px; border: 1px solid rgba(200, 167, 94, 0.2);">
         <div style="margin-bottom: 32px;">
@@ -988,11 +988,18 @@ const templates: Record<EmailTemplate, (data: any) => { subject: string; html: s
           </div>
           <div>
             <p style="font-size: 12px; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 4px 0;">Classification</p>
-            <p style="font-size: 16px; font-weight: 600; margin: 0;">${category.replace('_', ' ').toUpperCase()}</p>
+            <p style="font-size: 16px; font-weight: 600; margin: 0;">${String(category || 'general_inquiry').replace(/_/g, ' ').toUpperCase()}</p>
           </div>
         </div>
+        ${trackingUrl ? `
+        <div style="margin-bottom: 28px; text-align: center;">
+          <a href="${trackingUrl}" style="display: inline-block; background-color: #C8A75E; color: #0F172A; font-weight: 700; font-size: 14px; padding: 12px 28px; border-radius: 8px; text-decoration: none;">
+            View &amp; Reply to Inquiry Thread
+          </a>
+        </div>
+        ` : ''}
         <p style="font-size: 14px; line-height: 1.6; color: #94A3B8; margin-bottom: 24px;">
-          Our relevant teams will review and coordinate a response based on the nature of your request. Expected response window for institutional inquiries is 3–5 business days.
+          Our relevant teams will review and coordinate a response based on the nature of your request. You can view responses and reply directly through your inquiry thread or SufiPulse account dashboard.
         </p>
         <div style="border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 24px;">
           <p style="font-size: 14px; margin: 0; color: #64748B;">Sincerely,</p>
@@ -1247,7 +1254,7 @@ export const sendPayoutStatusUpdateEmail = async (to: string, status: string, da
   await sendEmail({ to, subject, html });
 };
 
-export const sendInquiryConfirmationEmail = async (to: string, data: { name: string; referenceId: string; category: string }): Promise<void> => {
+export const sendInquiryConfirmationEmail = async (to: string, data: { name: string; referenceId: string; category: string; trackingUrl?: string }): Promise<void> => {
   const { subject, html } = templates['inquiry-confirmation'](data);
   await sendEmail({ to, subject, html });
 };

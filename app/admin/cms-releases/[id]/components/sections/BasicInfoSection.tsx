@@ -291,6 +291,30 @@ export function BasicInfoSection({
         <p className="text-xs" style={{color: 'var(--dash-text-muted)'}}>
           Public access on SufiPulse.com requires both <strong>Status = Published</strong> and <strong>Visibility = Public</strong>. Changing website visibility does not alter YouTube video privacy.
         </p>
+        {form.visibility === 'public' && form.status !== 'published' && (
+          <div className="p-3 rounded-lg border border-amber-500/40 bg-amber-950/30 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-200">
+            <span>
+              <strong>Visibility is set to Public,</strong> while <strong>CMS Workflow Status</strong> is still <strong>{form.status || 'draft'}</strong>. Click <strong>Publish Publicly on SufiPulse</strong> in the Release Status bar (or set Status to Published and Save) to make this release live on SufiPulse.com.
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                setForm((prev) => ({
+                  ...prev,
+                  status: 'published',
+                  visibility: 'public',
+                  contentReadinessState:
+                    !prev.contentReadinessState || prev.contentReadinessState === 'draft'
+                      ? 'web_published'
+                      : prev.contentReadinessState,
+                }))
+              }
+              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer whitespace-nowrap"
+            >
+              Set Status to Published
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

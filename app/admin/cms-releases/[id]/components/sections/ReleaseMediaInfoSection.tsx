@@ -84,7 +84,7 @@ export function ReleaseMediaInfoSection({ form, onInputChange, onFieldChange, fi
       </h2>
 
       <div className="space-y-4">
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium mb-1" style={{ color: 'var(--dash-text-primary)' }}>
               Duration (seconds)
@@ -113,7 +113,7 @@ export function ReleaseMediaInfoSection({ form, onInputChange, onFieldChange, fi
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium mb-1" style={{ color: 'var(--dash-text-primary)' }}>
               View Count
@@ -154,7 +154,7 @@ export function ReleaseMediaInfoSection({ form, onInputChange, onFieldChange, fi
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium mb-1" style={{ color: 'var(--dash-text-primary)' }}>
               Format

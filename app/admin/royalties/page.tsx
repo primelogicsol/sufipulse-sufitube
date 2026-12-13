@@ -749,7 +749,7 @@ export default function RoyaltiesPage() {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-8">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8">
                   <div>
                     <label className="block text-[10px] text-neutral-600 uppercase font-bold tracking-widest mb-2">Legal Account Holder</label>
                     <p className="text-base font-bold text-white">{selectedAccount.account_holder_name}</p>

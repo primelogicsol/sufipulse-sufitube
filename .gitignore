@@ -39,6 +39,8 @@ frontend.env
 !.data/atlas_entities.json
 !.data/atlas_relationships.json
 !.data/registries.json
+!.data/release-artwork/
+!.data/release-artwork/**
 
 .vscode/*
 !.vscode/extensions.json

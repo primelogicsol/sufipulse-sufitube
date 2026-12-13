@@ -35,27 +35,36 @@ function PartnerDashboardContent() {
   const [reporting, setReporting] = useState(false);
   const [reportSuccess, setReportSuccess] = useState(false);
 
+  const [partnerCode, setPartnerCode] = useState<string>('');
+
   useEffect(() => {
-    const id = partnerIdParam || localStorage.getItem('kpn_partner_id') || 'kpn_ecowatch_sgr';
-    fetch(`/api/admin/kashmir-reach?q=${id}`)
+    // Session = the partner's assigned code, verified by the public partner endpoint.
+    // No default partner: without a recognised code the portal shows "session expired".
+    const code = (partnerIdParam || localStorage.getItem('kpn_partner_code') || localStorage.getItem('kpn_partner_id') || '').trim();
+    if (!code) { setLoading(false); return; }
+    setPartnerCode(code);
+    fetch('/api/public/kpn-partner', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'login', code }),
+    })
       .then((res) => res.json())
       .then((data) => {
-        if (data.success && data.partners?.length > 0) {
-          const found = data.partners.find((p: any) => p.id === id || p.trackingCode === id) || data.partners[0];
-          setPartner(found);
-          loadKit(found.id, selectedRelease);
+        if (data.success && data.partner) {
+          setPartner(data.partner);
+          loadKit(code, selectedRelease);
         }
       })
       .catch((err) => console.error(err))
       .finally(() => setLoading(false));
   }, [partnerIdParam]);
 
-  const loadKit = async (partnerId: string, slug: string) => {
+  const loadKit = async (code: string, slug: string) => {
     try {
-      const res = await fetch('/api/admin/kashmir-reach/campaign', {
+      const res = await fetch('/api/public/kpn-partner', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ partnerId, releaseSlug: slug }),
+        body: JSON.stringify({ action: 'kit', code, releaseSlug: slug }),
       });
       const data = await res.json();
       if (data.success) {
@@ -69,7 +78,7 @@ function PartnerDashboardContent() {
   const handleReleaseChange = (slug: 'footprints-behind' | 'how-long-will-you-remain-silent') => {
     setSelectedRelease(slug);
     if (partner) {
-      loadKit(partner.id, slug);
+      loadKit(partnerCode, slug);
     }
   };
 
@@ -85,11 +94,12 @@ function PartnerDashboardContent() {
 
     setReporting(true);
     try {
-      const res = await fetch('/api/admin/kashmir-reach/report-url', {
+      const res = await fetch('/api/public/kpn-partner', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          partnerId: partner.id,
+          action: 'report',
+          code: partnerCode,
           releaseSlug: selectedRelease,
           channel: reportChannel,
           publishedUrl: reportUrl.trim(),

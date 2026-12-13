@@ -492,8 +492,38 @@ export default function EditReleasePage() {
                   <span className={form.status === "published" && form.visibility === "public"
                     ? "rounded border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-emerald-300"
                     : "rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-amber-300"}>
-                    {form.status === "published" && form.visibility === "public" ? "Published on SufiPulse" : "Not public on SufiPulse"}
+                    {form.status === "published" && form.visibility === "public"
+                      ? "Published on SufiPulse"
+                      : `Not public on SufiPulse (Status: ${form.status || 'draft'})`}
                   </span>
+                  <button
+                    type="button"
+                    disabled={statusActionLoading || saving || hasUnsavedChanges}
+                    onClick={() => void toggleWebPublishState()}
+                    title={
+                      hasUnsavedChanges
+                        ? "Save pending edits first before changing public status"
+                        : form.status === "published" && form.visibility === "public"
+                        ? "Unpublish and set private on SufiPulse"
+                        : "Publish live on SufiPulse.com"
+                    }
+                    className={`rounded px-2.5 py-1 text-xs font-semibold transition cursor-pointer disabled:opacity-50 ${
+                      form.status === "published" && form.visibility === "public"
+                        ? "border border-neutral-600 bg-neutral-800 text-neutral-200 hover:bg-neutral-700"
+                        : "bg-emerald-600 text-white hover:bg-emerald-500 shadow"
+                    }`}
+                  >
+                    {statusActionLoading
+                      ? "Updating..."
+                      : form.status === "published" && form.visibility === "public"
+                      ? "Set Private"
+                      : "Publish on SufiPulse"}
+                  </button>
+                  {form.status === "published" && form.visibility === "public" && form.slug && (
+                    <a href={"/release-detail/" + form.slug} target="_blank" rel="noreferrer" className="text-emerald-300 underline">
+                      View public page ↗
+                    </a>
+                  )}
                   {form.youtubeId && <a href={"https://www.youtube.com/watch?v=" + form.youtubeId} target="_blank" rel="noreferrer" className="text-sky-300 underline">YouTube video</a>}
                 </div>
               )}
@@ -704,9 +734,19 @@ export default function EditReleasePage() {
           <div id="canonical-lyrics-section">
             <CanonicalLyricsSection
               initialLyrics={form.canonicalLyrics}
+              languageTracks={form.lyrics}
+              lyricsStructure={form.lyricsStructure}
+              subtitleCues={form.subtitleCues}
+              subtitleTranslations={form.subtitleTranslations}
               isLocked={isStudioGoverned}
-              onUpdate={(canonicalLyrics) =>
-                setForm((prev) => ({ ...prev, canonicalLyrics }))
+              onUpdate={(canonicalLyrics, updatedLanguageTracks) =>
+                setForm((prev) => ({
+                  ...prev,
+                  canonicalLyrics: canonicalLyrics as any,
+                  ...(updatedLanguageTracks
+                    ? { lyrics: { ...(prev.lyrics || {}), ...updatedLanguageTracks } as any }
+                    : {}),
+                }))
               }
             />
           </div>
@@ -1265,18 +1305,75 @@ export default function EditReleasePage() {
 
           {/* Saved persistence and public publication are distinct verified states. */}
           {!isNew && !loading && Boolean(form.id) && (
-            <div role="status" aria-live="polite" className="mt-10 flex flex-wrap items-center gap-3 rounded-xl border border-white/15 bg-white/5 p-4">
-              <span className="text-xs font-semibold text-white/75">RELEASE STATUS</span>
-              <span className="rounded-lg border border-sky-500/40 px-3 py-2 text-sm font-semibold text-sky-300">Saved in CMS</span>
-              {hasUnsavedChanges && <span className="rounded-lg border border-amber-500/40 px-3 py-2 text-sm font-semibold text-amber-300" title="Fields changed in the editor but not saved">
-                Unsaved edits: {unsavedFieldNames.slice(0, 6).join(", ")}{unsavedFieldNames.length > 6 ? ` (+${unsavedFieldNames.length - 6} more)` : ""}
-              </span>}
-              <span className={form.status === "published" && form.visibility === "public" ? "rounded-lg border border-emerald-500/40 px-3 py-2 text-sm font-semibold text-emerald-300" : "rounded-lg border border-amber-500/40 px-3 py-2 text-sm font-semibold text-amber-300"}>
-                {form.status === "published" && form.visibility === "public" ? "Published on SufiPulse" : "Not publicly published on SufiPulse"}
-              </span>
-              {form.status === "published" && form.visibility === "public" && form.slug && (
-                <a href={"/release-detail/" + form.slug} target="_blank" rel="noreferrer" className="text-xs font-semibold text-sky-300 underline">View public release</a>
-              )}
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="cms-release-status-bar"
+              className="mt-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/15 bg-white/5 p-4"
+            >
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="text-xs font-semibold text-white/75">RELEASE STATUS</span>
+                <span className="rounded-lg border border-sky-500/40 px-3 py-2 text-sm font-semibold text-sky-300">
+                  {hasUnsavedChanges ? "Unsaved edits" : "Saved in CMS"}
+                </span>
+                {hasUnsavedChanges && (
+                  <span
+                    className="rounded-lg border border-amber-500/40 px-3 py-2 text-sm font-semibold text-amber-300"
+                    title="Fields changed in the editor but not saved"
+                  >
+                    Unsaved edits: {unsavedFieldNames.slice(0, 6).join(", ")}
+                    {unsavedFieldNames.length > 6 ? ` (+${unsavedFieldNames.length - 6} more)` : ""}
+                  </span>
+                )}
+                <span
+                  className={
+                    form.status === "published" && form.visibility === "public"
+                      ? "rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-300"
+                      : "rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-300"
+                  }
+                >
+                  {form.status === "published" && form.visibility === "public"
+                    ? "Published on SufiPulse"
+                    : `Not publicly published on SufiPulse (CMS Status: ${form.status || "draft"} · Visibility: ${form.visibility || "private"})`}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                {form.status === "published" && form.visibility === "public" && form.slug && (
+                  <a
+                    href={"/release-detail/" + form.slug}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="rounded-lg border border-sky-400/40 bg-sky-500/10 px-3.5 py-2 text-xs font-semibold text-sky-300 hover:bg-sky-500/20 transition"
+                  >
+                    View Public Release ↗
+                  </a>
+                )}
+                <button
+                  type="button"
+                  data-testid="cms-toggle-public-publish-btn"
+                  disabled={statusActionLoading || saving || hasUnsavedChanges}
+                  onClick={() => void toggleWebPublishState()}
+                  title={
+                    hasUnsavedChanges
+                      ? "Click Save Changes below first, then Publish Publicly on SufiPulse"
+                      : form.status === "published" && form.visibility === "public"
+                      ? "Unpublish from SufiPulse.com and set private"
+                      : "Publish this release publicly on SufiPulse.com (ensure the YouTube video is also set to Public/Unlisted in YouTube Studio)"
+                  }
+                  className={`rounded-lg px-4 py-2 text-sm font-semibold transition cursor-pointer disabled:opacity-50 ${
+                    form.status === "published" && form.visibility === "public"
+                      ? "border border-neutral-600 bg-neutral-800 text-neutral-200 hover:bg-neutral-700"
+                      : "bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-900/30"
+                  }`}
+                >
+                  {statusActionLoading
+                    ? "Updating..."
+                    : form.status === "published" && form.visibility === "public"
+                    ? "Set Private (Unpublish)"
+                    : "Publish Publicly on SufiPulse"}
+                </button>
+              </div>
             </div>
           )}
           {/* Submit */}

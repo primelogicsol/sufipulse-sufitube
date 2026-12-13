@@ -1,182 +1,38 @@
 "use client";
-
-import React, { useState } from 'react';
-import { Sparkles, Video, Download, RefreshCw, Send, Check, ExternalLink, Globe, MessageCircle } from 'lucide-react';
-
-const VIDEO = 'https://www.youtube.com/watch?v=wYFfuBS78ZI';
-const TITLE = 'Kashmir, How Long Will You Remain Silent?';
-const FACEBOOK = [
-  TITLE,
-  '',
-  "Kashmir lakes, rivers, forests and wetlands need informed action, not silence. This original Urdu Sufi environmental kalam challenges us to protect the creation entrusted to humanity.",
-  '',
-  'Watch the complete SufiPulse USA film: ' + VIDEO,
-  '',
-  'What environmental problem needs urgent action in your district?',
-  '#SufiPulseUSA #KashmirEnvironment #KabTakKhamosh #Kashmir',
-].join('\n');
-
-const INSTAGRAM = [
-  'KAB TAK KHAMOSH? | HOW LONG WILL YOU REMAIN SILENT?',
-  '',
-  "From Dal Lake and Wular to the Jhelum, Kashmir’s environment is calling for accountability. A Sufi kalam about our responsibility toward creation.",
-  '',
-  'Watch the complete film on YouTube @SufiPulse-USA (link in profile, when added).',
-  'What is the most urgent environmental concern in your district?',
-  '',
-  '#SufiPulseUSA #KashmirEnvironment #KabTakKhamosh #SufiMusic #Kashmir',
-].join('\n');
-
-export function SocialDistributionPanel({ draftId, youtubeVideoId }: { draftId: string; youtubeVideoId?: string }) {
-  const [notice, setNotice] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  const videoUrl = youtubeVideoId ? 'https://www.youtube.com/watch?v=' + youtubeVideoId : VIDEO;
-  const fbPost = FACEBOOK.replace(VIDEO, videoUrl);
-
-  const copy = async (value: string, name: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      setNotice(name + ' copied.');
-      setTimeout(() => setNotice(''), 2500);
-    } catch {
-      setNotice('Clipboard permission denied. Select and copy the text manually.');
-    }
-  };
-
-  const handleRegenerateCutdowns = async () => {
-    setLoading(true);
-    setNotice('');
-    try {
-      const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/viral-cutdowns`, {
-        method: 'POST',
-      });
-      if (res.ok) {
-        setNotice('All 3 vertical cutdowns regenerated successfully from master!');
-      } else {
-        const err = await res.json().catch(() => ({}));
-        setNotice(`Regeneration: ${err.error || 'Failed'}`);
-      }
-    } catch (e: any) {
-      setNotice(`Error: ${e.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const cutdowns = [
-    {
-      id: 'hook_15s',
-      name: '15s Opening Viral Hook',
-      target: 'WhatsApp Status / Stories',
-      desc: '2.5 MB • Atmospheric opening + vocal hook',
-      url: `/api/admin/pipeline/drafts/${draftId}/viral-cutdowns?asset=hook_15s`,
-    },
-    {
-      id: 'chorus_30s',
-      name: '30s High-Energy Chorus Drop',
-      target: 'Instagram Reels / Shorts',
-      desc: '7.2 MB • Main mukhda climax with burned captions',
-      url: `/api/admin/pipeline/drafts/${draftId}/viral-cutdowns?asset=chorus_30s`,
-    },
-    {
-      id: 'climax_45s',
-      name: '45s Dialogue Climax',
-      target: 'Telegram / Facebook Reels',
-      desc: '11.1 MB • Shayar vs. Rab interrogation',
-      url: `/api/admin/pipeline/drafts/${draftId}/viral-cutdowns?asset=climax_45s`,
-    },
-  ];
-
-  return (
-    <section className="space-y-4 rounded-xl border border-emerald-500/30 bg-neutral-900/90 p-4 shadow-xl">
-      <div className="flex items-center justify-between border-b border-white/10 pb-3">
-        <div>
-          <h4 className="font-bold text-sm text-white flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-emerald-400" />
-            Viral Short-Form Cutdowns & Kashmir Syndication
-          </h4>
-          <p className="text-xs text-white/70 mt-0.5">
-            Standard 9:16 vertical short-form reels (1080 × 1920) automatically generated with burned captions.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={handleRegenerateCutdowns}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600/30 hover:bg-emerald-600/50 border border-emerald-500/40 text-emerald-200 text-xs font-semibold rounded-lg transition-colors disabled:opacity-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          {loading ? 'Regenerating...' : 'Regenerate'}
-        </button>
-      </div>
-
-      {notice && (
-        <div className="p-2.5 rounded-lg bg-emerald-950/60 border border-emerald-500/30 text-xs text-emerald-300 font-medium">
-          {notice}
-        </div>
-      )}
-
-      {/* 3 Cutdowns */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-        {cutdowns.map((cut) => (
-          <div key={cut.id} className="rounded-lg border border-white/10 bg-black/40 p-3 space-y-2">
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 block w-fit">
-              {cut.target}
-            </span>
-            <div className="text-xs font-semibold text-white">{cut.name}</div>
-            <div className="text-[11px] text-neutral-400 font-mono">{cut.desc}</div>
-            <div className="pt-1 flex flex-col gap-1.5">
-              <a
-                href={cut.url}
-                download
-                className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs rounded transition-colors"
-              >
-                <Download className="w-3.5 h-3.5" /> Download MP4
-              </a>
-              <a
-                href={cut.url}
-                target="_blank"
-                rel="noreferrer"
-                className="text-center text-[11px] text-neutral-400 hover:text-white"
-              >
-                Preview Video
-              </a>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Social Platforms & Direct Links */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-        <div className="space-y-2 rounded-lg border border-white/10 bg-black/30 p-3">
-          <h5 className="text-xs font-semibold text-white flex items-center justify-between">
-            <span>Facebook Page & Reels</span>
-            <a href="https://www.facebook.com/profile.php?id=61591758150138" target="_blank" rel="noreferrer" className="text-blue-400 hover:underline text-[11px]">Open Page</a>
-          </h5>
-          <button
-            type="button"
-            className="w-full rounded bg-blue-600/80 hover:bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white"
-            onClick={() => copy(fbPost, 'Facebook caption')}
-          >
-            Copy Facebook Caption
-          </button>
-        </div>
-
-        <div className="space-y-2 rounded-lg border border-white/10 bg-black/30 p-3">
-          <h5 className="text-xs font-semibold text-white flex items-center justify-between">
-            <span>Instagram Reels</span>
-            <a href="https://www.instagram.com/sufipulseusa/" target="_blank" rel="noreferrer" className="text-fuchsia-400 hover:underline text-[11px]">Open Instagram</a>
-          </h5>
-          <button
-            type="button"
-            className="w-full rounded bg-fuchsia-700/80 hover:bg-fuchsia-700 px-3 py-1.5 text-xs font-semibold text-white"
-            onClick={() => copy(INSTAGRAM, 'Instagram caption')}
-          >
-            Copy Instagram Caption
-          </button>
-        </div>
-      </div>
-    </section>
-  );
+import React,{useEffect,useState,useRef} from 'react';
+import {validateClipRange,type ClipCandidate,type ClipRange,type ClipLine} from '@/lib/distribution-clip-selection';
+type Plan={source:string;version:string;duration:number;recommended:ClipCandidate[];overrides:ClipRange[];stale:boolean;videoId:string;lines:ClipLine[]};
+const fmt=(s:number)=>{const n=Math.round(s*1000);return String(Math.floor(n/60000)).padStart(2,'0')+':'+(n%60000/1000).toFixed(3).padStart(6,'0')};
+export function SocialDistributionPanel({draftId,youtubeVideoId,title,playhead,onSeek,onAudition}:{draftId:string;youtubeVideoId?:string;title?:string;playhead?:number;onSeek?:(t:number)=>void;onAudition?:(start:number,end:number)=>void}){
+ const [plan,setPlan]=useState<Plan|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(false),[saving,setSaving]=useState(false);
+ const [ranges,setRanges]=useState<ClipRange[]>([]),[start,setStart]=useState('0'),[end,setEnd]=useState('15'),[notice,setNotice]=useState('');
+ const requestRef=useRef(0),dirtyRef=useRef(false);
+ const url='/api/admin/pipeline/drafts/'+encodeURIComponent(draftId)+'/clip-plan';
+ async function refresh(){
+  if(dirtyRef.current){setNotice('Save or discard your pending selections before checking publication again.');return;}
+  const n=++requestRef.current;setLoading(true);setError('');
+  try{const res=await fetch(url,{cache:'no-store'});const data=await res.json();if(n!==requestRef.current)return;if(!res.ok){setPlan(null);setError(data.error||'CLIP_PLAN_UNAVAILABLE');return;}setPlan(data);if(!dirtyRef.current){setRanges(data.overrides);const p=data.recommended[0];setStart(String(p?.start||0));setEnd(String(p?.end||Math.min(15,data.duration)));}}
+  catch{if(n===requestRef.current){setPlan(null);setError('CLIP_PLAN_UNAVAILABLE');}}
+  finally{if(n===requestRef.current)setLoading(false);}
+ }
+ useEffect(()=>{dirtyRef.current=false;setPlan(null);setRanges([]);setNotice('');setError('');if(youtubeVideoId)void refresh();else setError('YOUTUBE_PUBLICATION_REQUIRED');return()=>{requestRef.current++;};},[draftId,youtubeVideoId]);
+ function selected(){if(!plan)throw new Error('CLIP_PLAN_UNAVAILABLE');return validateClipRange({start:start.trim()?Number(start):NaN,end:end.trim()?Number(end):NaN},plan.lines,plan.duration);}
+ function add(){try{const r=selected();if(ranges.length>=12)throw new Error('Maximum 12 editorial selections');if(ranges.some(x=>x.start===r.start&&x.end===r.end))throw new Error('Already selected');dirtyRef.current=true;setRanges([...ranges,r]);setNotice('Editorial selection added. Save to retain it.');}catch(e){setNotice(String(e instanceof Error?e.message:e));}}
+ async function save(){if(!plan||saving||loading)return;setSaving(true);setNotice('');try{const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source:plan.source,version:plan.version,ranges})});const data=await res.json();if(!res.ok)throw new Error(data.error||'SAVE_FAILED');dirtyRef.current=false;setPlan({...plan,version:data.version,overrides:data.ranges,stale:false});setRanges(data.ranges);setNotice('Saved. Empty editorial selections use automatic recommendations.');}catch(e){setNotice(String(e instanceof Error?e.message:e));}finally{setSaving(false);}}
+ const button='rounded border border-white/20 px-3 py-2 text-xs text-white hover:bg-white/10 disabled:opacity-50';
+ return <section className="space-y-4 rounded-xl border border-emerald-500/30 bg-neutral-900/90 p-4 text-white">
+ <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="font-bold text-sm">Social Media Clip Studio</h4><p className="text-xs text-white/70">{title||'Current release'} · Automatic by default</p></div><button type="button" className={button} onClick={()=>void refresh()} disabled={loading||saving}>{loading?'Verifying...':'Check publication'}</button></div>
+ {!plan?<p role="status" className="rounded bg-black/30 p-3 text-sm text-amber-200">{loading?'Checking official YouTube and website publication...':error==='YOUTUBE_PUBLICATION_REQUIRED'?'Waiting for original YouTube publication. No social clips will be distributed.':error||'Waiting for verification'}</p>:<>
+ <p className="text-xs text-emerald-300">Canonical video verified. Clip times refer to the song only, excluding the opening and promotional sections.</p>
+ {plan.stale&&<p className="text-xs text-amber-200">Previous selections belong to an older timeline. Review and save new selections.</p>}
+ <div className="grid gap-2 sm:grid-cols-2">{plan.recommended.map(p=><div key={p.id} className="rounded border border-white/10 p-3 space-y-2"><div className="text-xs font-semibold">{p.target}s target · {p.duration.toFixed(2)}s selected</div><p className="text-xs text-white/70">{fmt(p.start)} to {fmt(p.end)} · {p.reason}</p><p className="text-xs break-words">{p.firstLine} / {p.lastLine}</p><div className="flex flex-wrap gap-2"><button type="button" className={button} onClick={()=>{setStart(String(p.start));setEnd(String(p.end));onSeek?.(p.start);}}>Select range</button><button type="button" className={button} onClick={()=>onAudition?.(p.start,p.end)} disabled={!onAudition}>Listen</button></div></div>)}</div>
+ <div className="space-y-2 border-t border-white/10 pt-3"><h5 className="text-sm font-semibold">Optional editorial selection</h5><p className="text-xs text-white/70">Use the existing audio scrubber to mark a complete lyrical passage. Automatic recommendations require no selection.</p>
+ <div className="grid gap-2 sm:grid-cols-2">{([{label:'Start (seconds)',v:start,set:setStart},{label:'End (seconds)',v:end,set:setEnd}]).map(x=><label key={x.label} className="space-y-1 text-xs">{x.label}<input type="number" min={0} max={plan.duration} step="0.001" value={x.v} onChange={e=>x.set(e.target.value)} className="w-full rounded bg-black/40 border border-white/20 p-2"/><button type="button" className={button} disabled={!Number.isFinite(playhead)} onClick={()=>x.set(String(Math.round((playhead||0)*1000)/1000))}>Use current playhead</button></label>)}</div>
+ <div className="flex flex-wrap gap-2"><button type="button" className={button} onClick={()=>{try{const r=selected();onAudition?.(r.start,r.end);}catch(e){setNotice(String(e instanceof Error?e.message:e));}}} disabled={!onAudition}>Listen to selection</button><button type="button" className={button} onClick={add}>Add editorial clip</button></div>
+ {ranges.map((r,i)=><div key={r.start+':'+r.end} className="flex flex-wrap items-center justify-between gap-2 text-xs"><span>{fmt(r.start)} to {fmt(r.end)} · {(r.end-r.start).toFixed(2)}s</span><button type="button" className={button} onClick={()=>{dirtyRef.current=true;setRanges(ranges.filter((_,j)=>j!==i));}}>Remove</button></div>)}
+ <div className="flex flex-wrap gap-2"><button type="button" className={button} onClick={()=>{dirtyRef.current=true;setRanges([]);}}>Use automatic only</button><button type="button" className={button} onClick={()=>{dirtyRef.current=false;setRanges(plan.overrides);setNotice("Unsaved selections discarded");}}>Discard unsaved</button><button type="button" className={button} disabled={saving||loading} onClick={()=>void save()}>{saving?'Saving...':'Save editorial selections'}</button></div>
+ {notice&&<p role="status" className="text-xs text-amber-200">{notice}</p>}
+ </div></>}
+ <p className="text-xs text-white/60">Social clips start directly with the selected musical passage, without the five-second silent cover introduction. Responsive cover images are separate from video playback. Publication remains gated until the distribution adapters are certified.</p>
+ </section>;
 }

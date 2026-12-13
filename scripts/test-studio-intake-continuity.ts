@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {resumableRecording} from '../lib/studio-intake-continuity';
+import type {PipelineDraft} from '../server/types/pipeline-draft';
+const v={variantId:'v1',sourceType:'audio_upload',filePath:'recording.wav',sha256:'a'.repeat(64),durationSeconds:10};
+const fixture={activeVariantId:'v1',variants:{v1:v},assembly:{segments:[{enabled:true,sourceVariantId:'v1'}]},downstreamStatus:{approvalStatus:'draft'},masterAudio:null,publishingTx:null} as unknown as PipelineDraft;
+assert.equal(resumableRecording(fixture)?.variantId,'v1');
+assert.equal(resumableRecording(fixture,'wrong'),null);
+assert.equal(resumableRecording({...fixture,masterAudio:{} as any}),null);
+assert.equal(resumableRecording({...fixture,publishingTx:{youtubeVideoId:'AbCdEf12345'} as any}),null);
+assert.equal(resumableRecording({...fixture,downstreamStatus:{...fixture.downstreamStatus,approvalStatus:'approved_for_publishing'}}),null);
+assert.equal(resumableRecording({...fixture,assembly:{...fixture.assembly,segments:[]}}),null);
+assert.equal(resumableRecording({...fixture,assembly:{...fixture.assembly,segments:[...fixture.assembly.segments,...fixture.assembly.segments]}}),null);
+assert.equal(resumableRecording({...fixture,variants:{v1:{...fixture.variants.v1,sourceType:'suno_url'}}}),null);
+assert.equal(resumableRecording({...fixture,variants:{v1:{...fixture.variants.v1,sha256:'invalid'}}}),null);
+assert.equal(resumableRecording({...fixture,variants:{v1:{...fixture.variants.v1,durationSeconds:0}}}),null);
+console.log('PASSED 10 intake selection checks');

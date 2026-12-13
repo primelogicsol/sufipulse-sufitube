@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {capacityStatus,classifyCacheEntry,STORAGE_POLICY} from '../lib/distribution-storage-policy';
+import {inventoryDistributionStorage,cacheEntryAssessment} from '../server/services/distribution-storage-inventory';
+import {quarantineAbandonedPartial,restoreQuarantinedPartial} from '../server/services/distribution-storage-recovery';
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'sufipulse-storage-'));
+const drafts=path.join(root,'pipeline-drafts'),draftId='draft_123_abcd',draft=path.join(drafts,draftId),clips=path.join(draft,'distribution-assets','clips'),artwork=path.join(draft,'distribution-assets','artwork');
+const now=Date.now(),old=new Date(now-3*86400000),id='a'.repeat(64),name=id+'.'+crypto.randomUUID()+'.partial',target={draftId,kind:'clips' as const,name};
+let n=0;
+function test(name:string,f:()=>void){f();console.log('PASS '+name);n++;}
+function partial(dir:string,filename='clip.mp4',content='fixture'){fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,filename),content);fs.utimesSync(path.join(dir,filename),old,old);fs.utimesSync(dir,old,old);}
+const prev=process.env.SUFIPULSE_DISTRIBUTION_QUARANTINE_ENABLED;
+try{
+ fs.mkdirSync(artwork,{recursive:true});fs.mkdirSync(clips,{recursive:true});
+ fs.writeFileSync(path.join(draft,'original-master.mp4'),'protected-original');
+ fs.mkdirSync(path.join(root,'release-intelligence'));fs.writeFileSync(path.join(root,'release-intelligence','history.json'),'protected-statistics');
+ partial(path.join(clips,name));
+ partial(path.join(clips,'b'.repeat(64)));
+ const recent='c'.repeat(64)+'.'+crypto.randomUUID()+'.partial';fs.mkdirSync(path.join(clips,recent));fs.utimesSync(path.join(clips,recent),new Date(now-1000),new Date(now-1000));
+ const locked='d'.repeat(64)+'.'+crypto.randomUUID()+'.partial';partial(path.join(clips,locked));fs.writeFileSync(path.join(clips,'d'.repeat(64)+'.lock'),'active');
+ test('healthy capacity',()=>assert.equal(capacityStatus(300e9,1000e9),'healthy'));
+ test('warning at 20 percent or lower',()=>assert.equal(capacityStatus(164e9,999e9),'warning'));
+ test('critical at 10 percent or absolute threshold',()=>{assert.equal(capacityStatus(99e9,1000e9),'critical');assert.equal(capacityStatus(10e9,40e9),'critical');});
+ test('invalid capacity unknown',()=>assert.equal(capacityStatus(-1,100),'unavailable'));
+ test('read-only inventory includes original and historical categories',()=>{const r=inventoryDistributionStorage(drafts,now);assert.equal(r.drafts.length,1);assert.equal(r.quarantineCandidates,1);assert.equal(r.categories.find(x=>x.category==='release-intelligence')?.policy,'protected');assert.equal(r.automaticDeletionEnabled,false);});
+ test('completed derivative always protected',()=>assert.equal(cacheEntryAssessment(clips,'b'.repeat(64),now)?.status,'protected_completed_derivative'));
+ test('recent partial protected',()=>assert.equal(cacheEntryAssessment(clips,recent,now)?.status,'protected_recent_partial'));
+ test('unresolved renderer lock protected',()=>assert.equal(cacheEntryAssessment(clips,locked,now)?.status,'protected_active_or_unresolved_lock'));
+ test('future timestamp protected',()=>assert.equal(classifyCacheEntry({name,directory:true,unsafe:false,modifiedAt:now+1,now,locked:false}),'protected_invalid_timestamp'));
+ delete process.env.SUFIPULSE_DISTRIBUTION_QUARANTINE_ENABLED;
+ test('write disabled by default',()=>assert.throws(()=>quarantineAbandonedPartial(drafts,target,now),/QUARANTINE_DISABLED/));
+ process.env.SUFIPULSE_DISTRIBUTION_QUARANTINE_ENABLED='true';
+ test('path traversal rejected',()=>assert.throws(()=>quarantineAbandonedPartial(drafts,{...target,name:'../../original-master.mp4'},now),/INVALID_RECOVERY_TARGET/));
+ test('complete cache not eligible',()=>assert.throws(()=>quarantineAbandonedPartial(drafts,{...target,name:'b'.repeat(64)},now),/INVALID_RECOVERY_TARGET/));
+ test('lock blocks quarantine',()=>assert.throws(()=>quarantineAbandonedPartial(drafts,{...target,name:locked},now),/RECOVERY_NOT_ELIGIBLE/));
+ test('recent directory blocked',()=>assert.throws(()=>quarantineAbandonedPartial(drafts,{...target,name:recent},now),/RECOVERY_NOT_ELIGIBLE/));
+ const unknown='e'.repeat(64)+'.'+crypto.randomUUID()+'.partial';partial(path.join(clips,unknown),'original.wav');
+ test('unknown partial contents blocked',()=>assert.throws(()=>quarantineAbandonedPartial(drafts,{...target,name:unknown},now),/UNKNOWN_PARTIAL_CONTENT/));
+ const hard='f'.repeat(64)+'.'+crypto.randomUUID()+'.partial',hardDir=path.join(clips,hard);
+ fs.mkdirSync(hardDir);fs.linkSync(path.join(draft,'original-master.mp4'),path.join(hardDir,'clip.mp4'));fs.utimesSync(hardDir,old,old);
+ test('hard-linked original cannot be quarantined',()=>assert.throws(()=>quarantineAbandonedPartial(drafts,{...target,name:hard},now),/RECOVERY_NOT_ELIGIBLE/));
+ const q=quarantineAbandonedPartial(drafts,target,now);
+ const recovery=path.join(root,'distribution-quarantine',q.recordId);
+ test('only isolated abandoned partial moved',()=>{assert.equal(fs.existsSync(path.join(clips,name)),false);assert.equal(fs.readFileSync(path.join(recovery,'payload','clip.mp4'),'utf8'),'fixture');assert.ok(fs.existsSync(path.join(recovery,'manifest.json')));});
+ test('original production and analytics unchanged',()=>{assert.equal(fs.readFileSync(path.join(draft,'original-master.mp4'),'utf8'),'protected-original');assert.equal(fs.readFileSync(path.join(root,'release-intelligence','history.json'),'utf8'),'protected-statistics');});
+ const payload=path.join(recovery,'payload','clip.mp4');fs.writeFileSync(payload,'altered');
+ test('same-length corruption rejected by SHA',()=>assert.throws(()=>restoreQuarantinedPartial(drafts,q.recordId),/RECOVERY_PAYLOAD_MISMATCH/));
+ fs.writeFileSync(payload,'fixture');
+ test('restore refuses overwrite',()=>{fs.mkdirSync(path.join(clips,name));assert.throws(()=>restoreQuarantinedPartial(drafts,q.recordId),/RECOVERY_DESTINATION_EXISTS/);fs.rmdirSync(path.join(clips,name));});
+ test('recovery restores exact bytes and preserves journal',()=>{assert.equal(restoreQuarantinedPartial(drafts,q.recordId).restored,true);assert.equal(fs.readFileSync(path.join(clips,name,'clip.mp4'),'utf8'),'fixture');assert.ok(fs.existsSync(path.join(recovery,'manifest.json')));assert.ok(fs.existsSync(path.join(recovery,'restored.json')));});
+ test('original still protected after restoration',()=>assert.equal(fs.readFileSync(path.join(draft,'original-master.mp4'),'utf8'),'protected-original'));
+ console.log('PASSED '+n+' storage checks');
+}finally{if(prev===undefined)delete process.env.SUFIPULSE_DISTRIBUTION_QUARANTINE_ENABLED;else process.env.SUFIPULSE_DISTRIBUTION_QUARANTINE_ENABLED=prev;fs.rmSync(root,{recursive:true,force:true});}

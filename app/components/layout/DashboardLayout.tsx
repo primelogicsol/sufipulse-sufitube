@@ -93,6 +93,9 @@ const adminNavigation = [
     links: [
       { path: '/admin/pipeline', label: 'Hybrid Studio Pipeline (New Releases)', icon: Sparkles },
       { path: '/admin/production-queue', label: 'Studio Production Queue', icon: FileText },
+      { path: '/admin/distribution-queue', label: 'SUAAE Distribution Queue', icon: FileText },
+      { path: '/admin/release-intelligence', label: 'Unified Release Intelligence', icon: FileText },
+      { path: '/admin/distribution-storage', label: 'SUAAE Storage Intelligence', icon: FileText },
       { path: '/admin/studio-settings/private-production', label: 'Studio Audio Settings', icon: Settings },
       { path: '/admin/editorial/production-consideration', label: 'Production Consideration', icon: Activity },
       { path: '/admin/production-workflow', label: 'Production Workflow',     icon: Settings },
@@ -117,7 +120,7 @@ const adminNavigation = [
       { path: '/admin/google-ads',           label: 'Google Ads Campaigns',   icon: BarChart2 },
       { path: '/admin/partnerships',       label: 'Partnerships',            icon: Handshake },
       { path: '/admin/infrastructure',     label: 'Infrastructure Proposals', icon: Server },
-      { path: '/admin/contact-messages',   label: 'Contact Messages',         icon: Mail },
+      { path: '/admin/inquiries',          label: 'Inquiries & Messages',     icon: Mail },
       { path: '/admin/royalties',          label: 'Royalty Management',       icon: DollarSign },
     ],
   },
@@ -135,6 +138,7 @@ const writerNavigation = [
   {
     title: 'Account',
     links: [
+      { path: '/user/inquiries', label: 'Inquiries & Messages', icon: Mail },
       { path: '/user/profile', label: 'My Profile', icon: UserIcon },
       { path: '/user/royalties', label: 'Royalties & Stats', icon: DollarSign },
     ],
@@ -153,6 +157,7 @@ const vocalistNavigation = [
   {
     title: 'Account',
     links: [
+      { path: '/user/inquiries', label: 'Inquiries & Messages', icon: Mail },
       { path: '/user/profile', label: 'My Profile', icon: UserIcon },
       { path: '/user/royalties', label: 'Royalties & Stats', icon: DollarSign },
     ],
@@ -171,6 +176,7 @@ const producerNavigation = [
   {
     title: 'Account',
     links: [
+      { path: '/user/inquiries', label: 'Inquiries & Messages', icon: Mail },
       { path: '/user/profile', label: 'My Profile', icon: UserIcon },
       { path: '/user/royalties', label: 'Royalties & Stats', icon: DollarSign },
     ],
@@ -187,6 +193,7 @@ const literaryNavigation = [
   {
     title: 'Account',
     links: [
+      { path: '/user/inquiries', label: 'Inquiries & Messages', icon: Mail },
       { path: '/user/profile', label: 'My Profile', icon: UserIcon },
       { path: '/user/royalties', label: 'Royalties & Stats', icon: DollarSign },
     ],
@@ -203,6 +210,7 @@ const studioNavigation = [
   {
     title: 'Account',
     links: [
+      { path: '/user/inquiries', label: 'Inquiries & Messages', icon: Mail },
       { path: '/user/profile', label: 'My Profile', icon: UserIcon },
       { path: '/user/royalties', label: 'Royalties & Stats', icon: DollarSign },
     ],

@@ -8,6 +8,7 @@ import {
 import { renderMasterWav } from '@/server/services/audio-splicer';
 import { reconcileMasterTimestamps } from '@/server/services/timestamp-reconciler';
 import { runProductionChain, isProductionRunning } from '@/server/services/production-runner';
+import {tryBeginMasterHandoff,endMasterHandoff} from '@/server/services/studio-intake-continuity';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,8 +19,9 @@ export async function POST(
   const auth = await requireAdmin(request);
   if (auth instanceof NextResponse) return auth;
 
+  const { draftId } = await params;
+  if(!tryBeginMasterHandoff(draftId))return NextResponse.json({error:'Master preparation already running. Refresh the draft to resume.',code:'MASTER_HANDOFF_BUSY'},{status:409});
   try {
-    const { draftId } = await params;
     const body = await request.json().catch(() => null);
     const draft = pipelineDraftStorage.getDraft(draftId);
     if (!draft) return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
@@ -138,5 +140,5 @@ export async function POST(
     });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
-  }
+  }finally{endMasterHandoff(draftId);}
 }

@@ -630,7 +630,7 @@ export default function AdminGoogleAdsPage() {
                                     placeholder="e.g. US, UK, South Asia - Spiritual/Sufi enthusiasts"
                                   />
                                 </div>
-                                <div className="grid grid-cols-2 gap-3">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                   <div>
                                     <label className="block text-[10px] text-neutral-500 font-bold uppercase mb-1.5">Proposed Budget ($)</label>
                                     <input 

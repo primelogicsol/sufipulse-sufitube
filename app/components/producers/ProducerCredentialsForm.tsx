@@ -249,7 +249,7 @@ export function ProducerCredentialsForm({
               <input 
                 type="text" 
                 value={formData.full_name}
-                onChange={e => setFormData({...formData, full_name: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, full_name: v })); }}
                 className="elite-input w-full"
                 placeholder="Required for registry"
               />
@@ -259,7 +259,7 @@ export function ProducerCredentialsForm({
               <input 
                 type="text" 
                 value={formData.professional_name}
-                onChange={e => setFormData({...formData, professional_name: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, professional_name: v })); }}
                 className="elite-input w-full"
                 placeholder="Your producer or studio alias"
               />
@@ -269,18 +269,18 @@ export function ProducerCredentialsForm({
               <input 
                 type="email" 
                 value={formData.email}
-                onChange={e => setFormData({...formData, email: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, email: v })); }}
                 className="elite-input w-full"
                 placeholder="Intake notifications will be sent here"
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label className="text-[10px] font-black uppercase tracking-widest text-neutral-500 ml-1">Country</label>
                 <input 
                   type="text" 
                   value={formData.country}
-                  onChange={e => setFormData({...formData, country: e.target.value})}
+                  onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, country: v })); }}
                   className="elite-input w-full"
                 />
               </div>
@@ -289,7 +289,7 @@ export function ProducerCredentialsForm({
                 <input 
                   type="text" 
                   value={formData.city}
-                  onChange={e => setFormData({...formData, city: e.target.value})}
+                  onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, city: v })); }}
                   className="elite-input w-full"
                 />
               </div>
@@ -298,7 +298,7 @@ export function ProducerCredentialsForm({
               <label className="text-[10px] font-black uppercase tracking-widest text-neutral-500 ml-1">Production Experience</label>
               <select 
                 value={formData.years_experience}
-                onChange={e => setFormData({...formData, years_experience: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, years_experience: v })); }}
                 className="elite-input w-full appearance-none"
               >
                 <option value="">Select duration...</option>
@@ -334,9 +334,8 @@ export function ProducerCredentialsForm({
                 {PRODUCTION_FOCUS_TAXONOMY.map(focus => {
                   const isActive = formData.primary_production_focus.includes(focus);
                   return (
-                    <div
+                    <label
                       key={focus}
-                      onClick={() => handleFocusToggle(focus)}
                       className={`flex items-center justify-start text-left px-6 py-5 rounded-xl border transition-all duration-500 cursor-pointer bg-black/30 border-white/10 hover:border-white/20 ${
                         isActive 
                           ? '!bg-amber-400/10 !border-amber-400/30' 
@@ -346,13 +345,13 @@ export function ProducerCredentialsForm({
                       <input 
                         type="checkbox"
                         checked={isActive}
-                        readOnly
-                        className="h-5 w-5 shrink-0 accent-amber-400 pointer-events-none"
+                        onChange={() => handleFocusToggle(focus)}
+                        className="h-5 w-5 shrink-0 accent-amber-400"
                       />
-                      <span className={`ml-4 text-left text-sm font-semibold uppercase tracking-[0.18em] transition-colors pointer-events-none ${isActive ? 'text-amber-400' : 'text-white/75'}`}>
+                      <span className={`ml-4 text-left text-sm font-semibold uppercase tracking-[0.18em] transition-colors ${isActive ? 'text-amber-400' : 'text-white/75'}`}>
                         {focus}
                       </span>
-                    </div>
+                    </label>
                   );
                 })}
               </div>
@@ -366,7 +365,7 @@ export function ProducerCredentialsForm({
                 <input 
                   type="text"
                   value={formData.primary_tools}
-                  onChange={e => setFormData({...formData, primary_tools: e.target.value})}
+                  onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, primary_tools: v })); }}
                   placeholder="Logic Pro, Ableton Live, Pro Tools, etc."
                   className="w-full rounded-2xl bg-black/40 border border-white/10 pl-16 pr-6 py-5 text-white placeholder:text-white/45 focus:border-amber-400 focus:outline-none transition-all"
                 />
@@ -378,7 +377,7 @@ export function ProducerCredentialsForm({
               <label className="text-[10px] font-black uppercase tracking-widest text-neutral-600 ml-1">Musical Background & Philosophy</label>
               <textarea 
                 value={formData.musical_background}
-                onChange={e => setFormData({...formData, musical_background: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, musical_background: v })); }}
                 className="elite-input w-full h-32 p-4 text-sm leading-relaxed"
                 placeholder="Briefly describe your musical journey, training, and production philosophy..."
               />
@@ -418,7 +417,7 @@ export function ProducerCredentialsForm({
                   type="url" 
                   required
                   value={formData.portfolio_link}
-                  onChange={e => setFormData({...formData, portfolio_link: e.target.value})}
+                  onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, portfolio_link: v })); }}
                   className="w-full rounded-2xl bg-black/40 border border-white/10 pl-16 pr-6 py-5 text-white placeholder:text-white/45 focus:border-amber-400 focus:outline-none transition-all"
                   placeholder="https://..."
                 />
@@ -429,14 +428,14 @@ export function ProducerCredentialsForm({
               <label className="text-[11px] font-black uppercase tracking-widest text-neutral-400">Professional Context</label>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <button
-                  onClick={() => setFormData({...formData, worked_structured_production: true})}
+                  onClick={() => setFormData(prev => ({ ...prev, worked_structured_production: true }))}
                   className={`p-4 rounded-xl border text-left transition-all ${formData.worked_structured_production === true ? 'bg-amber-400/10 border-amber-400/30' : 'bg-neutral-900/40 border-white/10 text-neutral-500'}`}
                 >
                   <p className="text-[10px] font-black uppercase tracking-widest mb-1">Structured Production</p>
                   <p className="text-xs font-bold text-white">Yes, I have experience in governed vocal production pipelines.</p>
                 </button>
                 <button
-                  onClick={() => setFormData({...formData, worked_structured_production: false})}
+                  onClick={() => setFormData(prev => ({ ...prev, worked_structured_production: false }))}
                   className={`p-4 rounded-xl border text-left transition-all ${formData.worked_structured_production === false ? 'bg-amber-400/10 border-amber-400/30' : 'bg-neutral-900/40 border-white/10 text-neutral-500'}`}
                 >
                   <p className="text-[10px] font-black uppercase tracking-widest mb-1">Structured Production</p>
@@ -464,21 +463,21 @@ export function ProducerCredentialsForm({
                 label="Defined Production Sequence"
                 desc="I acknowledge that producers operate within a specific institutional sequence (Kalam Approval → Vocalist Assignment → Production) and agree to follow this framework."
                 checked={formData.willing_defined_sequence === true}
-                onChange={v => setFormData({...formData, willing_defined_sequence: v})}
+                onChange={v => setFormData(prev => ({ ...prev, willing_defined_sequence: v }))}
               />
 
               <GovernanceCard 
                 label="Centralized Engineering Oversight"
                 desc="I understand that final mixing, mastering, and technical registry authorization remain under centralized SufiPulse oversight to ensure master-grade standards."
                 checked={formData.acknowledge_centralized_control}
-                onChange={v => setFormData({...formData, acknowledge_centralized_control: v})}
+                onChange={v => setFormData(prev => ({ ...prev, acknowledge_centralized_control: v }))}
               />
 
               <GovernanceCard 
                 label="Institutional Governance"
                 desc="I acknowledge that admission to the Ahl-e-Naghma registry does not constitute a commitment for recording or publication, and SufiPulse maintains absolute institutional discretion."
                 checked={formData.accept_framework}
-                onChange={v => setFormData({...formData, accept_framework: v})}
+                onChange={v => setFormData(prev => ({ ...prev, accept_framework: v }))}
               />
             </div>
 
@@ -820,7 +819,7 @@ export function ProducerCredentialsForm({
           <div className="space-y-6">
             <div>
               <p className="text-[10px] font-black text-white uppercase tracking-widest mb-3">If Approved:</p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {OUTCOMES[0].benefits?.map(b => (
                   <div key={b} className="flex items-center gap-2">
                     <div className="w-1 h-1 rounded-full bg-emerald-500" />

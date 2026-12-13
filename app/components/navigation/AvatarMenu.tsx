@@ -47,6 +47,7 @@ export function AvatarMenu() {
                 <p className="text-xs text-neutral-400 truncate">{user.email}</p>
               </div>
               <Link href="/user/profile" className="block px-4 py-2 text-neutral-300 hover:bg-white/5 text-sm" onClick={() => setIsOpen(false)}>Profile</Link>
+              <Link href="/user/inquiries" className="block px-4 py-2 text-neutral-300 hover:bg-white/5 text-sm" onClick={() => setIsOpen(false)}>Messages</Link>
               <button
                 onClick={handleLogout}
                 className="flex items-center gap-3 px-4 py-2 text-red-400 hover:bg-red-400/10 w-full text-left text-sm"

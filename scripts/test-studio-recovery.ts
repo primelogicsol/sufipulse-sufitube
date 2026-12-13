@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {planStudioRecovery} from '../lib/studio-recovery';
+import {observeWorkerLock} from '../server/services/studio-worker-observation';
+import type {PipelineDraft} from '../server/types/pipeline-draft';
+const d={activeVariantId:'v',variants:{v:{variantId:'v',sourceType:'audio_upload',filePath:'x',sha256:'a'.repeat(64),durationSeconds:3}},assembly:{segments:[{enabled:true,sourceVariantId:'v'}]},downstreamStatus:{approvalStatus:'draft'},storageRevision:2,masterAudio:{filePath:'x'},canonicalLyrics:{text:'lyrics'},productionStatus:{state:'running',stage:'align'},publishingTx:null} as unknown as PipelineDraft;
+const f={workers:[] as ('absent'|'live'|'dead'|'unknown')[],masterPresent:true,mastersReady:false};
+assert.equal(planStudioRecovery(d,f).code,'INTERRUPTED');
+assert.equal(planStudioRecovery(d,{...f,workers:['live']}).retry,false);
+assert.equal(planStudioRecovery(d,{...f,workers:['unknown']}).retry,false);
+assert.equal(planStudioRecovery(d,{...f,masterPresent:false}).code,'MASTER_MISSING');
+assert.equal(planStudioRecovery({...d,masterAudio:null},f).code,'RECORDING_SAVED');
+assert.equal(planStudioRecovery({...d,masterAudio:null,variants:{}},f).code,'IMPORT_REQUIRED');
+assert.equal(planStudioRecovery({...d,canonicalLyrics:{...d.canonicalLyrics,text:''}},f).code,'LYRICS_REQUIRED');
+assert.equal(planStudioRecovery({...d,productionStatus:{state:'cancelled',stage:'failed'}},f).retry,false);
+assert.equal(planStudioRecovery({...d,downstreamStatus:{...d.downstreamStatus,approvalStatus:'approved_for_publishing'}},f).retry,false);
+assert.equal(planStudioRecovery({...d,publishingTx:{status:'FAILED'} as any},f).retry,false);
+assert.equal(planStudioRecovery({...d,productionStatus:{state:'done',stage:'complete'}},{...f,mastersReady:true}).code,'MASTERS_READY');
+assert.equal(planStudioRecovery({...d,productionStatus:{state:'failed',stage:'failed'}},f).code,'RETRY_REQUIRED');
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'studio-recovery-'));
+try{const p=path.join(root,'lock');assert.equal(observeWorkerLock(p),'absent');fs.writeFileSync(p,JSON.stringify({pid:process.pid}));const old=new Date(Date.now()-86400000);fs.utimesSync(p,old,old);assert.equal(observeWorkerLock(p),'live');fs.writeFileSync(p,'bad');assert.equal(observeWorkerLock(p),'unknown');assert.equal(fs.readFileSync(p,'utf8'),'bad');}finally{fs.rmSync(root,{recursive:true,force:true});}
+console.log('PASSED 16 recovery planning and nonmutating lock checks');

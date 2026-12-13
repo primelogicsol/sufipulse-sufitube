@@ -488,7 +488,7 @@ export function ReleasePremiereSection({ form, setForm }: { form: any, setForm: 
                   className="p-4 bg-neutral-900 rounded border border-neutral-800 space-y-4"
                 >
                   <div className="flex items-start justify-between">
-                    <div className="flex-1 grid grid-cols-2 gap-4">
+                    <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="text-xs text-neutral-500 block mb-1">Asset Type</label>
                         <select 

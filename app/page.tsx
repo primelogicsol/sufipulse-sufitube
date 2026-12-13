@@ -1,4 +1,5 @@
-﻿import type { Metadata } from 'next';
+import { GlobalConsumptionSection } from '@/app/components/releases/VerifiedConsumption';
+import type { Metadata } from 'next';
 import { Layout } from './components/layout/Layout';
 import { literaryArticles } from './data/literary-articles';
 import { getBestReleaseDate, resolveFlagshipRelease, resolvePremiereReleases, resolveRegistryHighlights, resolveRecentRegistryEntries, isPremiereRoomRelease } from '@/lib/release-utils';
@@ -19,8 +20,34 @@ import { PremiereRoomHomeSection } from './components/home/PremiereRoomHomeSecti
 import { HomeMusicDiscoveryStrip } from './components/home/HomeMusicDiscoveryStrip';
 import { HomeGlobalReachSection } from './components/home/HomeGlobalReachSection';
 import { globalReachGrowthEngine } from '@/lib/global-reach-growth-engine';
+import { analyticsStorage } from '@/lib/analytics-storage';
 import { youtubeAnalyticsService } from '@/lib/youtube-analytics-service';
-import { syncYouTubeReachReports } from '@/lib/youtube-reach-reports';
+import { getReachSummary, syncYouTubeReachReports } from '@/lib/youtube-reach-reports';
+
+const BG_ANALYTICS_REFRESH_INTERVAL_MS = 30 * 60 * 1000;
+let lastBgAnalyticsRefreshMs = 0;
+let bgAnalyticsRefreshInFlight = false;
+
+function triggerBackgroundAnalyticsRefresh() {
+  const now = Date.now();
+  if (bgAnalyticsRefreshInFlight || now - lastBgAnalyticsRefreshMs < BG_ANALYTICS_REFRESH_INTERVAL_MS) {
+    return;
+  }
+  bgAnalyticsRefreshInFlight = true;
+  lastBgAnalyticsRefreshMs = now;
+  Promise.allSettled([
+    youtubeAnalyticsService.getLifetimeGlobalReachAnalytics(false),
+    syncYouTubeReachReports(false),
+  ]).finally(() => {
+    bgAnalyticsRefreshInFlight = false;
+  });
+}
+
+function slimText(value: unknown, maxChars = 240): string {
+  if (typeof value !== 'string' || !value) return '';
+  const clean = value.replace(/\s+/g, ' ').trim();
+  return clean.length > maxChars ? `${clean.slice(0, maxChars).trimEnd()}…` : clean;
+}
 
 export const metadata: Metadata = {
   title: {
@@ -78,22 +105,23 @@ export default async function Home() {
     geographies: 53,
   };
   try {
-    const [analytics, reach] = await Promise.all([
-      youtubeAnalyticsService.getLifetimeGlobalReachAnalytics(false),
-      syncYouTubeReachReports(false),
-    ]);
+    // Read persisted verified snapshots synchronously (< 1ms) so homepage HTML never blocks on external Google APIs.
+    const snapshot = analyticsStorage.getSnapshot();
+    const reachSummary = getReachSummary();
     const liveImpressions =
-      reach.verifiedLifetimeImpressions ??
-      analytics.lifetimeSnapshot.performance.impressions ??
+      reachSummary.verifiedLifetimeImpressions ??
+      snapshot?.lifetimeSnapshot?.performance?.impressions ??
       994300;
     verifiedMetrics = {
       impressions: liveImpressions || 994300,
-      views: analytics.lifetimeSnapshot.performance.views || 160611,
-      watchHours: analytics.lifetimeSnapshot.performance.watchTimeHours || 10410,
-      geographies: analytics.lifetimeSnapshot.geographies.totalCountries || 53,
+      views: snapshot?.lifetimeSnapshot?.performance?.views || 160611,
+      watchHours: snapshot?.lifetimeSnapshot?.performance?.watchTimeHours || 10410,
+      geographies: snapshot?.lifetimeSnapshot?.geographies?.totalCountries || 53,
     };
+    // Refresh YouTube Analytics asynchronously in the background (stale-while-revalidate).
+    triggerBackgroundAnalyticsRefresh();
   } catch {
-    // Preserve verified snapshot fallback if YouTube Analytics service is temporarily unavailable
+    // Preserve verified snapshot fallback if analytics storage is temporarily unavailable
   }
   const reachIndex = globalReachGrowthEngine.getPublicPayload(verifiedMetrics);
 
@@ -147,13 +175,70 @@ export default async function Home() {
   const finalViewCount = (!isNaN(parsedViews) && parsedViews > 0) ? parsedViews : undefined;
 
   const flagshipRelease = rawFlagship ? {
-    ...rawFlagship,
+    id: rawFlagship.id,
+    slug: rawFlagship.slug || rawFlagship.youtubeId || rawFlagship.id,
+    title: rawFlagship.title,
+    canonicalTitle: rawFlagship.canonicalTitle || rawFlagship.title,
+    youtubeId: rawFlagship.youtubeId || rawFlagship.youtube_video_id || rawFlagship.videoId || '',
+    canonicalThumbnail: rawFlagship.canonicalThumbnail,
+    thumbnailUrl: rawFlagship.thumbnailUrl || rawFlagship.thumbnail,
+    durationSeconds: rawFlagship.durationSeconds,
+    durationFormatted: rawFlagship.durationFormatted,
+    govType: rawFlagship.governanceOrigin || rawFlagship.govType,
+    publishedDate: rawFlagship.publishedAt || rawFlagship.releaseDate || rawFlagship.createdAt,
+    format: rawFlagship.format,
+    description: slimText(rawFlagship.description, 260),
     writer: resolveContributorPublicName(rawFlagship.writer, rawFlagship.writer),
     vocalist: resolveContributorPublicName(rawFlagship.vocalist, rawFlagship.vocalist),
     viewCount: finalViewCount
   } : null;
 
-  const premiereReleases = resolvePremiereReleases(safeRawReleases);
+  const premiereReleases = resolvePremiereReleases(safeRawReleases).map((p: any) => ({
+    id: p.id,
+    slug: p.slug,
+    title: p.title,
+    canonicalTitle: p.canonicalTitle || p.title,
+    youtubeId: p.youtubeId || '',
+    youtubeUrl: p.youtubeUrl || '',
+    premiereOrder: p.premiereOrder,
+    premiereStatus: p.premiereStatus,
+    releaseLifecycle: p.releaseLifecycle,
+    premiereVisibility: p.premiereVisibility,
+    premiereDateTba: p.premiereDateTba,
+    premiereDate: p.premiereDate,
+    officialReleaseAt: p.officialReleaseAt,
+    premiereThumbnail: p.premiereThumbnail,
+    premiereMobileThumbnail: p.premiereMobileThumbnail,
+    canonicalThumbnail: p.canonicalThumbnail,
+    thumbnailUrl: p.thumbnailUrl,
+    premiereDescription: slimText(p.premiereDescription || p.description, 320),
+    description: slimText(p.description, 260),
+    premiereCtaLabel: p.premiereCtaLabel,
+    notifyEnabled: p.notifyEnabled,
+    premiumTeaserAvailable: p.premiumTeaserAvailable,
+    preReleaseAssets: Array.isArray(p.preReleaseAssets) ? p.preReleaseAssets : undefined,
+    studioProduction: p.studioProduction?.videoMasterPath ? { videoMasterPath: true } : undefined,
+    commentaryAvailable: p.commentaryAvailable,
+    commentary: Boolean(
+      p.commentary ||
+      p.editorial_note ||
+      p.editorialNote ||
+      (Array.isArray(p.publicCommentary) && p.publicCommentary.some((c: any) => c.isPublished !== false && typeof c.content === 'string' && c.content.trim().length > 0))
+    ) ? 'available' : '',
+    lyricsTranslationsAvailable: p.lyricsTranslationsAvailable,
+    canonicalLyrics: (
+      (p.lyrics && Object.keys(p.lyrics).length > 0) ||
+      (p.lyricsStructures && p.lyricsStructures.length > 0) ||
+      (p.canonicalLyrics && typeof p.canonicalLyrics.text === 'string' && p.canonicalLyrics.text.trim().length > 0)
+    ) ? { text: 'available' } : undefined,
+    creditsNotesAvailable: p.creditsNotesAvailable,
+    credits: Boolean(
+      p.credits ||
+      (p.publicCredits && Object.values(p.publicCredits).some((sec: any) => sec && typeof sec === 'object' && Object.values(sec).some((val) => typeof val === 'string' && val.trim().length > 0)))
+    ) ? 'available' : '',
+    writer: typeof p.writer === 'string' ? resolveContributorPublicName(p.writer, p.writer) : (p.writer?.name || p.writer?.public_name || ''),
+    vocalist: typeof p.vocalist === 'string' ? resolveContributorPublicName(p.vocalist, p.vocalist) : (p.vocalist?.name || p.vocalist?.public_name || ''),
+  }));
   const registryHighlights = resolveRegistryHighlights(safeRawReleases, 5);
   const recentRegistryEntries = resolveRecentRegistryEntries(safeRawReleases, 8);
 
@@ -175,7 +260,7 @@ export default async function Home() {
       title: r.title,
       slug: r.slug || videoId,
       published_at: getBestReleaseDate(r),
-      description: r.description,
+      description: slimText(r.description, 220),
       artwork_url: r.thumbnail || r.thumbnail_url || r.thumbnailUrl || (videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : ''),
       youtube_video_id: videoId,
     };
@@ -197,7 +282,7 @@ export default async function Home() {
     vocalist: typeof r.vocalist === 'string' ? resolveContributorPublicName(r.vocalist, r.vocalist) : (r.vocalist?.name || r.vocalist?.public_name || ''),
     tags: Array.isArray(r.tags) ? r.tags : [],
     themes: Array.isArray(r.themes) ? r.themes : [],
-    description: r.description,
+    description: slimText(r.description, 180),
   }));
 
   return (
@@ -217,6 +302,7 @@ export default async function Home() {
       />
 
       <HomeGlobalReachSection reachIndex={reachIndex} />
+      <GlobalConsumptionSection />
 
       <GovernanceSection />
       

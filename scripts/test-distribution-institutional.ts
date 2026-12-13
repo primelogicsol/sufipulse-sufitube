@@ -1,0 +1,42 @@
+﻿import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {suggestInstitutions,projectInstitutionalRelease,validateEditorialDecisions,type EditorialDecision,type ReleaseFacts} from '../lib/distribution-institutional';
+import {persistInstitutionalRecord,institutionalFeed,type InstitutionalRecord} from '../server/services/distribution-institutional';
+import type {Gate} from '../lib/distribution-publication-gate';
+const now=Date.parse('2026-12-12T06:00:00Z'),id='fixture',videoId='AbCdEf12345',art='/api/public/release-artwork/song/'+'a'.repeat(64)+'.jpg';
+const r:ReleaseFacts={id,slug:'song',title:'Song',youtubeId:videoId,status:'published',visibility:'public',publishedAt:new Date(now).toISOString(),thumbnailUrl:art,canonicalThumbnail:art,themes:[' Consciousness ','scientific inquiry'],sufiConcepts:['perception']};
+const proof:Gate={ready:true,videoId,youtubeUrl:'https://www.youtube.com/watch?v='+videoId,releaseUrl:'https://sufipulse.com/release-detail/song',youtubePublishedAt:r.publishedAt,websitePublished:true};
+const decisions:EditorialDecision[]=[{institution:'sufi_science_center',disposition:'include',reason:'Relevant to consciousness',summary:'A poetic reflection on perception.'},{institution:'dr_kumar_foundation',disposition:'not_applicable',reason:'No specific heritage focus'},{institution:'interfaith_peace_bridge',disposition:'not_applicable',reason:'No interfaith focus'}];
+const card=projectInstitutionalRelease(r,proof,'sufi_science_center',decisions[0].summary!);
+const record:InstitutionalRecord={version:1,releaseId:id,videoId,productionFingerprint:'b'.repeat(64),decisions:validateEditorialDecisions(decisions),cards:[card],approvedAt:now+1000};
+let n=0;function test(name:string,f:()=>void){f();n++;console.log('PASS '+name)}
+test('science theme matches only science institution',()=>{const a=suggestInstitutions(r);assert.equal(a[0].matched.length,3);assert.equal(a[1].matched.length,0);assert.equal(a[2].matched.length,0)});
+test('acknowledgments do not drive thematic recommendations',()=>assert.equal(suggestInstitutions({themes:[],sufiConcepts:[],description:'Kashmiri Sufism, peace, consciousness'} as any).flatMap(x=>x.matched).length,0));
+test('heritage and peace can match independently',()=>{const a=suggestInstitutions({themes:['faqeeri','religious harmony']});assert.equal(a[1].matched.length,1);assert.equal(a[2].matched.length,1)});
+test('suggestions never imply auto approval',()=>assert.ok(suggestInstitutions(r).every(x=>!x.automaticPublication)));
+test('all three explicit decisions required',()=>assert.throws(()=>validateEditorialDecisions(decisions.slice(0,2)),/DECISION_REQUIRED/));
+test('duplicate destination rejected',()=>assert.throws(()=>validateEditorialDecisions([decisions[0],decisions[0],decisions[2]]),/DECISION_REQUIRED/));
+test('missing reason rejected',()=>assert.throws(()=>validateEditorialDecisions([{...decisions[0],reason:''},...decisions.slice(1)]),/DECISION_REQUIRED/));
+test('markup rejected in approved summary',()=>assert.throws(()=>validateEditorialDecisions([{...decisions[0],summary:'<script>'},...decisions.slice(1)]),/DECISION_REQUIRED/));
+test('card contains reference URLs only',()=>{assert.equal(card.youtubeUrl,proof.youtubeUrl);assert.equal(card.embedUrl,'https://www.youtube-nocookie.com/embed/'+videoId);assert.equal(card.mediaStorage,'references_only');assert.equal(card.thumbnailUrl,'https://sufipulse.com'+art);assert.equal('audioUrl' in card,false);assert.equal('videoPath' in card,false)});
+test('private release rejected',()=>assert.throws(()=>projectInstitutionalRelease({...r,visibility:'private'},proof,'sufi_science_center','summary'),/PUBLICATION_REQUIRED/));
+test('historical release rejected',()=>assert.throws(()=>projectInstitutionalRelease(r,{...proof,youtubePublishedAt:'2026-12-11T00:00:00Z'},'sufi_science_center','summary'),/HISTORICAL/));
+test('wrong original ID rejected',()=>assert.throws(()=>projectInstitutionalRelease({...r,youtubeId:'Other123456'},proof,'sufi_science_center','summary'),/PUBLICATION_REQUIRED/));
+test('unapproved cover rejected',()=>assert.throws(()=>projectInstitutionalRelease({...r,thumbnailUrl:'https://example.com/x.jpg'},proof,'sufi_science_center','summary'),/ARTWORK/));
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'sufi-institutional-')),dir=path.join(root,'records');
+try{
+ test('empty feed does not create storage',()=>{assert.deepEqual(institutionalFeed('sufi_science_center',()=>r,dir),[]);assert.equal(fs.existsSync(dir),false)});
+ test('approved metadata stored only once',()=>{assert.equal(persistInstitutionalRecord(record,dir),'created');assert.equal(persistInstitutionalRecord({...record,approvedAt:now+2000},dir),'existing');assert.equal(fs.readdirSync(dir).length,1)});
+ test('correct institution receives exact card',()=>assert.deepEqual(institutionalFeed('sufi_science_center',()=>r,dir),[card]));
+ test('not applicable institutions get no card',()=>assert.deepEqual(institutionalFeed('dr_kumar_foundation',()=>r,dir),[]));
+ test('unpublished registry removes card',()=>assert.deepEqual(institutionalFeed('sufi_science_center',()=>({...r,status:'approved'}),dir),[]));
+ test('changed artwork removes card',()=>assert.deepEqual(institutionalFeed('sufi_science_center',()=>({...r,thumbnailUrl:'other'}),dir),[]));
+ test('changed video removes card',()=>assert.deepEqual(institutionalFeed('sufi_science_center',()=>({...r,youtubeId:'Other123456'}),dir),[]));
+ test('missing registry removes card',()=>assert.deepEqual(institutionalFeed('sufi_science_center',()=>null,dir),[]));
+ test('changed approval cannot overwrite prior record',()=>assert.throws(()=>persistInstitutionalRecord({...record,productionFingerprint:'d'.repeat(64)},dir),/REVISION_REVIEW_REQUIRED/));
+ const f=path.join(dir,fs.readdirSync(dir)[0]);const raw=JSON.parse(fs.readFileSync(f,'utf8'));raw.checksum='e'.repeat(64);fs.writeFileSync(f,JSON.stringify(raw));
+ test('corrupted receipt fails closed',()=>assert.throws(()=>institutionalFeed('sufi_science_center',()=>r,dir),/CORRUPT/));
+ console.log('PASSED '+n+' institutional checks');
+}finally{fs.rmSync(root,{recursive:true,force:true})}

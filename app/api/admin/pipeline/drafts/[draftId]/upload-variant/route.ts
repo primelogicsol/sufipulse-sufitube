@@ -19,6 +19,8 @@ import { ingestSunoBrowserAudio, isLocalSunoBrowserAvailable } from '@/server/in
 import type { VariantSource } from '@/server/types/pipeline-draft';
 
 import { parseDurationInput } from '@/server/services/duration-parser';
+import {resumeImportedRecording} from '@/server/services/studio-intake-continuity';
+import {resumableRecording} from '@/lib/studio-intake-continuity';
 
 export const dynamic = 'force-dynamic';
 
@@ -100,6 +102,11 @@ export async function POST(
           code: 'RIGHTS_CONFIRMATION_REQUIRED',
         }, { status: 403 });
       }
+      const pending=resumableRecording(draft);
+      if(pending?.sourceAssetId===sourceAssetId){
+        const handoff=await resumeImportedRecording(draftId,pending.variantId);
+        if(handoff.state!=='review_required')return NextResponse.json({success:true,reused:true,variant:pending,needsMasterRender:false,handoff,draft:pipelineDraftStorage.getDraft(draftId)||draft});
+      }
       const useProvider = isPrivateAudioStreamConfigured();
       if (!useProvider && !isLocalSunoBrowserAvailable()) {
         return NextResponse.json({
@@ -140,13 +147,12 @@ export async function POST(
             if (scraped.durationSeconds > 0 && (!userDuration || (userDuration < 30 && scraped.durationSeconds >= 30))) {
               durationSeconds = scraped.durationSeconds;
             }
-            if (scraped.title && (draft.title.startsWith('Suno Release') || draft.title.startsWith('Untitled'))) {
-              draft.title = scraped.title;
-            }
-            if (scraped.lyrics && (!draft.canonicalLyrics.text || draft.canonicalLyrics.text.trim().length === 0)) {
-              draft.canonicalLyrics.text = scraped.lyrics;
-            }
-            pipelineDraftStorage.saveDraft(draft);
+            pipelineDraftStorage.mutateDraftSync(draftId,latest=>{
+              const selected=latest.variants[latest.activeVariantId];
+              if(selected?.sourceType==='audio_upload'&&selected.sourceAssetId!==sourceAssetId)return;
+              if(scraped.title&&(latest.title.startsWith('Suno Release')||latest.title.startsWith('Untitled')))latest.title=scraped.title;
+              if(scraped.lyrics&&!latest.canonicalLyrics.text.trim())latest.canonicalLyrics.text=scraped.lyrics;
+            });
           }
         } catch (scrapeErr: any) {
           console.warn(`[upload-variant] Public Suno scrape notice: ${scrapeErr.message}`);
@@ -167,50 +173,44 @@ export async function POST(
         }, { status: 422 });
       }
       const sha256 = computeFileSha256(filePath);
-      // Re-import of the same song is idempotent.
-      const latestDraft = pipelineDraftStorage.getDraft(draftId) || draft;
-      const browserLyrics = (retrieved as { extractedLyrics?: string }).extractedLyrics;
-      if (browserLyrics && (!latestDraft.canonicalLyrics?.text || latestDraft.canonicalLyrics.text.trim().length === 0)) {
-        latestDraft.canonicalLyrics = {
-          ...(latestDraft.canonicalLyrics || { language: latestDraft.primaryLanguage || 'ur', status: 'DRAFT' }),
-          text: browserLyrics,
-        };
-        pipelineDraftStorage.saveDraft(latestDraft);
-      }
-      const duplicate = Object.values(latestDraft.variants).find(v =>
-        v.sha256 === sha256 && v.sourceType === 'audio_upload' && fs.existsSync(v.filePath));
-      if (duplicate) {
-        fs.rmSync(filePath, { force: true });
-        return NextResponse.json({ success: true, reused: true, variant: duplicate,
-          needsMasterRender: !latestDraft.masterAudio && latestDraft.activeVariantId === duplicate.variantId &&
-            latestDraft.assembly.segments.filter(segment => segment.enabled).length === 1 &&
-            latestDraft.assembly.segments.some(segment => segment.enabled && segment.sourceVariantId === duplicate.variantId),
-          draft: latestDraft,
-        });
-      }
+      // Register the genuine recording and selection atomically.
+      const browserLyrics = (retrieved as {extractedLyrics?:string}).extractedLyrics;
       const variant: VariantSource = {
-        variantId, label, sourceType: 'audio_upload',
-        sourceAssetId, sourceUrl: sunoUrl, fileName, filePath,
-        format: 'wav', durationSeconds: retrieved.durationSeconds,
-        sampleRate: retrieved.sampleRate, channels: retrieved.channels,
-        sha256, importedAt: new Date().toISOString(),
-        rawAlignment: alignmentPayload,
+        variantId,label,sourceType:'audio_upload',sourceAssetId,sourceUrl:sunoUrl,
+        fileName,filePath,format:'wav',durationSeconds:retrieved.durationSeconds,
+        sampleRate:retrieved.sampleRate,channels:retrieved.channels,sha256,
+        importedAt:new Date().toISOString(),rawAlignment:alignmentPayload,
       };
-      const updated = pipelineDraftStorage.addVariant(draftId, variant);
-      selectRecordingForReferenceAssembly(updated, variant);
-      if (updated.activeVariantId !== variant.variantId || !updated.assembly.segments.some(segment =>
-        segment.enabled && segment.sourceVariantId === variant.variantId)) {
-        return NextResponse.json({ success: true, variant, needsMasterRender: false, draft: updated });
-      }
-      updated.masterAudio = null;
-      updated.masterTimeline = null;
-      updated.downstreamStatus.timestampsValid = false;
-      updated.downstreamStatus.subtitlesValid = false;
-      updated.downstreamStatus.videoValid = false;
-      updated.downstreamStatus.approvalStatus = 'assembly_pending_review';
-      if (updated.video) { updated.video.status = 'PENDING'; updated.video.formats = {}; }
-      pipelineDraftStorage.saveDraft(updated);
-      return NextResponse.json({ success: true, variant, needsMasterRender: true, draft: updated });
+      const committed=pipelineDraftStorage.mutateDraftSync(draftId,latest=>{
+        const duplicate=Object.values(latest.variants).find(v=>{
+          try{return v.sourceType==='audio_upload'&&v.sourceAssetId===sourceAssetId&&v.sha256===sha256&&computeFileSha256(v.filePath)===sha256;}catch{return false;}
+        });
+        if(duplicate)return {recording:duplicate,reused:true};
+        latest.variants[variantId]=variant;
+        const selected=latest.variants[latest.activeVariantId];
+        if(browserLyrics&&!latest.canonicalLyrics.text.trim()&&(!selected||selected.sourceType==='suno_url'||selected.sourceAssetId===sourceAssetId))latest.canonicalLyrics.text=browserLyrics;
+        if(!latest.masterAudio&&!latest.publishingTx?.youtubeVideoId&&!['approved_for_publishing','published'].includes(latest.downstreamStatus.approvalStatus)){
+          const enabled=latest.assembly.segments.filter(s=>s.enabled);
+          if(!latest.assembly.segments.length){
+            latest.activeVariantId=variantId;
+            latest.assembly.segments=[{segmentId:'seg_recording_'+variantId,sourceVariantId:variantId,sourceInSeconds:0,sourceOutSeconds:variant.durationSeconds,destinationStartSeconds:0,transition:{type:'cut'},trackType:'full_mix',enabled:true}];
+            latest.assembly.updatedAt=new Date().toISOString();
+          }else if(enabled.length&&enabled.every(s=>latest.variants[s.sourceVariantId]?.sourceType==='suno_url'))selectRecordingForReferenceAssembly(latest,variant);
+          if(resumableRecording(latest,variantId)){
+            latest.masterTimeline=null;
+            latest.downstreamStatus.timestampsValid=false;
+            latest.downstreamStatus.subtitlesValid=false;
+            latest.downstreamStatus.videoValid=false;
+            latest.downstreamStatus.approvalStatus='assembly_pending_review';
+            if(latest.video){latest.video.status='PENDING';latest.video.formats={};}
+          }
+        }
+        return {recording:variant,reused:false};
+      });
+      const {recording,reused}=committed.result;
+      if(reused)fs.rmSync(filePath,{force:true});
+      const handoff=resumableRecording(committed.draft,recording.variantId)?await resumeImportedRecording(draftId,recording.variantId):{state:'not_selected'};
+      return NextResponse.json({success:true,variant:recording,reused,needsMasterRender:false,handoff,draft:pipelineDraftStorage.getDraft(draftId)||committed.draft});
 
     }
 

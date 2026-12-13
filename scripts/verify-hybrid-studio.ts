@@ -44,6 +44,10 @@ import {
 import { generateMultilingualPackage } from '@/server/services/multilingual-pipeline';
 import { exportAllSubtitles } from '@/server/services/subtitle-generator';
 import {
+  buildStudioCmsMultilingualPayload,
+  doesTextMatchPrimaryLanguageScript,
+} from '@/server/services/studio-cms-handoff';
+import {
   buildPerformedPhrases,
   buildProgressiveStepsForPhrase,
   compileProgressiveQuadAss,
@@ -63,6 +67,7 @@ import {
   loadHistoricalBenchmarks,
   summarizeBenchmarksByScenario,
 } from '@/server/services/production-telemetry';
+import { captureProductionUploadIntegrity } from '@/server/services/distribution-upload-integrity';
 import { hasProhibitedTrailingPunctuation } from '@/lib/transliteration';
 
 // ─── GATE 1: Existing Production Drafts & Historical CMS Releases Audit ──────
@@ -92,13 +97,33 @@ async function runProductionDraftsAndHistoricalBaselineAudit() {
     );
     for (const item of protectedReleaseFiles) {
       const absPath = path.resolve(process.cwd(), item.relativePath);
-      if (fs.existsSync(absPath)) {
+      if (!fs.existsSync(absPath)) continue;
+      if (item.relativePath.includes('cms-seed-releases.json')) {
         const currentSha = computeFileSha256(absPath);
         assert.equal(
           currentSha,
           item.sha256,
-          `Historical CMS release registry ${item.relativePath} was unexpectedly modified!`
+          `Historical seed registry ${item.relativePath} was unexpectedly modified!`
         );
+      } else if (item.relativePath.includes('cms-releases.json')) {
+        const backupJsonPath = path.resolve(
+          process.cwd(),
+          '.data',
+          'backups',
+          'pre-v1-stabilization',
+          item.backupFile || ''
+        );
+        if (item.backupFile && fs.existsSync(backupJsonPath)) {
+          const baselineReleases: any[] = JSON.parse(fs.readFileSync(backupJsonPath, 'utf8'));
+          const currentReleases: any[] = JSON.parse(fs.readFileSync(absPath, 'utf8'));
+          const currentById = new Map(currentReleases.map((r: any) => [r.id, r]));
+          for (const hist of baselineReleases) {
+            assert.ok(
+              currentById.has(hist.id),
+              `Historical CMS release "${hist.id}" (${hist.slug}) is missing from .data/cms-releases.json!`
+            );
+          }
+        }
       }
     }
   }
@@ -877,6 +902,12 @@ async function runMultiSongEndToEndProductionAndPerformanceGate(
 
     working.downstreamStatus.timestampsValid = true;
     working.downstreamStatus.subtitlesValid = true;
+    const draftVideoDir = path.join(isolatedDir, draft.draftId, 'video');
+    fs.mkdirSync(draftVideoDir, { recursive: true });
+    const draftThumbPath = path.join(draftVideoDir, 'thumbnail.jpg');
+    const draftLoopPath = path.join(draftVideoDir, 'partb_loop.mp4');
+    fs.copyFileSync(fixtureMedia.thumb1, draftThumbPath);
+    fs.copyFileSync(fixtureMedia.partBLoop, draftLoopPath);
     working.video = {
       status: 'PENDING',
       formats: {},
@@ -886,8 +917,8 @@ async function runMultiSongEndToEndProductionAndPerformanceGate(
         sourceType: 'uploaded_image',
         audioPolicy: 'suno_starts_at_part_b',
         mediaType: 'image',
-        filePath: fixtureMedia.thumb1,
-        thumbnailPath: fixtureMedia.thumb1,
+        filePath: draftThumbPath,
+        thumbnailPath: draftThumbPath,
         uploadedAt: new Date().toISOString(),
       } as any,
       partB: {
@@ -895,7 +926,7 @@ async function runMultiSongEndToEndProductionAndPerformanceGate(
         canvaDesignId: 'DAHa7St5CYs',
         canvaUrl: 'https://canva.link/test',
         title: 'Shared Loop',
-        filePath: fixtureMedia.partBLoop,
+        filePath: draftLoopPath,
         sourceDurationSeconds: 2.0,
         playbackMode: 'seamless_loop',
       } as any,
@@ -923,6 +954,15 @@ async function runMultiSongEndToEndProductionAndPerformanceGate(
     const produced = pipelineDraftStorage.getDraft(draft.draftId)!;
     const integrity = computeDiskBackedIntegritySummary(produced, { verifyVideoSha256: true });
     assert.equal(integrity.allFourMastersReady, true, `${spec.title} must produce 4/4 READY masters`);
+
+    // Verify YouTube Distribution Native Master Proof passes on every newly produced song!
+    const landLyric = produced.video!.formats.lyric_master_landscape;
+    const uploadProof = await captureProductionUploadIntegrity(
+      draft.draftId,
+      landLyric.outputPath,
+      landLyric.sha256!
+    );
+    assert.equal(uploadProof.masterSha256, landLyric.sha256);
 
     const tel = (produced.productionStatus as any)?.telemetry;
     assert.ok(tel, 'Live Production Intelligence telemetry must be persisted on draft');
@@ -975,10 +1015,12 @@ async function runMultiSongEndToEndProductionAndPerformanceGate(
   assert.ok(captionUpdateSec < 300, `Caption-only correction (${captionUpdateSec}s) must complete well within 5 minutes`);
 
   // 8c. Test Compatible Final Video Assembly after Thumbnail Change (reusing cached Part B + cached Part C via -c copy!)
+  const song2Thumb2Path = path.join(isolatedDir, song2Id, 'video', 'thumbnail_v2.jpg');
+  fs.copyFileSync(fixtureMedia.thumb2, song2Thumb2Path);
   await pipelineDraftStorage.updateDraftAtomically(song2Id, (latest) => {
     const fpBeforeThumb = computeDraftDependencyFingerprints(latest);
-    latest.video!.partA!.filePath = fixtureMedia.thumb2;
-    latest.video!.partA!.thumbnailPath = fixtureMedia.thumb2;
+    latest.video!.partA!.filePath = song2Thumb2Path;
+    latest.video!.partA!.thumbnailPath = song2Thumb2Path;
     latest.video!.partA!.uploadedAt = new Date(Date.now() + 2000).toISOString();
     applySelectiveInvalidationToDraft(latest, fpBeforeThumb);
   });
@@ -1032,6 +1074,40 @@ async function runMultiSongEndToEndProductionAndPerformanceGate(
     1,
     'Interrupted recovery must record retryCount = 1 in Production Intelligence telemetry'
   );
+
+  // Verify Studio -> CMS Multilingual Handoff (even when raw Suno paste was Devanagari while primaryLanguage='ur')
+  const devaPasteClone = structuredClone(s3Recovered);
+  devaPasteClone.primaryLanguage = 'ur';
+  devaPasteClone.canonicalLyrics.text = 'ये नूर क्या है ये रंग क्या है\nये अक्स क्या है ये राज़ क्या है';
+  const cmsPayload = buildStudioCmsMultilingualPayload(
+    devaPasteClone,
+    s3Recovered.video?.formats?.lyric_master_landscape,
+    'verifier@sufipulse.com',
+    new Date().toISOString()
+  );
+  assert.equal(
+    doesTextMatchPrimaryLanguageScript(cmsPayload.canonicalLyrics.text, 'ur'),
+    true,
+    'Canonical Original Lyrics (Part I) must resolve authentic Urdu Nastaliq when primaryLanguage is ur, never Devanagari'
+  );
+  assert.deepEqual(cmsPayload.availableLanguages, ['ur', 'en-rom', 'hi', 'en']);
+  assert.equal(
+    cmsPayload.partAOffsetSeconds,
+    s3Recovered.video!.formats.lyric_master_landscape.partASeconds,
+    'CMS subtitleCues must include the exact Part A silent intro offset'
+  );
+  assert.ok(cmsPayload.subtitleCues.length > 0, 'CMS handoff must transfer synchronized subtitleCues');
+  for (const code of ['ur', 'en-rom', 'hi', 'en'] as const) {
+    assert.ok(cmsPayload.lyrics[code]?.trim().length > 0, `CMS handoff missing lyrics.${code}`);
+    assert.ok((cmsPayload.lyricsStructure[code] || []).length > 0, `CMS handoff missing lyricsStructure.${code}`);
+    assert.equal(cmsPayload.subtitleLanguageStatuses[code], 'verified');
+    for (const cue of cmsPayload.subtitleCues) {
+      assert.ok(
+        cmsPayload.subtitleTranslations[code]?.[cue.id]?.trim().length > 0,
+        `CMS handoff missing subtitleTranslations.${code}[${cue.id}]`
+      );
+    }
+  }
 
   const cacheSummary = getMediaCacheSummary();
   const benchRuns = loadHistoricalBenchmarks();

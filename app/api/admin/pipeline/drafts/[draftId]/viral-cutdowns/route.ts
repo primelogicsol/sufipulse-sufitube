@@ -26,6 +26,12 @@ export async function GET(
   const { draftId } = await params;
   const draft = pipelineDraftStorage.getDraft(draftId);
   const release = !draft ? cmsServerStorage.getRelease(draftId) : null;
+  // Studio derivatives must use the new gated clip plan; never generate on GET.
+  if (Boolean(draft)) {
+    const auth = await requireAdmin(request);
+    if (auth instanceof NextResponse) return auth;
+    return NextResponse.json({ error: 'STUDIO_CLIP_RENDERING_NOT_CERTIFIED' }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
+  }
 
   if (!draft && !release) {
     return NextResponse.json({ error: 'Release or Draft not found' }, { status: 404 });
@@ -195,6 +201,7 @@ export async function POST(
 
   const { draftId } = await params;
   const draft = pipelineDraftStorage.getDraft(draftId);
+  if (Boolean(draft)) return NextResponse.json({ error: 'STUDIO_CLIP_RENDERING_NOT_CERTIFIED' }, { status: 409 });
 
   try {
     if (draft) {

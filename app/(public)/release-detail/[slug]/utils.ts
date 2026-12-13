@@ -33,9 +33,14 @@ export const parseTimestampToSeconds = (timestamp?: string): number => {
 
 export const languageCandidates = (selected: string): string[] => {
   const aliases: Record<string, string[]> = {
-    roman_urdu: ["roman_urdu", "roman-urdu", "roman", "ur_roman", "ur"],
+    roman_urdu: ["en-rom", "ur-latn", "roman_urdu", "roman-urdu", "roman", "ur_roman"],
+    "en-rom": ["en-rom", "ur-latn", "roman_urdu", "roman-urdu", "roman", "ur_roman"],
     urdu: ["urdu", "ur"],
+    ur: ["ur", "urdu"],
+    hindi: ["hi", "ur-deva", "hindi", "devanagari"],
+    hi: ["hi", "ur-deva", "hindi", "devanagari"],
     english: ["english", "en"],
+    en: ["en", "english"],
     persian: ["persian", "fa", "farsi"],
     arabic: ["arabic", "ar"],
   };

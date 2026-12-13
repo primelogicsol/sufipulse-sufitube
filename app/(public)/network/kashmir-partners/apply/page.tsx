@@ -120,7 +120,7 @@ export default function KashmirPartnersApplyPage() {
                     required
                     placeholder="e.g. Kashmir EcoWatch or Zadibal Pashmina Weavers"
                     value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    onChange={(e) => { const v = e.target.value; setFormData((prev) => ({ ...prev, name: v })); }}
                     className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-lg text-white placeholder-neutral-500 focus:outline-none focus:border-[var(--color-gold,#D4AF37)]"
                   />
                 </div>
@@ -130,7 +130,7 @@ export default function KashmirPartnersApplyPage() {
                     <label className="block text-neutral-300 font-bold mb-1">Strategic Pillar *</label>
                     <select
                       value={formData.pillar}
-                      onChange={(e) => setFormData({ ...formData, pillar: e.target.value })}
+                      onChange={(e) => { const v = e.target.value; setFormData((prev) => ({ ...prev, pillar: v })); }}
                       className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-lg text-white focus:outline-none"
                     >
                       <option value="ecological_conservation">🌿 Ecological & Water Conservation</option>
@@ -144,7 +144,7 @@ export default function KashmirPartnersApplyPage() {
                     <label className="block text-neutral-300 font-bold mb-1">Kashmir District *</label>
                     <select
                       value={formData.district}
-                      onChange={(e) => setFormData({ ...formData, district: e.target.value })}
+                      onChange={(e) => { const v = e.target.value; setFormData((prev) => ({ ...prev, district: v })); }}
                       className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-lg text-white focus:outline-none"
                     >
                       <option value="srinagar">Srinagar</option>
@@ -168,7 +168,7 @@ export default function KashmirPartnersApplyPage() {
                     required
                     placeholder="e.g. Srinagar (Downtown / Zadibal) or Awantipora (IUST)"
                     value={formData.locationDetails}
-                    onChange={(e) => setFormData({ ...formData, locationDetails: e.target.value })}
+                    onChange={(e) => { const v = e.target.value; setFormData((prev) => ({ ...prev, locationDetails: v })); }}
                     className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-lg text-white placeholder-neutral-500 focus:outline-none focus:border-[var(--color-gold,#D4AF37)]"
                   />
                 </div>
@@ -181,7 +181,7 @@ export default function KashmirPartnersApplyPage() {
                       required
                       placeholder="@handle, FB Page, or Telegram Channel"
                       value={formData.primaryHandle}
-                      onChange={(e) => setFormData({ ...formData, primaryHandle: e.target.value })}
+                      onChange={(e) => { const v = e.target.value; setFormData((prev) => ({ ...prev, primaryHandle: v })); }}
                       className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-lg text-white placeholder-neutral-500 focus:outline-none focus:border-[var(--color-gold,#D4AF37)]"
                     />
                   </div>
@@ -193,7 +193,7 @@ export default function KashmirPartnersApplyPage() {
                       required
                       placeholder="e.g. 10000"
                       value={formData.estimatedCommunityReach}
-                      onChange={(e) => setFormData({ ...formData, estimatedCommunityReach: parseInt(e.target.value, 10) || 0 })}
+                      onChange={(e) => { const v = parseInt(e.target.value, 10) || 0; setFormData((prev) => ({ ...prev, estimatedCommunityReach: v })); }}
                       className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-lg text-white font-mono focus:outline-none focus:border-[var(--color-gold,#D4AF37)]"
                     />
                   </div>
@@ -207,7 +207,7 @@ export default function KashmirPartnersApplyPage() {
                       required
                       placeholder="Name of authorized representative"
                       value={formData.contactPerson}
-                      onChange={(e) => setFormData({ ...formData, contactPerson: e.target.value })}
+                      onChange={(e) => { const v = e.target.value; setFormData((prev) => ({ ...prev, contactPerson: v })); }}
                       className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-lg text-white placeholder-neutral-500 focus:outline-none focus:border-[var(--color-gold,#D4AF37)]"
                     />
                   </div>
@@ -219,7 +219,7 @@ export default function KashmirPartnersApplyPage() {
                       required
                       placeholder="+91-94190..."
                       value={formData.contactValue}
-                      onChange={(e) => setFormData({ ...formData, contactValue: e.target.value })}
+                      onChange={(e) => { const v = e.target.value; setFormData((prev) => ({ ...prev, contactValue: v })); }}
                       className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-lg text-white placeholder-neutral-500 focus:outline-none focus:border-[var(--color-gold,#D4AF37)]"
                     />
                   </div>
@@ -231,7 +231,7 @@ export default function KashmirPartnersApplyPage() {
                     rows={3}
                     placeholder="Describe your organization's cultural, ecological, artisan, or student activities in the Valley."
                     value={formData.notes}
-                    onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                    onChange={(e) => { const v = e.target.value; setFormData((prev) => ({ ...prev, notes: v })); }}
                     className="w-full px-3.5 py-2.5 bg-black/40 border border-white/10 rounded-lg text-white placeholder-neutral-500 focus:outline-none focus:border-[var(--color-gold,#D4AF37)]"
                   />
                 </div>

@@ -284,7 +284,7 @@ export function LiteraryContributorCredentialsForm({
               <input 
                 type="text" 
                 value={formData.full_name}
-                onChange={e => setFormData({...formData, full_name: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, full_name: v })); }}
                 className="elite-input w-full"
                 placeholder="Required for registry"
               />
@@ -294,7 +294,7 @@ export function LiteraryContributorCredentialsForm({
               <input 
                 type="text" 
                 value={formData.pen_name}
-                onChange={e => setFormData({...formData, pen_name: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, pen_name: v })); }}
                 className="elite-input w-full"
                 placeholder="Optional"
               />
@@ -304,18 +304,18 @@ export function LiteraryContributorCredentialsForm({
               <input 
                 type="email" 
                 value={formData.email}
-                onChange={e => setFormData({...formData, email: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, email: v })); }}
                 className="elite-input w-full"
                 placeholder="Intake notifications will be sent here"
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label className="text-[10px] font-black uppercase tracking-widest text-neutral-500 ml-1">Country</label>
                 <input 
                   type="text" 
                   value={formData.country}
-                  onChange={e => setFormData({...formData, country: e.target.value})}
+                  onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, country: v })); }}
                   className="elite-input w-full"
                 />
               </div>
@@ -324,7 +324,7 @@ export function LiteraryContributorCredentialsForm({
                 <input 
                   type="text" 
                   value={formData.city}
-                  onChange={e => setFormData({...formData, city: e.target.value})}
+                  onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, city: v })); }}
                   className="elite-input w-full"
                 />
               </div>
@@ -445,7 +445,7 @@ export function LiteraryContributorCredentialsForm({
               <label className="text-[10px] font-black uppercase tracking-widest text-neutral-500 ml-1">Years of Writing / Editorial Experience</label>
               <select 
                 value={formData.years_experience}
-                onChange={e => setFormData({...formData, years_experience: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, years_experience: v })); }}
                 className="elite-input w-full"
               >
                 <option value="">Select experience level</option>
@@ -494,7 +494,7 @@ export function LiteraryContributorCredentialsForm({
               <label className="text-[10px] font-black uppercase tracking-widest text-neutral-500 ml-1">Short Bio</label>
               <textarea 
                 value={formData.short_bio}
-                onChange={e => setFormData({...formData, short_bio: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, short_bio: v })); }}
                 className="elite-input w-full h-32 p-4 text-sm leading-relaxed"
                 placeholder="Brief overview of your literary background and philosophical orientation..."
               />
@@ -519,7 +519,7 @@ export function LiteraryContributorCredentialsForm({
               <input 
                 type="url" 
                 value={formData.writing_sample_link}
-                onChange={e => setFormData({...formData, writing_sample_link: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, writing_sample_link: v })); }}
                 className="elite-input w-full"
                 placeholder="Link to published work, blog, or shared document"
               />
@@ -530,7 +530,7 @@ export function LiteraryContributorCredentialsForm({
               <label className="text-[10px] font-black uppercase tracking-widest text-neutral-500 ml-1">Publication Intent</label>
               <textarea 
                 value={formData.publication_intent}
-                onChange={e => setFormData({...formData, publication_intent: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, publication_intent: v })); }}
                 className="elite-input w-full h-32 p-4 text-sm leading-relaxed"
                 placeholder="What themes or topics do you intend to contribute to the Literary Journal?"
               />
@@ -555,14 +555,14 @@ export function LiteraryContributorCredentialsForm({
                 label="Editorial Authority"
                 desc="I acknowledge that all publication decisions remain under the absolute authority of the SufiPulse editorial board and the Majlis-e-Nazr."
                 checked={formData.acknowledge_editorial_control}
-                onChange={v => setFormData({...formData, acknowledge_editorial_control: v})}
+                onChange={v => setFormData(prev => ({ ...prev, acknowledge_editorial_control: v }))}
               />
 
               <GovernanceCard 
                 label="Institutional Framework"
                 desc="I understand that Literary Contributors operate within a specific institutional framework independent of musical production and music release workflows."
                 checked={formData.accept_framework}
-                onChange={v => setFormData({...formData, accept_framework: v})}
+                onChange={v => setFormData(prev => ({ ...prev, accept_framework: v }))}
               />
             </div>
           </div>

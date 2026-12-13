@@ -9,6 +9,7 @@ import { hydrateDraftMultilingualLines } from '@/server/services/auto-translatio
 import { sanitizeLyricLine } from '@/lib/transliteration';
 import { exportAllSubtitles } from '@/server/services/subtitle-generator';
 import { getFfmpegPath } from '@/server/services/video-renderer';
+import {acquireStudioWorkerLock,releaseStudioWorkerLock,studioWorkerBusy} from './studio-worker-lock';
 
 const run = promisify(execFile);
 const running = new Set<string>();
@@ -20,27 +21,12 @@ function alignmentLockPath(draftId: string) {
 
 function acquireAlignmentLock(draftId: string) {
   const lockPath = alignmentLockPath(draftId);
-  fs.mkdirSync(path.dirname(lockPath), { recursive: true });
-  if (fs.existsSync(lockPath)) {
-    const age = Date.now() - fs.statSync(lockPath).mtimeMs;
-    if (age > ALIGN_LOCK_MAX_AGE_MS) fs.rmSync(lockPath, { force: true });
-    else throw new AutoAlignError('Auto-sync is already running for this draft.', 409, 'AUTO_ALIGN_RUNNING');
-  }
-  try {
-    const fd = fs.openSync(lockPath, 'wx');
-    fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }), 'utf8');
-    fs.closeSync(fd);
-  } catch (err: any) {
-    if (err?.code === 'EEXIST') {
-      throw new AutoAlignError('Auto-sync is already running for this draft.', 409, 'AUTO_ALIGN_RUNNING');
-    }
-    throw err;
-  }
+  if(!acquireStudioWorkerLock(lockPath))throw new AutoAlignError('Auto-sync worker active or ownership requires review.',409,'AUTO_ALIGN_RUNNING');
   return lockPath;
 }
 
 function releaseAlignmentLock(lockPath?: string) {
-  if (lockPath) fs.rmSync(lockPath, { force: true });
+  if(lockPath)releaseStudioWorkerLock(lockPath);
 }
 
 export class AutoAlignError extends Error {
@@ -76,13 +62,7 @@ export function parseLyricLineMeta(text: string): Array<{ speaker?: string; sect
 export function isAutoAlignRunning(draftId: string) {
   if (running.has(draftId)) return true;
   const lockPath = alignmentLockPath(draftId);
-  if (!fs.existsSync(lockPath)) return false;
-  const age = Date.now() - fs.statSync(lockPath).mtimeMs;
-  if (age > ALIGN_LOCK_MAX_AGE_MS) {
-    fs.rmSync(lockPath, { force: true });
-    return false;
-  }
-  return true;
+  return studioWorkerBusy(lockPath);
 }
 
 function setStatus(draftId: string, status: Record<string, unknown>) {

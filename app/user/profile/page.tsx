@@ -18,12 +18,12 @@ const ROLE_PORTAL_MAP: Record<string, { label: string; href: string }> = {
 };
 
 export default function MyAccountPage() {
-  const { user, logout } = useAuth();
+  const { user, logout, loading: authLoading } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
-    if (user === null) router.push('/login');
-  }, [user, router]);
+    if (!authLoading && user === null) router.push('/login');
+  }, [user, authLoading, router]);
 
   if (!user) {
     return (
@@ -125,6 +125,18 @@ export default function MyAccountPage() {
               </p>
             </div>
           )}
+
+          {/* Inquiries & Messages — all logged-in users */}
+          <Link
+            href="/user/inquiries"
+            className="flex items-center justify-between w-full px-5 py-4 rounded-xl border border-white/10 bg-white/[0.03] hover:border-[var(--color-gold)]/40 hover:bg-[var(--color-gold)]/5 transition-colors mb-3"
+          >
+            <div className="flex items-center gap-3">
+              <Mail className="w-4 h-4 text-[var(--color-text-tertiary)]" />
+              <span className="text-sm font-medium text-[var(--color-text-primary)]">Inquiries &amp; Messages</span>
+            </div>
+            <span className="text-[var(--color-gold)] text-xs">→</span>
+          </Link>
 
           {/* My Lyrics Requests — all logged-in users */}
           <Link

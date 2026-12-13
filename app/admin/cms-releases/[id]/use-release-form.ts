@@ -1833,28 +1833,30 @@ export function useReleaseForm({
         throw new Error(`HTTP ${response.status}: ${data?.error || 'Failed to update release status'}`);
       }
       const updated = normalizeReleaseToForm(data?.release || data);
+      const statusFields = {
+        status: updated.status,
+        visibility: updated.visibility,
+        publishedAt: updated.publishedAt,
+        officialReleaseAt: updated.officialReleaseAt,
+        releaseLifecycle: updated.releaseLifecycle,
+        contentReadinessState: updated.contentReadinessState,
+        thumbnailUrl: updated.thumbnailUrl,
+        canonicalThumbnail: updated.canonicalThumbnail,
+        socialShareKit: updated.socialShareKit,
+        unpublishedAt: updated.unpublishedAt,
+        archivedAt: updated.archivedAt,
+        publicationOverride: updated.publicationOverride,
+        updatedAt: updated.updatedAt,
+      };
       setForm((prev) => ({
         ...prev,
-        status: updated.status,
-        visibility: updated.visibility,
-        publishedAt: updated.publishedAt,
-        unpublishedAt: updated.unpublishedAt,
-        archivedAt: updated.archivedAt,
-        publicationOverride: updated.publicationOverride,
-        updatedAt: updated.updatedAt,
+        ...statusFields,
       }));
-      setOriginalForm((prev) => prev ? {
-        ...prev,
-        status: updated.status,
-        visibility: updated.visibility,
-        publishedAt: updated.publishedAt,
-        unpublishedAt: updated.unpublishedAt,
-        archivedAt: updated.archivedAt,
-        publicationOverride: updated.publicationOverride,
-        updatedAt: updated.updatedAt,
-      } : updated);
+      setOriginalForm((prev) => (prev ? { ...prev, ...statusFields } : updated));
       setSuccessMessage(
-        `Release status updated — Status: ${updated.status}, Website Visibility: ${updated.visibility}.`
+        updated.status === 'published' && updated.visibility === 'public'
+          ? `Published publicly on SufiPulse (/release-detail/${updated.slug || form.slug || ''}).`
+          : `Release status updated — Status: ${updated.status}, Website Visibility: ${updated.visibility}.`
       );
     } catch (error: any) {
       setErrorMessage(`Status update failed: ${error?.message || 'Unknown error'}`);

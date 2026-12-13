@@ -11,9 +11,11 @@ import { useFormSecurity } from '../../hooks/useFormSecurity';
 import { contactFormSchema, validateSchema } from '../../lib/validation-schemas';
 import { sanitizeObject } from '../../lib/sanitize';
 import { IconInput } from '../../components/ui/IconInput';
+import { useAuth } from '../../contexts/AuthContext';
 import { StudioHero, StudioSectionHeader, StudioCardGrid, StudioLinkCard, StudioGovernancePanel } from '../../components/studio/StudioLayoutComponents';
 
 export default function Contact() {
+    const { user } = useAuth();
     const [formData, setFormData] = useState({
         name: '',
         email: '',
@@ -24,6 +26,7 @@ export default function Contact() {
 
     const [submitting, setSubmitting] = useState(false);
     const [submitted, setSubmitted] = useState(false);
+    const [submittedInquiry, setSubmittedInquiry] = useState<{ inquiryId: string; trackingToken?: string } | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [fieldErrors, setFieldErrors] = useState<any>({});
     const { botCheck, setBotCheck, verifySecurity } = useFormSecurity();
@@ -117,6 +120,10 @@ export default function Contact() {
                 const errData = await res.json().catch(() => ({}));
                 throw new Error(errData.error || 'Failed to transmit inquiry.');
             }
+            const created = await res.json().catch(() => ({}));
+            if (created?.inquiryId) {
+                setSubmittedInquiry({ inquiryId: created.inquiryId, trackingToken: created.trackingToken });
+            }
             setSubmitted(true);
             setFormData({ name: '', email: '', subject: '', category: 'general_inquiry', message: '' });
         } catch (err) {
@@ -137,7 +144,8 @@ export default function Contact() {
                         alt="SufiPulse Official Contact & Institutional Inquiries"
                         fill
                         priority
-                        quality={95}
+                        sizes="100vw"
+                        quality={80}
                         className="object-cover object-center scale-105 transform motion-safe:animate-fade-in"
                     />
                     {/* Layered brand gradient overlays */}
@@ -223,16 +231,38 @@ export default function Contact() {
                                             <CheckCircle className="w-10 h-10 text-emerald-500 stroke-[2.5]" />
                                         </div>
                                         <h3 className="text-3xl font-bold text-white mb-4 tracking-tight">Inquiry Submitted</h3>
-                                        <p className="text-amber-400/80 text-[10px] font-black uppercase tracking-[0.3em] mb-6">Institutional Service Pipeline</p>
-                                        <p className="text-neutral-400 text-base leading-relaxed mb-10 max-w-lg mx-auto font-light">
-                                            Your inquiry has been received and entered into the institutional response workflow. Relevant teams may review, classify, and coordinate responses based on the nature of the request.
+                                        <p className="text-amber-400/80 text-[10px] font-black uppercase tracking-[0.3em] mb-4">Institutional Service Pipeline</p>
+                                        {submittedInquiry?.inquiryId && (
+                                            <div className="inline-block px-5 py-2.5 mb-6 rounded-xl bg-amber-400/10 border border-amber-400/30 font-mono text-sm font-bold text-amber-400">
+                                                Reference ID: {submittedInquiry.inquiryId}
+                                            </div>
+                                        )}
+                                        <p className="text-neutral-400 text-base leading-relaxed mb-8 max-w-lg mx-auto font-light">
+                                            Your inquiry has been logged. You can view official replies and continue two-way correspondence directly in your inquiry thread or account dashboard.
                                         </p>
-                                        <button
-                                            onClick={() => setSubmitted(false)}
-                                            className="px-10 py-4 bg-white/[0.03] hover:bg-white/5 border border-white/10 rounded-xl text-[10px] font-black uppercase tracking-[0.3em] text-neutral-400 hover:text-white transition-all shadow-xl"
-                                        >
-                                            Send Another Message
-                                        </button>
+                                        <div className="flex flex-wrap items-center justify-center gap-4">
+                                            {user ? (
+                                                <Link
+                                                    href={submittedInquiry?.inquiryId ? `/user/inquiries?ref=${encodeURIComponent(submittedInquiry.inquiryId)}` : '/user/inquiries'}
+                                                    className="px-8 py-4 bg-amber-400 hover:bg-amber-300 rounded-xl text-[10px] font-black uppercase tracking-[0.25em] text-black transition-all shadow-xl"
+                                                >
+                                                    Open Dashboard Inbox →
+                                                </Link>
+                                            ) : submittedInquiry?.inquiryId && submittedInquiry?.trackingToken ? (
+                                                <Link
+                                                    href={`/inquiries/${encodeURIComponent(submittedInquiry.inquiryId)}?token=${encodeURIComponent(submittedInquiry.trackingToken)}`}
+                                                    className="px-8 py-4 bg-amber-400 hover:bg-amber-300 rounded-xl text-[10px] font-black uppercase tracking-[0.25em] text-black transition-all shadow-xl"
+                                                >
+                                                    Track &amp; Reply to Inquiry →
+                                                </Link>
+                                            ) : null}
+                                            <button
+                                                onClick={() => { setSubmitted(false); setSubmittedInquiry(null); }}
+                                                className="px-8 py-4 bg-white/[0.03] hover:bg-white/5 border border-white/10 rounded-xl text-[10px] font-black uppercase tracking-[0.25em] text-neutral-400 hover:text-white transition-all shadow-xl"
+                                            >
+                                                Send Another Message
+                                            </button>
+                                        </div>
                                     </div>
                                 ) : (
                                     <form onSubmit={handleSubmit} className="p-10 md:p-16 space-y-12">
@@ -253,7 +283,7 @@ export default function Contact() {
                                                     id="name"
                                                     required
                                                     value={formData.name}
-                                                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                                                    onChange={(e) => { const v = e.target.value; setFormData((prev) => ({ ...prev, name: v })); }}
                                                     placeholder="Enter your full name"
                                                     className="w-full rounded-2xl bg-black/40 border border-white/10 pl-16 pr-6 py-5 text-white placeholder:text-white/45 focus:border-amber-400 focus:outline-none transition-all"
                                                 />
@@ -265,7 +295,7 @@ export default function Contact() {
                                                     id="email"
                                                     required
                                                     value={formData.email}
-                                                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                                                    onChange={(e) => { const v = e.target.value; setFormData((prev) => ({ ...prev, email: v })); }}
                                                     placeholder="your.email@example.com"
                                                     className="w-full rounded-2xl bg-black/40 border border-white/10 pl-16 pr-6 py-5 text-white placeholder:text-white/45 focus:border-amber-400 focus:outline-none transition-all"
                                                 />
@@ -279,7 +309,7 @@ export default function Contact() {
                                                         id="category"
                                                         required
                                                         value={formData.category}
-                                                        onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                                                        onChange={(e) => { const v = e.target.value; setFormData((prev) => ({ ...prev, category: v })); }}
                                                         className="w-full appearance-none rounded-2xl bg-black/40 border border-white/10 pl-16 pr-14 py-5 text-white focus:border-amber-400 focus:outline-none transition-all cursor-pointer"
                                                     >
                                                         {categoryOptions.map((option) => (
@@ -294,7 +324,7 @@ export default function Contact() {
                                                         id="subject"
                                                         required
                                                         value={formData.subject}
-                                                        onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
+                                                        onChange={(e) => { const v = e.target.value; setFormData((prev) => ({ ...prev, subject: v })); }}
                                                         placeholder="Brief description"
                                                         className="w-full rounded-2xl bg-black/40 border border-white/10 pl-16 pr-6 py-5 text-white placeholder:text-white/45 focus:border-amber-400 focus:outline-none transition-all"
                                                     />
@@ -309,7 +339,7 @@ export default function Contact() {
                                                     id="message"
                                                     required
                                                     value={formData.message}
-                                                    onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+                                                    onChange={(e) => { const v = e.target.value; setFormData((prev) => ({ ...prev, message: v })); }}
                                                     placeholder="Please share your message, questions, or how we can assist you..."
                                                     rows={6}
                                                     className={`w-full h-48 rounded-2xl bg-black/40 border border-white/10 px-8 py-6 text-white placeholder:text-white/45 focus:border-amber-400 focus:outline-none transition-all resize-none ${fieldErrors.message ? 'border-red-500' : ''}`}

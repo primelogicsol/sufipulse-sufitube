@@ -145,13 +145,13 @@ export function RegistrySection({ featuredReleases, recentReleases, loading }: R
                 <>
                   <button
                     onClick={(e) => { e.preventDefault(); prevSlide(); }}
-                    className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-6 md:-translate-x-16 w-12 h-12 bg-[var(--color-midnight)]/80 backdrop-blur-sm border border-[var(--color-border-strong)] hover:border-[var(--color-gold)] rounded-full flex items-center justify-center transition-all duration-300 group z-10 text-white hover:text-[var(--color-gold)]"
+                    className="absolute left-0 top-1/2 -translate-y-1/2 translate-x-1 sm:-translate-x-6 md:-translate-x-16 w-12 h-12 bg-[var(--color-midnight)]/80 backdrop-blur-sm border border-[var(--color-border-strong)] hover:border-[var(--color-gold)] rounded-full flex items-center justify-center transition-all duration-300 group z-10 text-white hover:text-[var(--color-gold)]"
                   >
                     <ChevronLeft size={24} />
                   </button>
                   <button
                     onClick={(e) => { e.preventDefault(); nextSlide(); }}
-                    className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-6 md:translate-x-16 w-12 h-12 bg-[var(--color-midnight)]/80 backdrop-blur-sm border border-[var(--color-border-strong)] hover:border-[var(--color-gold)] rounded-full flex items-center justify-center transition-all duration-300 group z-10 text-white hover:text-[var(--color-gold)]"
+                    className="absolute right-0 top-1/2 -translate-y-1/2 -translate-x-1 sm:translate-x-6 md:translate-x-16 w-12 h-12 bg-[var(--color-midnight)]/80 backdrop-blur-sm border border-[var(--color-border-strong)] hover:border-[var(--color-gold)] rounded-full flex items-center justify-center transition-all duration-300 group z-10 text-white hover:text-[var(--color-gold)]"
                   >
                     <ChevronRight size={24} />
                   </button>

@@ -10,6 +10,9 @@ import { requireAdmin, getAuthUser, checkIsAdmin } from '@/server/middleware/aut
 import { generateSocialShareKit } from '@/lib/social-share-generator';
 import { applyCanonicalLyricsWorkflow } from '@/server/services/canonical-lyrics-workflow';
 import { runPublishedReleaseDiscoveryPipeline } from '@/lib/release-discovery-pipeline';
+import { getDraftDir, isValidDraftId } from '@/server/storage/pipeline-draft-storage';
+import { inspectNativeMediaSources } from '@/server/services/distribution-media-source';
+import { prepareApprovedArtwork, storeApprovedArtwork } from '@/server/services/distribution-website-artwork';
 
 
 import { cmsReleaseSchema, cmsReleaseStatusPatchSchema } from '@/app/lib/validation-schemas';
@@ -25,6 +28,37 @@ const noStoreHeaders = {
 };
 
 const apiLogger = logger.api;
+
+async function bindApprovedStudioPublicArtworkIfPublished(target: CMSRelease, now: string) {
+  if (target.status !== 'published' || (target.visibility || 'public') !== 'public') return;
+  target.releaseLifecycle = 'released';
+  target.officialReleaseAt = target.officialReleaseAt || target.publishedAt || now;
+  if (!target.contentReadinessState || target.contentReadinessState === 'draft' || target.contentReadinessState === 'editorial_ready') {
+    target.contentReadinessState = 'web_published';
+  }
+  const draftId = target.studioProduction?.draftId || '';
+  if (target.source !== 'studio_pipeline' || !isValidDraftId(draftId)) return;
+  try {
+    const media = await inspectNativeMediaSources(draftId);
+    if (media.artwork && media.artworkPath) {
+      const prepared = await prepareApprovedArtwork(media.artworkPath, target.slug, media.artwork.sha256, getDraftDir(draftId));
+      storeApprovedArtwork(prepared);
+      target.thumbnailUrl = prepared.url;
+      target.canonicalThumbnail = prepared.url;
+    } else if (target.youtubeId && String(target.thumbnailUrl || '').includes('/api/admin/')) {
+      const ytThumb = `https://i.ytimg.com/vi/${target.youtubeId}/hqdefault.jpg`;
+      target.thumbnailUrl = ytThumb;
+      target.canonicalThumbnail = ytThumb;
+    }
+  } catch (err) {
+    apiLogger.warn('Studio public artwork binding skipped, falling back to existing thumbnail', { err: String(err) });
+    if (target.youtubeId && String(target.thumbnailUrl || '').includes('/api/admin/')) {
+      const ytThumb = `https://i.ytimg.com/vi/${target.youtubeId}/hqdefault.jpg`;
+      target.thumbnailUrl = ytThumb;
+      target.canonicalThumbnail = ytThumb;
+    }
+  }
+}
 
 function revalidateReleaseCaches(
   slugs: Array<string | undefined | null>,
@@ -237,9 +271,23 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     const studioLocked = existing?.source === 'studio_pipeline' && Boolean(existing?.studioProduction?.approvedAt);
     if (studioLocked) {
       // Protect the approved master even if a stale browser tab submits old form data.
-      // Editorial metadata remains editable, but canonical media fields always come from the approved record.
-      for (const key of ['canonicalLyrics', 'videoStructure', 'durationSeconds', 'durationFormatted', 'studioProduction'] as const) {
+      // Explicit admin-approved canonicalLyrics overrides are honored; accidental DRAFT payloads are ignored.
+      for (const key of ['videoStructure', 'durationSeconds', 'durationFormatted', 'studioProduction'] as const) {
         delete body[key];
+      }
+      const explicitApprovedLyricsOverride =
+        body.canonicalLyrics?.editorialOverrideApproved === true &&
+        body.canonicalLyrics?.status === 'APPROVED' &&
+        String(body.canonicalLyrics?.text || '').trim().length > 0;
+      if (explicitApprovedLyricsOverride) {
+        body.canonicalLyrics = applyCanonicalLyricsWorkflow(
+          existing?.canonicalLyrics,
+          body.canonicalLyrics,
+          userId,
+          new Date().toISOString()
+        );
+      } else {
+        delete body.canonicalLyrics;
       }
     } else if (body.canonicalLyrics !== undefined) {
       body.canonicalLyrics = applyCanonicalLyricsWorkflow(existing?.canonicalLyrics, body.canonicalLyrics, userId, new Date().toISOString());
@@ -328,6 +376,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     if (isBeingPublished && merged.youtubeId) {
       merged.socialShareKit = generateSocialShareKit(merged as any);
     }
+    await bindApprovedStudioPublicArtworkIfPublished(merged, now);
 
     const updated = cmsServerStorage.saveRelease(merged as any);
 
@@ -538,6 +587,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       if ((!existing.socialShareKit) && existing.youtubeId) {
         patched.socialShareKit = generateSocialShareKit(patched as any);
       }
+      await bindApprovedStudioPublicArtworkIfPublished(patched, now);
     }
 
     const updated = cmsServerStorage.saveRelease(patched);

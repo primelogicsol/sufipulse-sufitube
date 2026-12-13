@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {evaluateRetention,type CampaignClosure} from '../lib/distribution-retention';
+import {archiveMasterFiles,evictArchivedMasters,restoreArchivedMaster} from '../server/services/distribution-retention-archive';
+import type {Gate} from '../lib/distribution-publication-gate';
+const now=Date.parse('2027-02-01T12:00:00Z'),day=86400000;
+const publication:Gate={ready:true,videoId:'AbCdEf12345',youtubeUrl:'https://www.youtube.com/watch?v=AbCdEf12345',releaseUrl:'https://sufipulse.com/release-detail/song',youtubePublishedAt:'2026-12-12T10:00:00Z',websitePublished:true};
+const closure:CampaignClosure={videoId:publication.videoId,releaseId:'r1',sealed:true,completedAt:now-31*day,requiredSlots:['short1','fb1'],receipts:[{slot:'short1',verified:true,remoteId:'short'},{slot:'fb1',verified:true,remoteId:'fb'}],unresolvedJobs:0};
+const proof={publication,releaseId:'r1',websiteVerified:true,closure,archiveVerified:true,maintenanceExclusive:true,now};
+let count=0;function test(n:string,f:()=>void){f();count++;console.log('PASS '+n)}
+test('complete verified gate',()=>assert.equal(evaluateRetention(proof).ready,true));
+test('30 day retention enforced',()=>assert.equal(evaluateRetention({...proof,closure:{...closure,completedAt:now-29*day}}).ready,false));
+test('unpublished original blocked',()=>assert.equal(evaluateRetention({...proof,publication:{ready:false,code:'UNPUBLISHED'}}).ready,false));
+test('live website proof required',()=>assert.equal(evaluateRetention({...proof,websiteVerified:false}).ready,false));
+test('empty queue is not completion',()=>assert.equal(evaluateRetention({...proof,closure:null}).ready,false));
+test('open or unsealed campaign blocked',()=>assert.equal(evaluateRetention({...proof,closure:{...closure,sealed:false}}).ready,false));
+test('unresolved job blocked',()=>assert.equal(evaluateRetention({...proof,closure:{...closure,unresolvedJobs:1}}).ready,false));
+test('missing receipt blocked',()=>assert.equal(evaluateRetention({...proof,closure:{...closure,receipts:closure.receipts.slice(0,1)}}).ready,false));
+test('unverified receipt blocked',()=>assert.equal(evaluateRetention({...proof,closure:{...closure,receipts:closure.receipts.map(r=>({...r,verified:false}))}}).ready,false));
+test('duplicate remote receipt blocked',()=>assert.equal(evaluateRetention({...proof,closure:{...closure,receipts:closure.receipts.map(r=>({...r,remoteId:'same'}))}}).ready,false));
+test('wrong release identity blocked',()=>assert.equal(evaluateRetention({...proof,closure:{...closure,releaseId:'r2'}}).ready,false));
+test('future completion blocked',()=>assert.equal(evaluateRetention({...proof,closure:{...closure,completedAt:now+1}}).ready,false));
+test('archive required',()=>assert.equal(evaluateRetention({...proof,archiveVerified:false}).ready,false));
+test('exclusive maintenance required',()=>assert.equal(evaluateRetention({...proof,maintenanceExclusive:false}).ready,false));
+test('invalid retention blocked',()=>assert.equal(evaluateRetention({...proof,retentionDays:0}).ready,false));
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'sufipulse-retention-')),source=path.join(root,'video'),archive=path.join(root,'archive'),journalDir=path.join(root,'journal');
+const flag=process.env.SUFIPULSE_PRODUCTION_MEDIA_EVICTION_ENABLED;
+try{
+ for(const p of [source,archive,journalDir])fs.mkdirSync(p);
+ const name='video_lyric_master_landscape_rev1.mp4',buf=Buffer.from('fixture-media-bytes'),asset={name,size:buf.length,sha256:crypto.createHash('sha256').update(buf).digest('hex')};
+ fs.writeFileSync(path.join(source,name),buf);fs.writeFileSync(path.join(source,'lyrics.json'),'preserve');
+ test('archive exact file list and SHA verification',()=>{assert.equal(archiveMasterFiles(source,archive,[asset]).length,1);assert.deepEqual(fs.readFileSync(path.join(archive,name)),buf);});
+ test('archive retry idempotent',()=>assert.equal(archiveMasterFiles(source,archive,[asset]).length,1));
+ test('metadata cannot be selected',()=>assert.throws(()=>archiveMasterFiles(source,archive,[{...asset,name:'lyrics.json'}]),/INVALID_ARCHIVE_ASSET/));
+ test('path traversal blocked',()=>assert.throws(()=>archiveMasterFiles(source,archive,[{...asset,name:'../'+name}]),/INVALID_ARCHIVE_ASSET/));
+ test('same-root archive blocked',()=>assert.throws(()=>archiveMasterFiles(source,source,[asset]),/ARCHIVE_NOT_SEPARATE/));
+ test('bad archive checksum blocks retry',()=>{fs.writeFileSync(path.join(archive,name),'corrupt');assert.throws(()=>archiveMasterFiles(source,archive,[asset]),/ARCHIVE_CHECKSUM_MISMATCH/);fs.writeFileSync(path.join(archive,name),buf);});
+ delete process.env.SUFIPULSE_PRODUCTION_MEDIA_EVICTION_ENABLED;
+ test('eviction disabled by default',()=>assert.throws(()=>evictArchivedMasters({source,archive,assets:[asset],proof,journalDir}),/MEDIA_EVICTION_DISABLED/));
+ process.env.SUFIPULSE_PRODUCTION_MEDIA_EVICTION_ENABLED='true';
+ test('same volume never accepted for actual eviction',()=>assert.throws(()=>evictArchivedMasters({source,archive,assets:[asset],proof,journalDir}),/INDEPENDENT_ARCHIVE_VOLUME_REQUIRED/));
+ test('restore refuses overwrite',()=>assert.throws(()=>restoreArchivedMaster(source,archive,asset)));
+ fs.unlinkSync(path.join(source,name)); // fixture only
+ test('restore identical bytes',()=>{restoreArchivedMaster(source,archive,asset);assert.deepEqual(fs.readFileSync(path.join(source,name)),buf);});
+ test('metadata untouched',()=>assert.equal(fs.readFileSync(path.join(source,'lyrics.json'),'utf8'),'preserve'));
+ console.log('PASSED '+count+' retention checks');
+}finally{if(flag===undefined)delete process.env.SUFIPULSE_PRODUCTION_MEDIA_EVICTION_ENABLED;else process.env.SUFIPULSE_PRODUCTION_MEDIA_EVICTION_ENABLED=flag;fs.rmSync(root,{recursive:true,force:true});}

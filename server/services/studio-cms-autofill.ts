@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { CMSRelease } from '@/lib/cms-storage';
 import { pipelineDraftStorage } from '@/server/storage/pipeline-draft-storage';
+import { resolveMasterSongStartOffsetSeconds } from './studio-cms-handoff';
 
 type LyricRow = { translation: string; transliteration: string; urdu: string; timestamp: string };
 const TRACKS: Record<string, { file: string; label: string }> = {
@@ -13,14 +14,27 @@ const TRACKS: Record<string, { file: string; label: string }> = {
 };
 const textValue = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 
-function parseVtt(content: string): LyricRow[] {
+function shiftVttTimestamp(raw: string, offsetSeconds: number): string {
+  if (!offsetSeconds || offsetSeconds <= 0) return raw;
+  const m = /^(\d{2,}):([0-5]\d):([0-5]\d)\.(\d{3})$/.exec(raw.trim());
+  if (!m) return raw;
+  const baseMs = ((Number(m[1]) * 60 + Number(m[2])) * 60 + Number(m[3])) * 1000 + Number(m[4]);
+  const shiftedMs = Math.max(0, Math.round(baseMs + offsetSeconds * 1000));
+  const hh = String(Math.floor(shiftedMs / 3600000)).padStart(2, '0');
+  const mm = String(Math.floor((shiftedMs % 3600000) / 60000)).padStart(2, '0');
+  const ss = String(Math.floor((shiftedMs % 60000) / 1000)).padStart(2, '0');
+  const ms = String(shiftedMs % 1000).padStart(3, '0');
+  return `${hh}:${mm}:${ss}.${ms}`;
+}
+
+function parseVtt(content: string, offsetSeconds = 0): LyricRow[] {
   const rows: LyricRow[] = [];
   const blocks = content.replace(/^\uFEFF/, '').replace(/\r/g, '').split(/\n\s*\n/);
   for (const block of blocks) {
     const lines = block.split('\n').map(line => line.trim()).filter(Boolean);
     const timingIndex = lines.findIndex(line => /^\d\d:\d\d:\d\d\.\d{3}\s+-->/.test(line));
     if (timingIndex < 0) continue;
-    const timestamp = lines[timingIndex].split('-->')[0].trim();
+    const timestamp = shiftVttTimestamp(lines[timingIndex].split('-->')[0].trim(), offsetSeconds);
     const lyric = lines.slice(timingIndex + 1).filter(line => !/^NOTE\b/.test(line)).join(' ').replace(/<[^>]+>/g, '').trim();
     if (lyric) rows.push({ translation: lyric, transliteration: '', urdu: '', timestamp });
   }
@@ -39,6 +53,11 @@ export function buildStudioCmsAutofill(release: CMSRelease) {
       !draft.downstreamStatus.subtitlesValid) {
     throw new Error('Approved Studio source could not be verified.');
   }
+  const studioMeta = release.studioProduction as Record<string, any> | undefined;
+  const selectedMaster =
+    draft.video?.formats?.[`${studioMeta?.format || 'lyric_master'}_${studioMeta?.orientation || 'landscape'}` as keyof NonNullable<typeof draft.video>['formats']] ||
+    draft.video?.formats?.lyric_master_landscape;
+  const partAOffsetSeconds = resolveMasterSongStartOffsetSeconds(draft, selectedMaster);
   const folder = path.join(process.cwd(), '.data', 'pipeline-drafts', draftId, 'subtitles');
   const tracks: Record<string, LyricRow[]> = {};
   const warnings: string[] = [];
@@ -48,7 +67,7 @@ export function buildStudioCmsAutofill(release: CMSRelease) {
       warnings.push(config.label + ': approved subtitle file not found');
       continue;
     }
-    const rows = parseVtt(fs.readFileSync(file, 'utf8'));
+    const rows = parseVtt(fs.readFileSync(file, 'utf8'), partAOffsetSeconds);
     if (!rows.length) {
       warnings.push(config.label + ': no readable lyric cues');
       continue;

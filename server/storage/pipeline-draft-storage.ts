@@ -183,6 +183,7 @@ export const pipelineDraftStorage = {
     const now = new Date().toISOString();
     const draft: PipelineDraft = {
       draftId,
+      ...(params.initialSourceAssetId ? {initialSourceAssetId: params.initialSourceAssetId} : {}),
       slug,
       title: cleanTitle,
       primaryLanguage: params.primaryLanguage || 'ur',

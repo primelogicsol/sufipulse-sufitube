@@ -18448,145 +18448,6 @@
     }
   },
   {
-    "id": "release_1787948603542_RJeRdBuRto0",
-    "slug": "sufipulse-studio-i-dr-kumar-foundation-usa-is-live",
-    "title": "SufiPulse Studio I Dr Kumar Foundation USA is live!",
-    "status": "published",
-    "source": "youtube",
-    "format": "live",
-    "releaseType": "studio-release",
-    "youtubeUrl": "https://www.youtube.com/watch?v=RJeRdBuRto0",
-    "thumbnailUrl": "https://i.ytimg.com/vi/RJeRdBuRto0/maxresdefault_live.jpg",
-    "viewCount": 0,
-    "createdAt": "2026-08-28T20:23:23.542Z",
-    "updatedAt": "2026-09-03T13:12:05.249Z",
-    "youtubeId": "RJeRdBuRto0",
-    "durationSeconds": 0,
-    "description": "",
-    "lyrics": {},
-    "themes": [
-      "spiritual_journey"
-    ],
-    "canonicalTitle": "SufiPulse Studio I Dr Kumar Foundation USA is live!",
-    "canonicalStatus": "inferred",
-    "governanceOrigin": "native_governed",
-    "youtubeTitle": "SufiPulse Studio I Dr Kumar Foundation USA is live!",
-    "canonicalThumbnail": "https://i.ytimg.com/vi/RJeRdBuRto0/maxresdefault_live.jpg",
-    "youtubeThumbnailUrl": "https://i.ytimg.com/vi/RJeRdBuRto0/maxresdefault_live.jpg",
-    "metadataStatus": "synced",
-    "releaseDate": "2026-02-20",
-    "durationFormatted": "0:00",
-    "likeCount": 0,
-    "enableLyrics": false,
-    "enableCommentary": true,
-    "enableSponsors": false,
-    "enableAdoption": true,
-    "enableCredits": true,
-    "availableLanguages": [
-      "en",
-      "ur"
-    ],
-    "defaultLanguage": "en",
-    "youtubeCaptionTracks": {},
-    "publishedAt": "2026-02-20T09:42:29Z",
-    "visibility": "public",
-    "youtubeStats": {
-      "viewCount": 0,
-      "likeCount": 0,
-      "commentCount": 0,
-      "duration": "0:00",
-      "durationSeconds": 0,
-      "publishedAt": "2026-02-20T09:42:29Z",
-      "thumbnailUrl": "https://i.ytimg.com/vi/RJeRdBuRto0/maxresdefault_live.jpg",
-      "title": "SufiPulse Studio I Dr Kumar Foundation USA is live!",
-      "liveBroadcastContent": "upcoming"
-    },
-    "lastYoutubeSyncAt": "2026-09-03T13:12:05.249Z",
-    "distribution": {
-      "sufipulse_radio": {
-        "platform": "sufipulse_radio",
-        "status": "not_started",
-        "isVerified": false,
-        "isVisible": true
-      },
-      "youtube": {
-        "platform": "youtube",
-        "status": "published",
-        "isVerified": true,
-        "isVisible": true,
-        "url": "https://www.youtube.com/watch?v=RJeRdBuRto0",
-        "publishedAt": "2026-02-20T09:42:29Z"
-      },
-      "spotify": {
-        "platform": "spotify",
-        "status": "not_started",
-        "isVerified": false,
-        "isVisible": true
-      },
-      "apple_music": {
-        "platform": "apple_music",
-        "status": "not_started",
-        "isVerified": false,
-        "isVisible": true
-      },
-      "instagram": {
-        "platform": "instagram",
-        "status": "published",
-        "url": "https://www.instagram.com/sufipulseusa/",
-        "isVerified": true,
-        "isVisible": true,
-        "lastCheckedAt": "2026-11-15T11:34:30.182Z"
-      },
-      "x": {
-        "platform": "x",
-        "status": "not_started",
-        "isVerified": false,
-        "isVisible": true
-      },
-      "facebook": {
-        "platform": "facebook",
-        "status": "published",
-        "url": "https://www.facebook.com/profile.php?id=61591758150138",
-        "isVerified": true,
-        "isVisible": true,
-        "lastCheckedAt": "2026-11-15T11:35:01.245Z"
-      }
-    },
-    "defaultAudioLanguage": "ur",
-    "writer": "writers_ed6c98ae-bac7-44cd-8765-2f9fc35ef9a9",
-    "sufiConcepts": [
-      "tasawwuf"
-    ],
-    "moods": [
-      "contemplative"
-    ],
-    "targetRegions": [],
-    "targetLanguages": [
-      "ur",
-      "en"
-    ],
-    "titleSource": "youtube",
-    "registryOrder": 93,
-    "titleOverride": false,
-    "titleOverrideAt": null,
-    "titleOverrideBy": null,
-    "youtubeTitleLastSyncedAt": "2026-09-03T13:12:05.249Z",
-    "youtubeDescription": "",
-    "formatClassificationSource": "inferred",
-    "youtubeCategory": {
-      "id": "10"
-    },
-    "youtubeLicense": "creativeCommon",
-    "privacyStatus": "unlisted",
-    "embeddable": true,
-    "licensedContent": false,
-    "descriptionOverride": false,
-    "descriptionOverrideAt": null,
-    "descriptionOverrideBy": null,
-    "youtubeContentType": "UNSPECIFIED",
-    "lyricist": "writers_ed6c98ae-bac7-44cd-8765-2f9fc35ef9a9"
-  },
-  {
     "id": "release_1787948603542_1iSM-HieULM",
     "slug": "thori-si-toh-lift-kar-de",
     "title": "Thori Si Toh Lift Kar De",
@@ -20846,7 +20707,7 @@
     "enableAdoption": true,
     "enableCredits": true,
     "createdAt": "2026-12-02T11:00:21.707Z",
-    "updatedAt": "2026-12-02T16:27:30.075Z",
+    "updatedAt": "2026-12-12T19:43:30.670Z",
     "studioProduction": {
       "draftId": "draft_1796193969262_f5fcb104",
       "format": "lyric_master",
@@ -20864,10 +20725,13 @@
       },
       "youtube": {
         "platform": "youtube",
-        "status": "processing",
+        "status": "published",
         "isVerified": true,
-        "isVisible": false,
-        "url": "https://www.youtube.com/watch?v=xpTs7SZ5vuo"
+        "isVisible": true,
+        "url": "https://www.youtube.com/watch?v=xpTs7SZ5vuo",
+        "publishedAt": "2026-12-02T11:57:30Z",
+        "lastCheckedAt": "2026-12-12T19:43:30.670Z",
+        "youtubeContentType": "VIDEO_ON_DEMAND"
       },
       "spotify": {
         "platform": "spotify",
@@ -21956,5 +21820,2590 @@
       "telegram": "🌙 *New Release on SufiPulse*\n\n*\"Waah Re Khuda, Teri Khudaai\"*\nKalam: Dr. Zarf-e-Noori\n\nA sacred kalam — now live on YouTube with multilingual subtitles.\n\n▶️ https://www.youtube.com/watch?v=xpTs7SZ5vuo\n\nSubscribe: https://www.youtube.com/@sufipulse/\n\n#SufiMusic #Kalam #SufiPulse #IslamicMusic #DevotionalMusic",
       "youtube": "New Release: \"Waah Re Khuda, Teri Khudaai\"\nKalam: Dr. Zarf-e-Noori\n\nA sacred Sufi kalam — now available with multilingual subtitles.\n\n#SufiMusic #Kalam #SufiPulse #IslamicMusic #DevotionalMusic #SufiPoetry #KashmiriMusic"
     }
+  },
+  {
+    "id": "studio_draft_1797038874746_09c69b73",
+    "title": "Noor Ka Tarjuman",
+    "canonicalTitle": "Noor Ka Tarjuman",
+    "slug": "release-draft-1797038874746-09c69b73",
+    "youtubeId": "7m-o1VPTQAA",
+    "description": "Noor Ka Tarjuman | SufiPulse USA\n\nAn original musical reflection presented by SufiPulse USA, exploring the spiritual and poetic themes expressed in its approved canonical kalam.\n\nOfficial lyrics and available language tracks are sourced from the approved Hybrid Studio master.",
+    "releaseDate": "2026-12-12T09:23:34.446Z",
+    "durationSeconds": 937.04,
+    "durationFormatted": "00:15:37",
+    "viewCount": 0,
+    "likeCount": 0,
+    "status": "published",
+    "visibility": "public",
+    "format": "video",
+    "source": "studio_pipeline",
+    "contentReadinessState": "web_published",
+    "availableLanguages": [
+      "ur",
+      "en-rom",
+      "hi",
+      "en"
+    ],
+    "defaultLanguage": "ur",
+    "thumbnailUrl": "/api/public/release-artwork/release-draft-1797038874746-09c69b73/8da8454dbdfabdc118e53f3ccd64184e35c106921ca1a246154052dd3871b4a5.jpg",
+    "canonicalThumbnail": "/api/public/release-artwork/release-draft-1797038874746-09c69b73/8da8454dbdfabdc118e53f3ccd64184e35c106921ca1a246154052dd3871b4a5.jpg",
+    "canonicalLyrics": {
+      "text": "یہ نور کیا ہے یہ رنگ کیا ہے\nیہ عکس کیا ہے یہ راز کیا ہے\nنگاہ محدود جہاں لامحدود\nپھر یہ دعویٰٔ ادراک کیا ہے\n\nچشم نے نور کا پیغام لیا\nمغز نے اس کو اک انجام دیا\nظلمت میں بیٹھا ہوا اک مفسر\nجس نے ہر رنگ کو اک نام دیا\n\nنہ اس نے دیکھی شفق کی لالی\nنہ اس نے دیکھی سحر کی تجلی\nعجب ہے فطرت کا یہ کرشمہ\nاسی سے قائم ہے بزمِ ہستی\n\nجو خود نور سے بے خبر ہے\nوہی نور کا ترجماں ہے\nجو خود ظلمتوں میں نہاں ہے\nوہی رنگ و نور کا بیاں ہے\n\nیہ نگاہ ہے یا کوئی حجاب\nیہ حقیقت ہے یا کوئی خواب\n\nاٹھ اے خودی حجاب اٹھا\nنگاہ سے آگے جہاں تلاش کر\n\nنہ مغز میں آفتاب کوئی\nنہ مغز میں ماہتاب کوئی\nنہ گل کی رنگت نہ موجِ دریا\nنہ کہکشاں نہ سحاب کوئی\n\nفقط اشاروں کی انجمن ہے\nفقط پیاموں کا اک چمن ہے\nمگر اسی پردۂ شب سے\nعیاں یہ رنگین کائنات ہے\n\nاے عقل تیرا غرور کیسا\nتیرے یقیں کا سرور کیسا\nتیری رسائی ہے چند عکسوں تک\nپھر دعویٰٔ شعور کیسا\n\nجسے تو سمجھا ہے کل حقیقت\nوہ تیرے ادراک کی ہے صورت\nابھی تو باقی ہیں صد حجابات\nابھی کہاں منزلِ بصیرت\n\nجو خود نور سے بے خبر ہے\nوہی نور کا ترجماں ہے\nجو خود ظلمتوں میں نہاں ہے\nوہی رنگ و نور کا بیاں ہے\n\nیہ نگاہ ہے یا کوئی حجاب\nیہ حقیقت ہے یا کوئی خواب\n\nاٹھ اے خودی حجاب اٹھا\nنگاہ سے آگے جہاں تلاش کر\n\nبصارتوں کی حدوں سے گزر جا\nبصیرتوں کے جہاں میں اتر جا\nطلسمِ رنگ و بو سے نکل کر\nتو اپنے باطن کی جانب سفر کر\n\nنہ ہر تجلی جمالِ مطلق\nنہ ہر نشاں ہے کمالِ مطلق\nیہ کائنات اک کتابِ آیات\nتلاش کر تو جمالِ حق\n\nشکست دے اپنے وہم و گماں کو\nشکست دے فریبِ نگاہ کو\nتیری پرواز کی کوئی حد نہیں\nتو محدود نہ کر اپنی روح کو\n\nحجاب اٹھا\n\nخودی جگا\nبصیرت جگا\n\nنگاہ سے آگے جہاں بھی ہیں\nتیرے شعور کے امتحاں بھی ہیں\nتیری بصارت کی حد کے آگے\nہزار عالم ابھی نہاں بھی ہیں\n\nجو خود نور سے بے خبر ہے\nوہی نور کا ترجماں ہے\nجو خود ظلمتوں میں نہاں ہے\nوہی رنگ و نور کا بیاں ہے\n\nجو خود نور سے بے خبر ہے\nوہی نور کا ترجماں ہے\nجو خود ظلمتوں میں نہاں ہے\nوہی رنگ و نور کا بیاں ہے\n\nنگاہ محدود\nحقیقت لامحدود\n\nشعور محدود\nتجلی لامحدود\n\nاے زائرِ راہِ معرفت\nاے طالبِ رازِ حیات\n\nجس کی نگاہ ہی نور سے محروم\nاسی کی تفسیر پر تیرا یقین\n\nکیا تیری چشم کی آخری حد ہی\nحدِ کائنات ہے",
+      "primaryLanguage": "ur",
+      "languages": [
+        "ur",
+        "en-rom",
+        "hi",
+        "en"
+      ],
+      "source": "MANUAL",
+      "status": "APPROVED",
+      "approvedAt": "2026-12-12T09:23:34.446Z",
+      "approvedBy": "fk.envcal@gmail.com"
+    },
+    "videoStructure": {
+      "songEndMs": 329000,
+      "postSongStartMs": 329000,
+      "boundarySource": "PRODUCTION_TIMELINE",
+      "boundaryVerifiedAt": "2026-12-12T09:23:34.446Z",
+      "boundaryVerifiedBy": "fk.envcal@gmail.com"
+    },
+    "publicCredits": {
+      "rights": {
+        "publishedBy": "SufiPulse USA",
+        "registeredReleaseId": "SP-KS-2026-027",
+        "platform": "SufiTube",
+        "copyrightHolder": "SufiPulse USA",
+        "licensingText": "Standard SufiPulse License"
+      },
+      "artistic": {
+        "musicProducer": "SufiPulse USA",
+        "leadVocalist": "Ali Sultan",
+        "lyricist": "Dr. Zarf-e-Noori",
+        "composer": "Dr. Zarf-e-Noori",
+        "backgroundVocals": "Hamza"
+      },
+      "production": {
+        "productionSupervision": "SufiPulse Studio USA",
+        "recordedAt": "SufiPulse Studio",
+        "recordingEngineer": "Lucas Ray, Michael \"SufiPulse\" Hartman",
+        "mixMaster": "Ryan Cole, Elijah James",
+        "soundDesign": "Elijah James"
+      },
+      "visual": {
+        "videoDirection": "SufiPulse Visuals",
+        "editing": "SufiPulse Media Team",
+        "thumbnailDesign": "SufiPulse Design Team",
+        "artwork": "SufiPulse Design Team"
+      },
+      "literary": {
+        "romanTransliteration": "SufiPulse Editorial",
+        "englishTranslation": "SufiPulse Editorial Board",
+        "thematicInterpretation": "Literary Committee",
+        "proofreading": "SufiPulse Editorial"
+      }
+    },
+    "enableLyrics": true,
+    "enableCommentary": true,
+    "enableSponsors": true,
+    "enableAdoption": true,
+    "enableCredits": true,
+    "createdAt": "2026-12-12T09:23:34.446Z",
+    "updatedAt": "2026-12-12T19:43:30.670Z",
+    "studioProduction": {
+      "draftId": "draft_1797038874746_09c69b73",
+      "format": "lyric_master",
+      "orientation": "landscape",
+      "outputPath": "C:\\Users\\Fayaz\\Sufipulseupdate2026\\Sufipulseupdate\\.data\\pipeline-drafts\\draft_1797038874746_09c69b73\\video\\video_lyric_master_landscape_rev1.mp4",
+      "approvedAt": "2026-12-12T09:23:34.446Z",
+      "notes": ""
+    },
+    "distribution": {
+      "sufipulse_radio": {
+        "platform": "sufipulse_radio",
+        "status": "not_started",
+        "isVerified": false,
+        "isVisible": true
+      },
+      "youtube": {
+        "platform": "youtube",
+        "status": "published",
+        "isVerified": true,
+        "isVisible": true,
+        "url": "https://www.youtube.com/watch?v=7m-o1VPTQAA",
+        "publishedAt": "2026-12-12T09:54:53Z",
+        "lastCheckedAt": "2026-12-12T19:43:30.670Z",
+        "youtubeContentType": "VIDEO_ON_DEMAND"
+      },
+      "spotify": {
+        "platform": "spotify",
+        "status": "not_started",
+        "isVerified": false,
+        "isVisible": true
+      },
+      "apple_music": {
+        "platform": "apple_music",
+        "status": "not_started",
+        "isVerified": false,
+        "isVisible": true
+      },
+      "instagram": {
+        "platform": "instagram",
+        "status": "published",
+        "url": "https://www.instagram.com/sufipulseusa/",
+        "isVerified": true,
+        "isVisible": true,
+        "lastCheckedAt": "2026-12-12T09:23:34.447Z"
+      },
+      "x": {
+        "platform": "x",
+        "status": "not_started",
+        "isVerified": false,
+        "isVisible": true
+      },
+      "facebook": {
+        "platform": "facebook",
+        "status": "published",
+        "url": "https://www.facebook.com/profile.php?id=61591758150138",
+        "isVerified": true,
+        "isVisible": true,
+        "lastCheckedAt": "2026-12-12T09:23:34.447Z"
+      }
+    },
+    "youtubeUrl": "https://www.youtube.com/watch?v=7m-o1VPTQAA",
+    "youtubeChannelId": "UCraDr3i5A3k0j7typ6tOOsQ",
+    "youtubeTitle": "Noor Ka Tarjuman",
+    "lyrics": {
+      "ur": "یہ نور کیا ہے یہ رنگ کیا ہے\nیہ عکس کیا ہے یہ راز کیا ہے\nنگاہ محدود جہاں لامحدود\nپھر یہ دعویٰٔ ادراک کیا ہے\n\nچشم نے نور کا پیغام لیا\nمغز نے اس کو اک انجام دیا\nظلمت میں بیٹھا ہوا اک مفسر\nجس نے ہر رنگ کو اک نام دیا\n\nنہ اس نے دیکھی شفق کی لالی\nنہ اس نے دیکھی سحر کی تجلی\nعجب ہے فطرت کا یہ کرشمہ\nاسی سے قائم ہے بزمِ ہستی\n\nجو خود نور سے بے خبر ہے\nوہی نور کا ترجماں ہے\nجو خود ظلمتوں میں نہاں ہے\nوہی رنگ و نور کا بیاں ہے\n\nیہ نگاہ ہے یا کوئی حجاب\nیہ حقیقت ہے یا کوئی خواب\n\nاٹھ اے خودی حجاب اٹھا\nنگاہ سے آگے جہاں تلاش کر\n\nنہ مغز میں آفتاب کوئی\nنہ مغز میں ماہتاب کوئی\nنہ گل کی رنگت نہ موجِ دریا\nنہ کہکشاں نہ سحاب کوئی\n\nفقط اشاروں کی انجمن ہے\nفقط پیاموں کا اک چمن ہے\nمگر اسی پردۂ شب سے\nعیاں یہ رنگین کائنات ہے\n\nاے عقل تیرا غرور کیسا\nتیرے یقیں کا سرور کیسا\nتیری رسائی ہے چند عکسوں تک\nپھر دعویٰٔ شعور کیسا\n\nجسے تو سمجھا ہے کل حقیقت\nوہ تیرے ادراک کی ہے صورت\nابھی تو باقی ہیں صد حجابات\nابھی کہاں منزلِ بصیرت\n\nجو خود نور سے بے خبر ہے\nوہی نور کا ترجماں ہے\nجو خود ظلمتوں میں نہاں ہے\nوہی رنگ و نور کا بیاں ہے\n\nیہ نگاہ ہے یا کوئی حجاب\nیہ حقیقت ہے یا کوئی خواب\n\nاٹھ اے خودی حجاب اٹھا\nنگاہ سے آگے جہاں تلاش کر\n\nبصارتوں کی حدوں سے گزر جا\nبصیرتوں کے جہاں میں اتر جا\nطلسمِ رنگ و بو سے نکل کر\nتو اپنے باطن کی جانب سفر کر\n\nنہ ہر تجلی جمالِ مطلق\nنہ ہر نشاں ہے کمالِ مطلق\nیہ کائنات اک کتابِ آیات\nتلاش کر تو جمالِ حق\n\nشکست دے اپنے وہم و گماں کو\nشکست دے فریبِ نگاہ کو\nتیری پرواز کی کوئی حد نہیں\nتو محدود نہ کر اپنی روح کو\n\nحجاب اٹھا\n\nخودی جگا\nبصیرت جگا\n\nنگاہ سے آگے جہاں بھی ہیں\nتیرے شعور کے امتحاں بھی ہیں\nتیری بصارت کی حد کے آگے\nہزار عالم ابھی نہاں بھی ہیں\n\nجو خود نور سے بے خبر ہے\nوہی نور کا ترجماں ہے\nجو خود ظلمتوں میں نہاں ہے\nوہی رنگ و نور کا بیاں ہے\n\nجو خود نور سے بے خبر ہے\nوہی نور کا ترجماں ہے\nجو خود ظلمتوں میں نہاں ہے\nوہی رنگ و نور کا بیاں ہے\n\nنگاہ محدود\nحقیقت لامحدود\n\nشعور محدود\nتجلی لامحدود\n\nاے زائرِ راہِ معرفت\nاے طالبِ رازِ حیات\n\nجس کی نگاہ ہی نور سے محروم\nاسی کی تفسیر پر تیرا یقین\n\nکیا تیری چشم کی آخری حد ہی\nحدِ کائنات ہے",
+      "en-rom": "Ye noor kya hai ye rang kya hai\nYe aks kya hai ye raaz kya hai\nNigaah mahdood jahaan laamahdood\nPhir ye daawa-e-idraak kya hai\n\nChashm ne noor ka paighaam liya\nMaghz ne usko ik anjaam diya\nZulmat mein baitha hua ik mufassir\nJisne har rang ko ik naam diya\n\nNa usne dekhee shafaq kee laalee\nNa usne dekhee sahar kee tajallee\nAjab hai fitrat ka ye karishma\nUsee se qaayam hai bazm-e-hastee\n\nJo khud noor se bekhabar hai\nWahee noor ka tarjumaan hai\nJo khud zulmaton mein nihaan hai\nWahee rang-o-noor ka bayaan hai\n\nYe nigaah hai ya koee hijaab\nYe haqeeqat hai ya koee khwaab\n\nUth ai khudee hijaab utha\nNigaah se aage jahaan talaash kar\n\nNa maghz mein aaftaab koee\nNa maghz mein maahtaab koee\nNa gul kee rangat na mauj-e-dariya\nNa kahkashaan na sahaab koee\n\nFaqat ishaaron kee anjuman hai\nFaqat payaamon ka ik chaman hai\nMagar isee parda-e-shab se\nAyaan ye rangeen kaayenaat hai\n\nAi aql tera ghuroor kaisa\nTere yaqeen ka suroor kaisa\nTeree rasaaee hai chand akson tak\nPhir daawa-e-shaoor kaisa\n\nJise too samjha hai kul haqeeqat\nWo tere idraak kee hai soorat\nAbhee to baaqee hain sad hijaabaat\nAbhee kahaan manzil-e-baseerat\n\nJo khud noor se bekhabar hai\nWahee noor ka tarjumaan hai\nJo khud zulmaton mein nihaan hai\nWahee rang-o-noor ka bayaan hai\n\nYe nigaah hai ya koee hijaab\nYe haqeeqat hai ya koee khwaab\n\nUth ai khudee hijaab utha\nNigaah se aage jahaan talaash kar\n\nBasaaraton kee hadon se guzar ja\nBaseeraton ke jahaan mein utar ja\nTilism-e-rang-o-boo se nikal kar\nToo apne baatin kee jaanib safar kar\n\nNa har tajallee jamaal-e-mutlaq\nNa har nishaan hai kamaal-e-mutlaq\nYe kaayenaat ik kitaab-e-aayaat\nTalaash kar too jamaal-e-haq\n\nShikast de apne wahm-o-gumaan ko\nShikast de fareb-e-nigaah ko\nTeree parwaaz kee koee had naheen\nToo mahdood na kar apnee rooh ko\n\nHijaab utha\n\nKhudee jaga\nBaseerat jaga\n\nNigaah se aage jahaan bhee hain\nTere shaoor ke imtihaan bhee hain\nTeree basaarat kee had ke aage\nHazaar aalam abhee nihaan bhee hain\n\nJo khud noor se bekhabar hai\nWahee noor ka tarjumaan hai\nJo khud zulmaton mein nihaan hai\nWahee rang-o-noor ka bayaan hai\n\nJo khud noor se bekhabar hai\nWahee noor ka tarjumaan hai\nJo khud zulmaton mein nihaan hai\nWahee rang-o-noor ka bayaan hai\n\nNigaah mahdood\nHaqeeqat laamahdood\n\nShaoor mahdood\nTajallee laamahdood\n\nAi zaair-e-raah-e-maarifat\nAi taalib-e-raaz-e-hayaat\n\nJiskee nigaah hee noor se mahroom\nUsee kee tafseer par tera yaqeen\n\nKya teree chashm kee aakhiree had hee\nHad-e-kaayenaat hai",
+      "hi": "ये नूर क्या है ये रंग क्या है\nये अक्स क्या है ये राज़ क्या है\nनिगाह महदूद जहाँ लामहदूद\nफिर ये दावा-ए-इद्राक क्या है\n\nचश्म ने नूर का पैग़ाम लिया\nमग़्ज़ ने उसको इक अंजाम दिया\nज़ुल्मत में बैठा हुआ इक मुफ़स्सिर\nजिसने हर रंग को इक नाम दिया\n\nन उसने देखी शफ़क़ की लाली\nन उसने देखी सहर की तजल्ली\nअजब है फ़ितरत का ये करिश्मा\nउसी से क़ायम है बज़्म-ए-हस्ती\n\nजो ख़ुद नूर से बेख़बर है\nवही नूर का तर्जुमाँ है\nजो ख़ुद ज़ुल्मतों में निहाँ है\nवही रंग-ओ-नूर का बयाँ है\n\nये निगाह है या कोई हिजाब\nये हक़ीक़त है या कोई ख़्वाब\n\nउठ ऐ ख़ुदी हिजाब उठा\nनिगाह से आगे जहाँ तलाश कर\n\nन मग़्ज़ में आफ़्ताब कोई\nन मग़्ज़ में माहताब कोई\nन गुल की रंगत न मौज-ए-दरिया\nन कहकशाँ न सहाब कोई\n\nफ़क़त इशारों की अंजुमन है\nफ़क़त पयामों का इक चमन है\nमगर इसी पर्दा-ए-शब से\nअयाँ ये रंगीन काएनात है\n\nऐ अक़्ल तेरा ग़ुरूर कैसा\nतेरे यक़ीं का सुरूर कैसा\nतेरी रसाई है चंद अक्सों तक\nफिर दावा-ए-शऊर कैसा\n\nजिसे तू समझा है कुल हक़ीक़त\nवो तेरे इद्राक की है सूरत\nअभी तो बाक़ी हैं सद हिजाबात\nअभी कहाँ मंज़िल-ए-बसीरत\n\nजो ख़ुद नूर से बेख़बर है\nवही नूर का तर्जुमाँ है\nजो ख़ुद ज़ुल्मतों में निहाँ है\nवही रंग-ओ-नूर का बयाँ है\n\nये निगाह है या कोई हिजाब\nये हक़ीक़त है या कोई ख़्वाब\n\nउठ ऐ ख़ुदी हिजाब उठा\nनिगाह से आगे जहाँ तलाश कर\n\nबसारतों की हदों से गुज़र जा\nबसीरतों के जहाँ में उतर जा\nतिलिस्म-ए-रंग-ओ-बू से निकल कर\nतू अपने बातिन की जानिब सफ़र कर\n\nन हर तजल्ली जमाल-ए-मुतलक़\nन हर निशाँ है कमाल-ए-मुतलक़\nये काएनात इक किताब-ए-आयात\nतलाश कर तू जमाल-ए-हक़\n\nशिकस्त दे अपने वह्म-ओ-गुमाँ को\nशिकस्त दे फ़रेब-ए-निगाह को\nतेरी परवाज़ की कोई हद नहीं\nतू महदूद न कर अपनी रूह को\n\nहिजाब उठा\n\nख़ुदी जगा\nबसीरत जगा\n\nनिगाह से आगे जहाँ भी हैं\nतेरे शऊर के इम्तिहाँ भी हैं\nतेरी बसारत की हद के आगे\nहज़ार आलम अभी निहाँ भी हैं\n\nजो ख़ुद नूर से बेख़बर है\nवही नूर का तर्जुमाँ है\nजो ख़ुद ज़ुल्मतों में निहाँ है\nवही रंग-ओ-नूर का बयाँ है\n\nजो ख़ुद नूर से बेख़बर है\nवही नूर का तर्जुमाँ है\nजो ख़ुद ज़ुल्मतों में निहाँ है\nवही रंग-ओ-नूर का बयाँ है\n\nनिगाह महदूद\nहक़ीक़त लामहदूद\n\nशऊर महदूद\nतजल्ली लामहदूद\n\nऐ ज़ाइर-ए-राह-ए-मारिफ़त\nऐ तालिब-ए-राज़-ए-हयात\n\nजिसकी निगाह ही नूर से महरूम\nउसी की तफ़्सीर पर तेरा यक़ीन\n\nक्या तेरी चश्म की आख़िरी हद ही\nहद-ए-काएनात है",
+      "en": "What is this light what is this colour\nWhat is this reflection what is this mystery\nSight is finite yet the universe is infinite\nThen what justifies this claim of perception\n\nThe eye received the message of light\nThe brain gave that message form\nAn interpreter dwelling in darkness\nWho gave every colour a name\n\nIt has never seen the crimson twilight\nNor witnessed the radiance of dawn\nHow astonishing is this wonder of nature\nYet through it unfolds the spectacle of existence\n\nThat which itself knows nothing of light\nIs the very interpreter of light\nThat which itself lies hidden in darkness\nIs the narrator of colour and light\n\nIs this vision or merely a veil\nIs this reality or merely a dream\n\nAwaken O Self and lift the veil\nSeek the worlds beyond your sight\n\nWithin the brain there is no sun\nWithin the brain there is no moon\nNeither the colour of a rose nor the waves of a river\nNeither a galaxy nor a cloud\n\nThere is only a gathering of signals\nThere is only a garden of messages\nYet from behind this curtain of darkness\nEmerges the colourful universe\n\nO intellect what warrants your pride\nWhat is this intoxication of certainty\nYour reach extends to but a few reflections\nThen what justifies your claim to consciousness\n\nWhat you have mistaken for absolute reality\nIs but a form fashioned by your perception\nA hundred veils remain to be lifted\nHow distant still is the realm of inner insight\n\nThat which itself knows nothing of light\nIs the very interpreter of light\nThat which itself lies hidden in darkness\nIs the narrator of colour and light\n\nIs this vision or merely a veil\nIs this reality or merely a dream\n\nAwaken O Self and lift the veil\nSeek the worlds beyond your sight\n\nTranscend the boundaries of physical sight\nEnter the realm of inner insight\nEscape the enchantment of colour and fragrance\nJourney towards the depths of your inner being\n\nNot every manifestation is Absolute Beauty\nNot every sign is Absolute Perfection\nThis universe is a book of divine signs\nSeek within it the Beauty of the Divine Truth\n\nShatter your illusions and conjectures\nShatter the deception of your sight\nThere are no limits to your flight\nDo not confine your soul\n\nLift the veil\n\nAwaken the Self\nAwaken inner insight\n\nBeyond your sight lie other worlds\nAnd further trials of your consciousness\nBeyond the boundaries of your physical vision\nA thousand realms still lie concealed\n\nThat which itself knows nothing of light\nIs the very interpreter of light\nThat which itself lies hidden in darkness\nIs the narrator of colour and light\n\nThat which itself knows nothing of light\nIs the very interpreter of light\nThat which itself lies hidden in darkness\nIs the narrator of colour and light\n\nSight is finite\nReality is infinite\n\nConsciousness is finite\nDivine manifestation is infinite\n\nO pilgrim on the path of divine knowledge\nO seeker of the mystery of existence\n\nThat which itself is deprived of light\nIs it upon its interpretation that you place your faith\n\nIs the furthest limit of your vision\nTruly the boundary of the universe",
+      "urdu": "یہ نور کیا ہے یہ رنگ کیا ہے\nیہ عکس کیا ہے یہ راز کیا ہے\nنگاہ محدود جہاں لامحدود\nپھر یہ دعویٰٔ ادراک کیا ہے\n\nچشم نے نور کا پیغام لیا\nمغز نے اس کو اک انجام دیا\nظلمت میں بیٹھا ہوا اک مفسر\nجس نے ہر رنگ کو اک نام دیا\n\nنہ اس نے دیکھی شفق کی لالی\nنہ اس نے دیکھی سحر کی تجلی\nعجب ہے فطرت کا یہ کرشمہ\nاسی سے قائم ہے بزمِ ہستی\n\nجو خود نور سے بے خبر ہے\nوہی نور کا ترجماں ہے\nجو خود ظلمتوں میں نہاں ہے\nوہی رنگ و نور کا بیاں ہے\n\nیہ نگاہ ہے یا کوئی حجاب\nیہ حقیقت ہے یا کوئی خواب\n\nاٹھ اے خودی حجاب اٹھا\nنگاہ سے آگے جہاں تلاش کر\n\nنہ مغز میں آفتاب کوئی\nنہ مغز میں ماہتاب کوئی\nنہ گل کی رنگت نہ موجِ دریا\nنہ کہکشاں نہ سحاب کوئی\n\nفقط اشاروں کی انجمن ہے\nفقط پیاموں کا اک چمن ہے\nمگر اسی پردۂ شب سے\nعیاں یہ رنگین کائنات ہے\n\nاے عقل تیرا غرور کیسا\nتیرے یقیں کا سرور کیسا\nتیری رسائی ہے چند عکسوں تک\nپھر دعویٰٔ شعور کیسا\n\nجسے تو سمجھا ہے کل حقیقت\nوہ تیرے ادراک کی ہے صورت\nابھی تو باقی ہیں صد حجابات\nابھی کہاں منزلِ بصیرت\n\nجو خود نور سے بے خبر ہے\nوہی نور کا ترجماں ہے\nجو خود ظلمتوں میں نہاں ہے\nوہی رنگ و نور کا بیاں ہے\n\nیہ نگاہ ہے یا کوئی حجاب\nیہ حقیقت ہے یا کوئی خواب\n\nاٹھ اے خودی حجاب اٹھا\nنگاہ سے آگے جہاں تلاش کر\n\nبصارتوں کی حدوں سے گزر جا\nبصیرتوں کے جہاں میں اتر جا\nطلسمِ رنگ و بو سے نکل کر\nتو اپنے باطن کی جانب سفر کر\n\nنہ ہر تجلی جمالِ مطلق\nنہ ہر نشاں ہے کمالِ مطلق\nیہ کائنات اک کتابِ آیات\nتلاش کر تو جمالِ حق\n\nشکست دے اپنے وہم و گماں کو\nشکست دے فریبِ نگاہ کو\nتیری پرواز کی کوئی حد نہیں\nتو محدود نہ کر اپنی روح کو\n\nحجاب اٹھا\n\nخودی جگا\nبصیرت جگا\n\nنگاہ سے آگے جہاں بھی ہیں\nتیرے شعور کے امتحاں بھی ہیں\nتیری بصارت کی حد کے آگے\nہزار عالم ابھی نہاں بھی ہیں\n\nجو خود نور سے بے خبر ہے\nوہی نور کا ترجماں ہے\nجو خود ظلمتوں میں نہاں ہے\nوہی رنگ و نور کا بیاں ہے\n\nجو خود نور سے بے خبر ہے\nوہی نور کا ترجماں ہے\nجو خود ظلمتوں میں نہاں ہے\nوہی رنگ و نور کا بیاں ہے\n\nنگاہ محدود\nحقیقت لامحدود\n\nشعور محدود\nتجلی لامحدود\n\nاے زائرِ راہِ معرفت\nاے طالبِ رازِ حیات\n\nجس کی نگاہ ہی نور سے محروم\nاسی کی تفسیر پر تیرا یقین\n\nکیا تیری چشم کی آخری حد ہی\nحدِ کائنات ہے",
+      "roman_urdu": "Ye noor kya hai ye rang kya hai\nYe aks kya hai ye raaz kya hai\nNigaah mahdood jahaan laamahdood\nPhir ye daawa-e-idraak kya hai\n\nChashm ne noor ka paighaam liya\nMaghz ne usko ik anjaam diya\nZulmat mein baitha hua ik mufassir\nJisne har rang ko ik naam diya\n\nNa usne dekhee shafaq kee laalee\nNa usne dekhee sahar kee tajallee\nAjab hai fitrat ka ye karishma\nUsee se qaayam hai bazm-e-hastee\n\nJo khud noor se bekhabar hai\nWahee noor ka tarjumaan hai\nJo khud zulmaton mein nihaan hai\nWahee rang-o-noor ka bayaan hai\n\nYe nigaah hai ya koee hijaab\nYe haqeeqat hai ya koee khwaab\n\nUth ai khudee hijaab utha\nNigaah se aage jahaan talaash kar\n\nNa maghz mein aaftaab koee\nNa maghz mein maahtaab koee\nNa gul kee rangat na mauj-e-dariya\nNa kahkashaan na sahaab koee\n\nFaqat ishaaron kee anjuman hai\nFaqat payaamon ka ik chaman hai\nMagar isee parda-e-shab se\nAyaan ye rangeen kaayenaat hai\n\nAi aql tera ghuroor kaisa\nTere yaqeen ka suroor kaisa\nTeree rasaaee hai chand akson tak\nPhir daawa-e-shaoor kaisa\n\nJise too samjha hai kul haqeeqat\nWo tere idraak kee hai soorat\nAbhee to baaqee hain sad hijaabaat\nAbhee kahaan manzil-e-baseerat\n\nJo khud noor se bekhabar hai\nWahee noor ka tarjumaan hai\nJo khud zulmaton mein nihaan hai\nWahee rang-o-noor ka bayaan hai\n\nYe nigaah hai ya koee hijaab\nYe haqeeqat hai ya koee khwaab\n\nUth ai khudee hijaab utha\nNigaah se aage jahaan talaash kar\n\nBasaaraton kee hadon se guzar ja\nBaseeraton ke jahaan mein utar ja\nTilism-e-rang-o-boo se nikal kar\nToo apne baatin kee jaanib safar kar\n\nNa har tajallee jamaal-e-mutlaq\nNa har nishaan hai kamaal-e-mutlaq\nYe kaayenaat ik kitaab-e-aayaat\nTalaash kar too jamaal-e-haq\n\nShikast de apne wahm-o-gumaan ko\nShikast de fareb-e-nigaah ko\nTeree parwaaz kee koee had naheen\nToo mahdood na kar apnee rooh ko\n\nHijaab utha\n\nKhudee jaga\nBaseerat jaga\n\nNigaah se aage jahaan bhee hain\nTere shaoor ke imtihaan bhee hain\nTeree basaarat kee had ke aage\nHazaar aalam abhee nihaan bhee hain\n\nJo khud noor se bekhabar hai\nWahee noor ka tarjumaan hai\nJo khud zulmaton mein nihaan hai\nWahee rang-o-noor ka bayaan hai\n\nJo khud noor se bekhabar hai\nWahee noor ka tarjumaan hai\nJo khud zulmaton mein nihaan hai\nWahee rang-o-noor ka bayaan hai\n\nNigaah mahdood\nHaqeeqat laamahdood\n\nShaoor mahdood\nTajallee laamahdood\n\nAi zaair-e-raah-e-maarifat\nAi taalib-e-raaz-e-hayaat\n\nJiskee nigaah hee noor se mahroom\nUsee kee tafseer par tera yaqeen\n\nKya teree chashm kee aakhiree had hee\nHad-e-kaayenaat hai",
+      "hindi": "ये नूर क्या है ये रंग क्या है\nये अक्स क्या है ये राज़ क्या है\nनिगाह महदूद जहाँ लामहदूद\nफिर ये दावा-ए-इद्राक क्या है\n\nचश्म ने नूर का पैग़ाम लिया\nमग़्ज़ ने उसको इक अंजाम दिया\nज़ुल्मत में बैठा हुआ इक मुफ़स्सिर\nजिसने हर रंग को इक नाम दिया\n\nन उसने देखी शफ़क़ की लाली\nन उसने देखी सहर की तजल्ली\nअजब है फ़ितरत का ये करिश्मा\nउसी से क़ायम है बज़्म-ए-हस्ती\n\nजो ख़ुद नूर से बेख़बर है\nवही नूर का तर्जुमाँ है\nजो ख़ुद ज़ुल्मतों में निहाँ है\nवही रंग-ओ-नूर का बयाँ है\n\nये निगाह है या कोई हिजाब\nये हक़ीक़त है या कोई ख़्वाब\n\nउठ ऐ ख़ुदी हिजाब उठा\nनिगाह से आगे जहाँ तलाश कर\n\nन मग़्ज़ में आफ़्ताब कोई\nन मग़्ज़ में माहताब कोई\nन गुल की रंगत न मौज-ए-दरिया\nन कहकशाँ न सहाब कोई\n\nफ़क़त इशारों की अंजुमन है\nफ़क़त पयामों का इक चमन है\nमगर इसी पर्दा-ए-शब से\nअयाँ ये रंगीन काएनात है\n\nऐ अक़्ल तेरा ग़ुरूर कैसा\nतेरे यक़ीं का सुरूर कैसा\nतेरी रसाई है चंद अक्सों तक\nफिर दावा-ए-शऊर कैसा\n\nजिसे तू समझा है कुल हक़ीक़त\nवो तेरे इद्राक की है सूरत\nअभी तो बाक़ी हैं सद हिजाबात\nअभी कहाँ मंज़िल-ए-बसीरत\n\nजो ख़ुद नूर से बेख़बर है\nवही नूर का तर्जुमाँ है\nजो ख़ुद ज़ुल्मतों में निहाँ है\nवही रंग-ओ-नूर का बयाँ है\n\nये निगाह है या कोई हिजाब\nये हक़ीक़त है या कोई ख़्वाब\n\nउठ ऐ ख़ुदी हिजाब उठा\nनिगाह से आगे जहाँ तलाश कर\n\nबसारतों की हदों से गुज़र जा\nबसीरतों के जहाँ में उतर जा\nतिलिस्म-ए-रंग-ओ-बू से निकल कर\nतू अपने बातिन की जानिब सफ़र कर\n\nन हर तजल्ली जमाल-ए-मुतलक़\nन हर निशाँ है कमाल-ए-मुतलक़\nये काएनात इक किताब-ए-आयात\nतलाश कर तू जमाल-ए-हक़\n\nशिकस्त दे अपने वह्म-ओ-गुमाँ को\nशिकस्त दे फ़रेब-ए-निगाह को\nतेरी परवाज़ की कोई हद नहीं\nतू महदूद न कर अपनी रूह को\n\nहिजाब उठा\n\nख़ुदी जगा\nबसीरत जगा\n\nनिगाह से आगे जहाँ भी हैं\nतेरे शऊर के इम्तिहाँ भी हैं\nतेरी बसारत की हद के आगे\nहज़ार आलम अभी निहाँ भी हैं\n\nजो ख़ुद नूर से बेख़बर है\nवही नूर का तर्जुमाँ है\nजो ख़ुद ज़ुल्मतों में निहाँ है\nवही रंग-ओ-नूर का बयाँ है\n\nजो ख़ुद नूर से बेख़बर है\nवही नूर का तर्जुमाँ है\nजो ख़ुद ज़ुल्मतों में निहाँ है\nवही रंग-ओ-नूर का बयाँ है\n\nनिगाह महदूद\nहक़ीक़त लामहदूद\n\nशऊर महदूद\nतजल्ली लामहदूद\n\nऐ ज़ाइर-ए-राह-ए-मारिफ़त\nऐ तालिब-ए-राज़-ए-हयात\n\nजिसकी निगाह ही नूर से महरूम\nउसी की तफ़्सीर पर तेरा यक़ीन\n\nक्या तेरी चश्म की आख़िरी हद ही\nहद-ए-काएनात है",
+      "english": "What is this light what is this colour\nWhat is this reflection what is this mystery\nSight is finite yet the universe is infinite\nThen what justifies this claim of perception\n\nThe eye received the message of light\nThe brain gave that message form\nAn interpreter dwelling in darkness\nWho gave every colour a name\n\nIt has never seen the crimson twilight\nNor witnessed the radiance of dawn\nHow astonishing is this wonder of nature\nYet through it unfolds the spectacle of existence\n\nThat which itself knows nothing of light\nIs the very interpreter of light\nThat which itself lies hidden in darkness\nIs the narrator of colour and light\n\nIs this vision or merely a veil\nIs this reality or merely a dream\n\nAwaken O Self and lift the veil\nSeek the worlds beyond your sight\n\nWithin the brain there is no sun\nWithin the brain there is no moon\nNeither the colour of a rose nor the waves of a river\nNeither a galaxy nor a cloud\n\nThere is only a gathering of signals\nThere is only a garden of messages\nYet from behind this curtain of darkness\nEmerges the colourful universe\n\nO intellect what warrants your pride\nWhat is this intoxication of certainty\nYour reach extends to but a few reflections\nThen what justifies your claim to consciousness\n\nWhat you have mistaken for absolute reality\nIs but a form fashioned by your perception\nA hundred veils remain to be lifted\nHow distant still is the realm of inner insight\n\nThat which itself knows nothing of light\nIs the very interpreter of light\nThat which itself lies hidden in darkness\nIs the narrator of colour and light\n\nIs this vision or merely a veil\nIs this reality or merely a dream\n\nAwaken O Self and lift the veil\nSeek the worlds beyond your sight\n\nTranscend the boundaries of physical sight\nEnter the realm of inner insight\nEscape the enchantment of colour and fragrance\nJourney towards the depths of your inner being\n\nNot every manifestation is Absolute Beauty\nNot every sign is Absolute Perfection\nThis universe is a book of divine signs\nSeek within it the Beauty of the Divine Truth\n\nShatter your illusions and conjectures\nShatter the deception of your sight\nThere are no limits to your flight\nDo not confine your soul\n\nLift the veil\n\nAwaken the Self\nAwaken inner insight\n\nBeyond your sight lie other worlds\nAnd further trials of your consciousness\nBeyond the boundaries of your physical vision\nA thousand realms still lie concealed\n\nThat which itself knows nothing of light\nIs the very interpreter of light\nThat which itself lies hidden in darkness\nIs the narrator of colour and light\n\nThat which itself knows nothing of light\nIs the very interpreter of light\nThat which itself lies hidden in darkness\nIs the narrator of colour and light\n\nSight is finite\nReality is infinite\n\nConsciousness is finite\nDivine manifestation is infinite\n\nO pilgrim on the path of divine knowledge\nO seeker of the mystery of existence\n\nThat which itself is deprived of light\nIs it upon its interpretation that you place your faith\n\nIs the furthest limit of your vision\nTruly the boundary of the universe"
+    },
+    "lyricsStructure": {
+      "ur": [
+        {
+          "id": "studio_stanza_ur_01",
+          "type": "intro",
+          "heading": "",
+          "lines": [
+            "یہ نور کیا ہے یہ رنگ کیا ہے",
+            "یہ عکس کیا ہے یہ راز کیا ہے",
+            "نگاہ محدود جہاں لامحدود",
+            "پھر یہ دعویٰٔ ادراک کیا ہے"
+          ],
+          "order": 1,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_02",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "چشم نے نور کا پیغام لیا",
+            "مغز نے اس کو اک انجام دیا",
+            "ظلمت میں بیٹھا ہوا اک مفسر",
+            "جس نے ہر رنگ کو اک نام دیا"
+          ],
+          "order": 2,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_03",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "نہ اس نے دیکھی شفق کی لالی",
+            "نہ اس نے دیکھی سحر کی تجلی",
+            "عجب ہے فطرت کا یہ کرشمہ",
+            "اسی سے قائم ہے بزمِ ہستی"
+          ],
+          "order": 3,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_04",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "جو خود نور سے بے خبر ہے",
+            "وہی نور کا ترجماں ہے",
+            "جو خود ظلمتوں میں نہاں ہے",
+            "وہی رنگ و نور کا بیاں ہے"
+          ],
+          "order": 4,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_05",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "یہ نگاہ ہے یا کوئی حجاب",
+            "یہ حقیقت ہے یا کوئی خواب"
+          ],
+          "order": 5,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_06",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "اٹھ اے خودی حجاب اٹھا",
+            "نگاہ سے آگے جہاں تلاش کر"
+          ],
+          "order": 6,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_07",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "نہ مغز میں آفتاب کوئی",
+            "نہ مغز میں ماہتاب کوئی",
+            "نہ گل کی رنگت نہ موجِ دریا",
+            "نہ کہکشاں نہ سحاب کوئی"
+          ],
+          "order": 7,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_08",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "فقط اشاروں کی انجمن ہے",
+            "فقط پیاموں کا اک چمن ہے",
+            "مگر اسی پردۂ شب سے",
+            "عیاں یہ رنگین کائنات ہے"
+          ],
+          "order": 8,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_09",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "اے عقل تیرا غرور کیسا",
+            "تیرے یقیں کا سرور کیسا",
+            "تیری رسائی ہے چند عکسوں تک",
+            "پھر دعویٰٔ شعور کیسا"
+          ],
+          "order": 9,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_10",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "جسے تو سمجھا ہے کل حقیقت",
+            "وہ تیرے ادراک کی ہے صورت",
+            "ابھی تو باقی ہیں صد حجابات",
+            "ابھی کہاں منزلِ بصیرت"
+          ],
+          "order": 10,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_11",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "جو خود نور سے بے خبر ہے",
+            "وہی نور کا ترجماں ہے",
+            "جو خود ظلمتوں میں نہاں ہے",
+            "وہی رنگ و نور کا بیاں ہے"
+          ],
+          "order": 11,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_12",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "یہ نگاہ ہے یا کوئی حجاب",
+            "یہ حقیقت ہے یا کوئی خواب"
+          ],
+          "order": 12,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_13",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "اٹھ اے خودی حجاب اٹھا",
+            "نگاہ سے آگے جہاں تلاش کر"
+          ],
+          "order": 13,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_14",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "بصارتوں کی حدوں سے گزر جا",
+            "بصیرتوں کے جہاں میں اتر جا",
+            "طلسمِ رنگ و بو سے نکل کر",
+            "تو اپنے باطن کی جانب سفر کر"
+          ],
+          "order": 14,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_15",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "نہ ہر تجلی جمالِ مطلق",
+            "نہ ہر نشاں ہے کمالِ مطلق",
+            "یہ کائنات اک کتابِ آیات",
+            "تلاش کر تو جمالِ حق"
+          ],
+          "order": 15,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_16",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "شکست دے اپنے وہم و گماں کو",
+            "شکست دے فریبِ نگاہ کو",
+            "تیری پرواز کی کوئی حد نہیں",
+            "تو محدود نہ کر اپنی روح کو"
+          ],
+          "order": 16,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_17",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "حجاب اٹھا"
+          ],
+          "order": 17,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_18",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "خودی جگا",
+            "بصیرت جگا"
+          ],
+          "order": 18,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_19",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "نگاہ سے آگے جہاں بھی ہیں",
+            "تیرے شعور کے امتحاں بھی ہیں",
+            "تیری بصارت کی حد کے آگے",
+            "ہزار عالم ابھی نہاں بھی ہیں"
+          ],
+          "order": 19,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_20",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "جو خود نور سے بے خبر ہے",
+            "وہی نور کا ترجماں ہے",
+            "جو خود ظلمتوں میں نہاں ہے",
+            "وہی رنگ و نور کا بیاں ہے"
+          ],
+          "order": 20,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_21",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "جو خود نور سے بے خبر ہے",
+            "وہی نور کا ترجماں ہے",
+            "جو خود ظلمتوں میں نہاں ہے",
+            "وہی رنگ و نور کا بیاں ہے"
+          ],
+          "order": 21,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_22",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "نگاہ محدود",
+            "حقیقت لامحدود"
+          ],
+          "order": 22,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_23",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "شعور محدود",
+            "تجلی لامحدود"
+          ],
+          "order": 23,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_24",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "اے زائرِ راہِ معرفت",
+            "اے طالبِ رازِ حیات"
+          ],
+          "order": 24,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_25",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "جس کی نگاہ ہی نور سے محروم",
+            "اسی کی تفسیر پر تیرا یقین"
+          ],
+          "order": 25,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_ur_26",
+          "type": "outro",
+          "heading": "",
+          "lines": [
+            "کیا تیری چشم کی آخری حد ہی",
+            "حدِ کائنات ہے"
+          ],
+          "order": 26,
+          "isPublished": true
+        }
+      ],
+      "en-rom": [
+        {
+          "id": "studio_stanza_en-rom_01",
+          "type": "intro",
+          "heading": "",
+          "lines": [
+            "Ye noor kya hai ye rang kya hai",
+            "Ye aks kya hai ye raaz kya hai",
+            "Nigaah mahdood jahaan laamahdood",
+            "Phir ye daawa-e-idraak kya hai"
+          ],
+          "order": 1,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_02",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Chashm ne noor ka paighaam liya",
+            "Maghz ne usko ik anjaam diya",
+            "Zulmat mein baitha hua ik mufassir",
+            "Jisne har rang ko ik naam diya"
+          ],
+          "order": 2,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_03",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Na usne dekhee shafaq kee laalee",
+            "Na usne dekhee sahar kee tajallee",
+            "Ajab hai fitrat ka ye karishma",
+            "Usee se qaayam hai bazm-e-hastee"
+          ],
+          "order": 3,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_04",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Jo khud noor se bekhabar hai",
+            "Wahee noor ka tarjumaan hai",
+            "Jo khud zulmaton mein nihaan hai",
+            "Wahee rang-o-noor ka bayaan hai"
+          ],
+          "order": 4,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_05",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Ye nigaah hai ya koee hijaab",
+            "Ye haqeeqat hai ya koee khwaab"
+          ],
+          "order": 5,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_06",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Uth ai khudee hijaab utha",
+            "Nigaah se aage jahaan talaash kar"
+          ],
+          "order": 6,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_07",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Na maghz mein aaftaab koee",
+            "Na maghz mein maahtaab koee",
+            "Na gul kee rangat na mauj-e-dariya",
+            "Na kahkashaan na sahaab koee"
+          ],
+          "order": 7,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_08",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Faqat ishaaron kee anjuman hai",
+            "Faqat payaamon ka ik chaman hai",
+            "Magar isee parda-e-shab se",
+            "Ayaan ye rangeen kaayenaat hai"
+          ],
+          "order": 8,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_09",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Ai aql tera ghuroor kaisa",
+            "Tere yaqeen ka suroor kaisa",
+            "Teree rasaaee hai chand akson tak",
+            "Phir daawa-e-shaoor kaisa"
+          ],
+          "order": 9,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_10",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Jise too samjha hai kul haqeeqat",
+            "Wo tere idraak kee hai soorat",
+            "Abhee to baaqee hain sad hijaabaat",
+            "Abhee kahaan manzil-e-baseerat"
+          ],
+          "order": 10,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_11",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Jo khud noor se bekhabar hai",
+            "Wahee noor ka tarjumaan hai",
+            "Jo khud zulmaton mein nihaan hai",
+            "Wahee rang-o-noor ka bayaan hai"
+          ],
+          "order": 11,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_12",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Ye nigaah hai ya koee hijaab",
+            "Ye haqeeqat hai ya koee khwaab"
+          ],
+          "order": 12,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_13",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Uth ai khudee hijaab utha",
+            "Nigaah se aage jahaan talaash kar"
+          ],
+          "order": 13,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_14",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Basaaraton kee hadon se guzar ja",
+            "Baseeraton ke jahaan mein utar ja",
+            "Tilism-e-rang-o-boo se nikal kar",
+            "Too apne baatin kee jaanib safar kar"
+          ],
+          "order": 14,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_15",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Na har tajallee jamaal-e-mutlaq",
+            "Na har nishaan hai kamaal-e-mutlaq",
+            "Ye kaayenaat ik kitaab-e-aayaat",
+            "Talaash kar too jamaal-e-haq"
+          ],
+          "order": 15,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_16",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Shikast de apne wahm-o-gumaan ko",
+            "Shikast de fareb-e-nigaah ko",
+            "Teree parwaaz kee koee had naheen",
+            "Too mahdood na kar apnee rooh ko"
+          ],
+          "order": 16,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_17",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Hijaab utha"
+          ],
+          "order": 17,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_18",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Khudee jaga",
+            "Baseerat jaga"
+          ],
+          "order": 18,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_19",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Nigaah se aage jahaan bhee hain",
+            "Tere shaoor ke imtihaan bhee hain",
+            "Teree basaarat kee had ke aage",
+            "Hazaar aalam abhee nihaan bhee hain"
+          ],
+          "order": 19,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_20",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Jo khud noor se bekhabar hai",
+            "Wahee noor ka tarjumaan hai",
+            "Jo khud zulmaton mein nihaan hai",
+            "Wahee rang-o-noor ka bayaan hai"
+          ],
+          "order": 20,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_21",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Jo khud noor se bekhabar hai",
+            "Wahee noor ka tarjumaan hai",
+            "Jo khud zulmaton mein nihaan hai",
+            "Wahee rang-o-noor ka bayaan hai"
+          ],
+          "order": 21,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_22",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Nigaah mahdood",
+            "Haqeeqat laamahdood"
+          ],
+          "order": 22,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_23",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Shaoor mahdood",
+            "Tajallee laamahdood"
+          ],
+          "order": 23,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_24",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Ai zaair-e-raah-e-maarifat",
+            "Ai taalib-e-raaz-e-hayaat"
+          ],
+          "order": 24,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_25",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Jiskee nigaah hee noor se mahroom",
+            "Usee kee tafseer par tera yaqeen"
+          ],
+          "order": 25,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en-rom_26",
+          "type": "outro",
+          "heading": "",
+          "lines": [
+            "Kya teree chashm kee aakhiree had hee",
+            "Had-e-kaayenaat hai"
+          ],
+          "order": 26,
+          "isPublished": true
+        }
+      ],
+      "hi": [
+        {
+          "id": "studio_stanza_hi_01",
+          "type": "intro",
+          "heading": "",
+          "lines": [
+            "ये नूर क्या है ये रंग क्या है",
+            "ये अक्स क्या है ये राज़ क्या है",
+            "निगाह महदूद जहाँ लामहदूद",
+            "फिर ये दावा-ए-इद्राक क्या है"
+          ],
+          "order": 1,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_02",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "चश्म ने नूर का पैग़ाम लिया",
+            "मग़्ज़ ने उसको इक अंजाम दिया",
+            "ज़ुल्मत में बैठा हुआ इक मुफ़स्सिर",
+            "जिसने हर रंग को इक नाम दिया"
+          ],
+          "order": 2,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_03",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "न उसने देखी शफ़क़ की लाली",
+            "न उसने देखी सहर की तजल्ली",
+            "अजब है फ़ितरत का ये करिश्मा",
+            "उसी से क़ायम है बज़्म-ए-हस्ती"
+          ],
+          "order": 3,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_04",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "जो ख़ुद नूर से बेख़बर है",
+            "वही नूर का तर्जुमाँ है",
+            "जो ख़ुद ज़ुल्मतों में निहाँ है",
+            "वही रंग-ओ-नूर का बयाँ है"
+          ],
+          "order": 4,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_05",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "ये निगाह है या कोई हिजाब",
+            "ये हक़ीक़त है या कोई ख़्वाब"
+          ],
+          "order": 5,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_06",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "उठ ऐ ख़ुदी हिजाब उठा",
+            "निगाह से आगे जहाँ तलाश कर"
+          ],
+          "order": 6,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_07",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "न मग़्ज़ में आफ़्ताब कोई",
+            "न मग़्ज़ में माहताब कोई",
+            "न गुल की रंगत न मौज-ए-दरिया",
+            "न कहकशाँ न सहाब कोई"
+          ],
+          "order": 7,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_08",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "फ़क़त इशारों की अंजुमन है",
+            "फ़क़त पयामों का इक चमन है",
+            "मगर इसी पर्दा-ए-शब से",
+            "अयाँ ये रंगीन काएनात है"
+          ],
+          "order": 8,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_09",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "ऐ अक़्ल तेरा ग़ुरूर कैसा",
+            "तेरे यक़ीं का सुरूर कैसा",
+            "तेरी रसाई है चंद अक्सों तक",
+            "फिर दावा-ए-शऊर कैसा"
+          ],
+          "order": 9,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_10",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "जिसे तू समझा है कुल हक़ीक़त",
+            "वो तेरे इद्राक की है सूरत",
+            "अभी तो बाक़ी हैं सद हिजाबात",
+            "अभी कहाँ मंज़िल-ए-बसीरत"
+          ],
+          "order": 10,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_11",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "जो ख़ुद नूर से बेख़बर है",
+            "वही नूर का तर्जुमाँ है",
+            "जो ख़ुद ज़ुल्मतों में निहाँ है",
+            "वही रंग-ओ-नूर का बयाँ है"
+          ],
+          "order": 11,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_12",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "ये निगाह है या कोई हिजाब",
+            "ये हक़ीक़त है या कोई ख़्वाब"
+          ],
+          "order": 12,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_13",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "उठ ऐ ख़ुदी हिजाब उठा",
+            "निगाह से आगे जहाँ तलाश कर"
+          ],
+          "order": 13,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_14",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "बसारतों की हदों से गुज़र जा",
+            "बसीरतों के जहाँ में उतर जा",
+            "तिलिस्म-ए-रंग-ओ-बू से निकल कर",
+            "तू अपने बातिन की जानिब सफ़र कर"
+          ],
+          "order": 14,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_15",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "न हर तजल्ली जमाल-ए-मुतलक़",
+            "न हर निशाँ है कमाल-ए-मुतलक़",
+            "ये काएनात इक किताब-ए-आयात",
+            "तलाश कर तू जमाल-ए-हक़"
+          ],
+          "order": 15,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_16",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "शिकस्त दे अपने वह्म-ओ-गुमाँ को",
+            "शिकस्त दे फ़रेब-ए-निगाह को",
+            "तेरी परवाज़ की कोई हद नहीं",
+            "तू महदूद न कर अपनी रूह को"
+          ],
+          "order": 16,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_17",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "हिजाब उठा"
+          ],
+          "order": 17,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_18",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "ख़ुदी जगा",
+            "बसीरत जगा"
+          ],
+          "order": 18,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_19",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "निगाह से आगे जहाँ भी हैं",
+            "तेरे शऊर के इम्तिहाँ भी हैं",
+            "तेरी बसारत की हद के आगे",
+            "हज़ार आलम अभी निहाँ भी हैं"
+          ],
+          "order": 19,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_20",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "जो ख़ुद नूर से बेख़बर है",
+            "वही नूर का तर्जुमाँ है",
+            "जो ख़ुद ज़ुल्मतों में निहाँ है",
+            "वही रंग-ओ-नूर का बयाँ है"
+          ],
+          "order": 20,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_21",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "जो ख़ुद नूर से बेख़बर है",
+            "वही नूर का तर्जुमाँ है",
+            "जो ख़ुद ज़ुल्मतों में निहाँ है",
+            "वही रंग-ओ-नूर का बयाँ है"
+          ],
+          "order": 21,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_22",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "निगाह महदूद",
+            "हक़ीक़त लामहदूद"
+          ],
+          "order": 22,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_23",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "शऊर महदूद",
+            "तजल्ली लामहदूद"
+          ],
+          "order": 23,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_24",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "ऐ ज़ाइर-ए-राह-ए-मारिफ़त",
+            "ऐ तालिब-ए-राज़-ए-हयात"
+          ],
+          "order": 24,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_25",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "जिसकी निगाह ही नूर से महरूम",
+            "उसी की तफ़्सीर पर तेरा यक़ीन"
+          ],
+          "order": 25,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_hi_26",
+          "type": "outro",
+          "heading": "",
+          "lines": [
+            "क्या तेरी चश्म की आख़िरी हद ही",
+            "हद-ए-काएनात है"
+          ],
+          "order": 26,
+          "isPublished": true
+        }
+      ],
+      "en": [
+        {
+          "id": "studio_stanza_en_01",
+          "type": "intro",
+          "heading": "",
+          "lines": [
+            "What is this light what is this colour",
+            "What is this reflection what is this mystery",
+            "Sight is finite yet the universe is infinite",
+            "Then what justifies this claim of perception"
+          ],
+          "order": 1,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_02",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "The eye received the message of light",
+            "The brain gave that message form",
+            "An interpreter dwelling in darkness",
+            "Who gave every colour a name"
+          ],
+          "order": 2,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_03",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "It has never seen the crimson twilight",
+            "Nor witnessed the radiance of dawn",
+            "How astonishing is this wonder of nature",
+            "Yet through it unfolds the spectacle of existence"
+          ],
+          "order": 3,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_04",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "That which itself knows nothing of light",
+            "Is the very interpreter of light",
+            "That which itself lies hidden in darkness",
+            "Is the narrator of colour and light"
+          ],
+          "order": 4,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_05",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Is this vision or merely a veil",
+            "Is this reality or merely a dream"
+          ],
+          "order": 5,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_06",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Awaken O Self and lift the veil",
+            "Seek the worlds beyond your sight"
+          ],
+          "order": 6,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_07",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Within the brain there is no sun",
+            "Within the brain there is no moon",
+            "Neither the colour of a rose nor the waves of a river",
+            "Neither a galaxy nor a cloud"
+          ],
+          "order": 7,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_08",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "There is only a gathering of signals",
+            "There is only a garden of messages",
+            "Yet from behind this curtain of darkness",
+            "Emerges the colourful universe"
+          ],
+          "order": 8,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_09",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "O intellect what warrants your pride",
+            "What is this intoxication of certainty",
+            "Your reach extends to but a few reflections",
+            "Then what justifies your claim to consciousness"
+          ],
+          "order": 9,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_10",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "What you have mistaken for absolute reality",
+            "Is but a form fashioned by your perception",
+            "A hundred veils remain to be lifted",
+            "How distant still is the realm of inner insight"
+          ],
+          "order": 10,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_11",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "That which itself knows nothing of light",
+            "Is the very interpreter of light",
+            "That which itself lies hidden in darkness",
+            "Is the narrator of colour and light"
+          ],
+          "order": 11,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_12",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Is this vision or merely a veil",
+            "Is this reality or merely a dream"
+          ],
+          "order": 12,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_13",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Awaken O Self and lift the veil",
+            "Seek the worlds beyond your sight"
+          ],
+          "order": 13,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_14",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Transcend the boundaries of physical sight",
+            "Enter the realm of inner insight",
+            "Escape the enchantment of colour and fragrance",
+            "Journey towards the depths of your inner being"
+          ],
+          "order": 14,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_15",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Not every manifestation is Absolute Beauty",
+            "Not every sign is Absolute Perfection",
+            "This universe is a book of divine signs",
+            "Seek within it the Beauty of the Divine Truth"
+          ],
+          "order": 15,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_16",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Shatter your illusions and conjectures",
+            "Shatter the deception of your sight",
+            "There are no limits to your flight",
+            "Do not confine your soul"
+          ],
+          "order": 16,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_17",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Lift the veil"
+          ],
+          "order": 17,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_18",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Awaken the Self",
+            "Awaken inner insight"
+          ],
+          "order": 18,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_19",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Beyond your sight lie other worlds",
+            "And further trials of your consciousness",
+            "Beyond the boundaries of your physical vision",
+            "A thousand realms still lie concealed"
+          ],
+          "order": 19,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_20",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "That which itself knows nothing of light",
+            "Is the very interpreter of light",
+            "That which itself lies hidden in darkness",
+            "Is the narrator of colour and light"
+          ],
+          "order": 20,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_21",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "That which itself knows nothing of light",
+            "Is the very interpreter of light",
+            "That which itself lies hidden in darkness",
+            "Is the narrator of colour and light"
+          ],
+          "order": 21,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_22",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Sight is finite",
+            "Reality is infinite"
+          ],
+          "order": 22,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_23",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "Consciousness is finite",
+            "Divine manifestation is infinite"
+          ],
+          "order": 23,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_24",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "O pilgrim on the path of divine knowledge",
+            "O seeker of the mystery of existence"
+          ],
+          "order": 24,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_25",
+          "type": "verse",
+          "heading": "",
+          "lines": [
+            "That which itself is deprived of light",
+            "Is it upon its interpretation that you place your faith"
+          ],
+          "order": 25,
+          "isPublished": true
+        },
+        {
+          "id": "studio_stanza_en_26",
+          "type": "outro",
+          "heading": "",
+          "lines": [
+            "Is the furthest limit of your vision",
+            "Truly the boundary of the universe"
+          ],
+          "order": 26,
+          "isPublished": true
+        }
+      ]
+    },
+    "subtitlesAvailable": true,
+    "subtitleLanguages": [
+      "ur",
+      "en-rom",
+      "hi",
+      "en"
+    ],
+    "subtitleLanguageStatuses": {
+      "ur": "verified",
+      "en-rom": "verified",
+      "hi": "verified",
+      "en": "verified"
+    },
+    "subtitleCues": [
+      {
+        "id": "studio_cue_001",
+        "cueNumber": 1,
+        "startTime": "00:00:11.660",
+        "endTime": "00:00:16.160",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_002",
+        "cueNumber": 2,
+        "startTime": "00:00:16.320",
+        "endTime": "00:00:20.800",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_003",
+        "cueNumber": 3,
+        "startTime": "00:00:20.980",
+        "endTime": "00:00:25.340",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_004",
+        "cueNumber": 4,
+        "startTime": "00:00:25.440",
+        "endTime": "00:00:28.880",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_005",
+        "cueNumber": 5,
+        "startTime": "00:00:37.000",
+        "endTime": "00:00:41.480",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_006",
+        "cueNumber": 6,
+        "startTime": "00:00:41.480",
+        "endTime": "00:00:45.940",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_007",
+        "cueNumber": 7,
+        "startTime": "00:00:45.940",
+        "endTime": "00:00:49.900",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_008",
+        "cueNumber": 8,
+        "startTime": "00:00:49.900",
+        "endTime": "00:00:55.400",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_009",
+        "cueNumber": 9,
+        "startTime": "00:00:55.400",
+        "endTime": "00:01:00.040",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_010",
+        "cueNumber": 10,
+        "startTime": "00:01:00.180",
+        "endTime": "00:01:03.980",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_011",
+        "cueNumber": 11,
+        "startTime": "00:01:04.860",
+        "endTime": "00:01:08.980",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_012",
+        "cueNumber": 12,
+        "startTime": "00:01:09.360",
+        "endTime": "00:01:13.920",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_013",
+        "cueNumber": 13,
+        "startTime": "00:01:13.920",
+        "endTime": "00:01:18.340",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_014",
+        "cueNumber": 14,
+        "startTime": "00:01:18.340",
+        "endTime": "00:01:23.070",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_015",
+        "cueNumber": 15,
+        "startTime": "00:01:23.070",
+        "endTime": "00:01:27.840",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_016",
+        "cueNumber": 16,
+        "startTime": "00:01:27.840",
+        "endTime": "00:01:32.440",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_017",
+        "cueNumber": 17,
+        "startTime": "00:01:32.800",
+        "endTime": "00:01:36.280",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_018",
+        "cueNumber": 18,
+        "startTime": "00:01:36.280",
+        "endTime": "00:01:41.720",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_019",
+        "cueNumber": 19,
+        "startTime": "00:01:41.720",
+        "endTime": "00:01:46.440",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_020",
+        "cueNumber": 20,
+        "startTime": "00:01:46.440",
+        "endTime": "00:01:50.820",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_021",
+        "cueNumber": 21,
+        "startTime": "00:01:51.700",
+        "endTime": "00:01:54.040",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_022",
+        "cueNumber": 22,
+        "startTime": "00:01:54.040",
+        "endTime": "00:01:56.340",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_023",
+        "cueNumber": 23,
+        "startTime": "00:01:56.340",
+        "endTime": "00:01:59.020",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_024",
+        "cueNumber": 24,
+        "startTime": "00:01:59.020",
+        "endTime": "00:02:01.080",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_025",
+        "cueNumber": 25,
+        "startTime": "00:02:01.080",
+        "endTime": "00:02:03.560",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_026",
+        "cueNumber": 26,
+        "startTime": "00:02:03.560",
+        "endTime": "00:02:05.800",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_027",
+        "cueNumber": 27,
+        "startTime": "00:02:05.800",
+        "endTime": "00:02:08.100",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_028",
+        "cueNumber": 28,
+        "startTime": "00:02:08.100",
+        "endTime": "00:02:12.460",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_029",
+        "cueNumber": 29,
+        "startTime": "00:02:12.800",
+        "endTime": "00:02:14.980",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_030",
+        "cueNumber": 30,
+        "startTime": "00:02:14.980",
+        "endTime": "00:02:17.270",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_031",
+        "cueNumber": 31,
+        "startTime": "00:02:17.270",
+        "endTime": "00:02:20.020",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_032",
+        "cueNumber": 32,
+        "startTime": "00:02:20.020",
+        "endTime": "00:02:21.940",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_033",
+        "cueNumber": 33,
+        "startTime": "00:02:21.940",
+        "endTime": "00:02:24.340",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_034",
+        "cueNumber": 34,
+        "startTime": "00:02:24.340",
+        "endTime": "00:02:26.680",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_035",
+        "cueNumber": 35,
+        "startTime": "00:02:26.680",
+        "endTime": "00:02:29.040",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_036",
+        "cueNumber": 36,
+        "startTime": "00:02:29.040",
+        "endTime": "00:02:31.540",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_037",
+        "cueNumber": 37,
+        "startTime": "00:02:31.540",
+        "endTime": "00:02:36.100",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_038",
+        "cueNumber": 38,
+        "startTime": "00:02:36.100",
+        "endTime": "00:02:40.720",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_039",
+        "cueNumber": 39,
+        "startTime": "00:02:40.720",
+        "endTime": "00:02:45.380",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_040",
+        "cueNumber": 40,
+        "startTime": "00:02:45.380",
+        "endTime": "00:02:50.300",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_041",
+        "cueNumber": 41,
+        "startTime": "00:02:50.300",
+        "endTime": "00:02:53.780",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_042",
+        "cueNumber": 42,
+        "startTime": "00:02:54.700",
+        "endTime": "00:02:58.500",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_043",
+        "cueNumber": 43,
+        "startTime": "00:02:59.260",
+        "endTime": "00:03:03.680",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_044",
+        "cueNumber": 44,
+        "startTime": "00:03:03.680",
+        "endTime": "00:03:07.620",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_045",
+        "cueNumber": 45,
+        "startTime": "00:03:09.060",
+        "endTime": "00:03:11.920",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_046",
+        "cueNumber": 46,
+        "startTime": "00:03:13.700",
+        "endTime": "00:03:16.560",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_047",
+        "cueNumber": 47,
+        "startTime": "00:03:18.160",
+        "endTime": "00:03:21.020",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_048",
+        "cueNumber": 48,
+        "startTime": "00:03:21.020",
+        "endTime": "00:03:26.480",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_049",
+        "cueNumber": 49,
+        "startTime": "00:03:26.480",
+        "endTime": "00:03:29.700",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_050",
+        "cueNumber": 50,
+        "startTime": "00:03:29.700",
+        "endTime": "00:03:31.940",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_051",
+        "cueNumber": 51,
+        "startTime": "00:03:31.940",
+        "endTime": "00:03:34.620",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_052",
+        "cueNumber": 52,
+        "startTime": "00:03:34.620",
+        "endTime": "00:03:36.780",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_053",
+        "cueNumber": 53,
+        "startTime": "00:03:36.780",
+        "endTime": "00:03:38.980",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_054",
+        "cueNumber": 54,
+        "startTime": "00:03:38.980",
+        "endTime": "00:03:41.280",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_055",
+        "cueNumber": 55,
+        "startTime": "00:03:41.280",
+        "endTime": "00:03:43.700",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_056",
+        "cueNumber": 56,
+        "startTime": "00:03:43.700",
+        "endTime": "00:03:47.360",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_057",
+        "cueNumber": 57,
+        "startTime": "00:03:47.360",
+        "endTime": "00:03:51.720",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_058",
+        "cueNumber": 58,
+        "startTime": "00:03:51.720",
+        "endTime": "00:03:53.740",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_059",
+        "cueNumber": 59,
+        "startTime": "00:03:53.740",
+        "endTime": "00:03:56.540",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_060",
+        "cueNumber": 60,
+        "startTime": "00:03:56.540",
+        "endTime": "00:04:01.240",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_061",
+        "cueNumber": 61,
+        "startTime": "00:04:01.240",
+        "endTime": "00:04:05.740",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_062",
+        "cueNumber": 62,
+        "startTime": "00:04:05.740",
+        "endTime": "00:04:10.260",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_063",
+        "cueNumber": 63,
+        "startTime": "00:04:10.260",
+        "endTime": "00:04:14.980",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_064",
+        "cueNumber": 64,
+        "startTime": "00:04:14.980",
+        "endTime": "00:04:19.520",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_065",
+        "cueNumber": 65,
+        "startTime": "00:04:19.520",
+        "endTime": "00:04:24.120",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_066",
+        "cueNumber": 66,
+        "startTime": "00:04:24.120",
+        "endTime": "00:04:28.680",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_067",
+        "cueNumber": 67,
+        "startTime": "00:04:28.680",
+        "endTime": "00:04:33.240",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_068",
+        "cueNumber": 68,
+        "startTime": "00:04:33.240",
+        "endTime": "00:04:37.380",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_069",
+        "cueNumber": 69,
+        "startTime": "00:04:37.380",
+        "endTime": "00:04:41.640",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_070",
+        "cueNumber": 70,
+        "startTime": "00:04:41.640",
+        "endTime": "00:04:46.840",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_071",
+        "cueNumber": 71,
+        "startTime": "00:04:46.840",
+        "endTime": "00:04:51.360",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_072",
+        "cueNumber": 72,
+        "startTime": "00:04:51.360",
+        "endTime": "00:04:53.150",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_073",
+        "cueNumber": 73,
+        "startTime": "00:04:53.150",
+        "endTime": "00:04:55.320",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_074",
+        "cueNumber": 74,
+        "startTime": "00:04:55.320",
+        "endTime": "00:04:57.740",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_075",
+        "cueNumber": 75,
+        "startTime": "00:04:57.740",
+        "endTime": "00:05:00.460",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_076",
+        "cueNumber": 76,
+        "startTime": "00:05:01.080",
+        "endTime": "00:05:03.400",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_077",
+        "cueNumber": 77,
+        "startTime": "00:05:03.400",
+        "endTime": "00:05:05.420",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_078",
+        "cueNumber": 78,
+        "startTime": "00:05:05.420",
+        "endTime": "00:05:08.920",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_079",
+        "cueNumber": 79,
+        "startTime": "00:05:09.280",
+        "endTime": "00:05:14.160",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_080",
+        "cueNumber": 80,
+        "startTime": "00:05:14.360",
+        "endTime": "00:05:19.540",
+        "sourceType": "manual",
+        "active": true
+      },
+      {
+        "id": "studio_cue_081",
+        "cueNumber": 81,
+        "startTime": "00:05:19.540",
+        "endTime": "00:05:23.020",
+        "sourceType": "manual",
+        "active": true
+      }
+    ],
+    "subtitleTranslations": {
+      "ur": {
+        "studio_cue_001": "یہ نور کیا ہے یہ رنگ کیا ہے",
+        "studio_cue_002": "یہ عکس کیا ہے یہ راز کیا ہے",
+        "studio_cue_003": "نگاہ محدود جہاں لامحدود",
+        "studio_cue_004": "پھر یہ دعویٰٔ ادراک کیا ہے",
+        "studio_cue_005": "چشم نے نور کا پیغام لیا",
+        "studio_cue_006": "مغز نے اس کو اک انجام دیا",
+        "studio_cue_007": "ظلمت میں بیٹھا ہوا اک مفسر",
+        "studio_cue_008": "جس نے ہر رنگ کو اک نام دیا",
+        "studio_cue_009": "نہ اس نے دیکھی شفق کی لالی",
+        "studio_cue_010": "نہ اس نے دیکھی سحر کی تجلی",
+        "studio_cue_011": "عجب ہے فطرت کا یہ کرشمہ",
+        "studio_cue_012": "اسی سے قائم ہے بزمِ ہستی",
+        "studio_cue_013": "جو خود نور سے بے خبر ہے",
+        "studio_cue_014": "وہی نور کا ترجماں ہے",
+        "studio_cue_015": "جو خود ظلمتوں میں نہاں ہے",
+        "studio_cue_016": "وہی رنگ و نور کا بیاں ہے",
+        "studio_cue_017": "یہ نگاہ ہے یا کوئی حجاب",
+        "studio_cue_018": "یہ حقیقت ہے یا کوئی خواب",
+        "studio_cue_019": "اٹھ اے خودی حجاب اٹھا",
+        "studio_cue_020": "نگاہ سے آگے جہاں تلاش کر",
+        "studio_cue_021": "نہ مغز میں آفتاب کوئی",
+        "studio_cue_022": "نہ مغز میں ماہتاب کوئی",
+        "studio_cue_023": "نہ گل کی رنگت نہ موجِ دریا",
+        "studio_cue_024": "نہ کہکشاں نہ سحاب کوئی",
+        "studio_cue_025": "فقط اشاروں کی انجمن ہے",
+        "studio_cue_026": "فقط پیاموں کا اک چمن ہے",
+        "studio_cue_027": "مگر اسی پردۂ شب سے",
+        "studio_cue_028": "عیاں یہ رنگین کائنات ہے",
+        "studio_cue_029": "اے عقل تیرا غرور کیسا",
+        "studio_cue_030": "تیرے یقیں کا سرور کیسا",
+        "studio_cue_031": "تیری رسائی ہے چند عکسوں تک",
+        "studio_cue_032": "پھر دعویٰٔ شعور کیسا",
+        "studio_cue_033": "جسے تو سمجھا ہے کل حقیقت",
+        "studio_cue_034": "وہ تیرے ادراک کی ہے صورت",
+        "studio_cue_035": "ابھی تو باقی ہیں صد حجابات",
+        "studio_cue_036": "ابھی کہاں منزلِ بصیرت",
+        "studio_cue_037": "جو خود نور سے بے خبر ہے",
+        "studio_cue_038": "وہی نور کا ترجماں ہے",
+        "studio_cue_039": "جو خود ظلمتوں میں نہاں ہے",
+        "studio_cue_040": "وہی رنگ و نور کا بیاں ہے",
+        "studio_cue_041": "یہ نگاہ ہے یا کوئی حجاب",
+        "studio_cue_042": "یہ حقیقت ہے یا کوئی خواب",
+        "studio_cue_043": "اٹھ اے خودی حجاب اٹھا",
+        "studio_cue_044": "نگاہ سے آگے جہاں تلاش کر",
+        "studio_cue_045": "بصارتوں کی حدوں سے گزر جا",
+        "studio_cue_046": "بصیرتوں کے جہاں میں اتر جا",
+        "studio_cue_047": "طلسمِ رنگ و بو سے نکل کر",
+        "studio_cue_048": "تو اپنے باطن کی جانب سفر کر",
+        "studio_cue_049": "نہ ہر تجلی جمالِ مطلق",
+        "studio_cue_050": "نہ ہر نشاں ہے کمالِ مطلق",
+        "studio_cue_051": "یہ کائنات اک کتابِ آیات",
+        "studio_cue_052": "تلاش کر تو جمالِ حق",
+        "studio_cue_053": "شکست دے اپنے وہم و گماں کو",
+        "studio_cue_054": "شکست دے فریبِ نگاہ کو",
+        "studio_cue_055": "تیری پرواز کی کوئی حد نہیں",
+        "studio_cue_056": "تو محدود نہ کر اپنی روح کو",
+        "studio_cue_057": "حجاب اٹھا",
+        "studio_cue_058": "خودی جگا",
+        "studio_cue_059": "بصیرت جگا",
+        "studio_cue_060": "نگاہ سے آگے جہاں بھی ہیں",
+        "studio_cue_061": "تیرے شعور کے امتحاں بھی ہیں",
+        "studio_cue_062": "تیری بصارت کی حد کے آگے",
+        "studio_cue_063": "ہزار عالم ابھی نہاں بھی ہیں",
+        "studio_cue_064": "جو خود نور سے بے خبر ہے",
+        "studio_cue_065": "وہی نور کا ترجماں ہے",
+        "studio_cue_066": "جو خود ظلمتوں میں نہاں ہے",
+        "studio_cue_067": "وہی رنگ و نور کا بیاں ہے",
+        "studio_cue_068": "جو خود نور سے بے خبر ہے",
+        "studio_cue_069": "وہی نور کا ترجماں ہے",
+        "studio_cue_070": "جو خود ظلمتوں میں نہاں ہے",
+        "studio_cue_071": "وہی رنگ و نور کا بیاں ہے",
+        "studio_cue_072": "نگاہ محدود",
+        "studio_cue_073": "حقیقت لامحدود",
+        "studio_cue_074": "شعور محدود",
+        "studio_cue_075": "تجلی لامحدود",
+        "studio_cue_076": "اے زائرِ راہِ معرفت",
+        "studio_cue_077": "اے طالبِ رازِ حیات",
+        "studio_cue_078": "جس کی نگاہ ہی نور سے محروم",
+        "studio_cue_079": "اسی کی تفسیر پر تیرا یقین",
+        "studio_cue_080": "کیا تیری چشم کی آخری حد ہی",
+        "studio_cue_081": "حدِ کائنات ہے"
+      },
+      "en-rom": {
+        "studio_cue_001": "Ye noor kya hai ye rang kya hai",
+        "studio_cue_002": "Ye aks kya hai ye raaz kya hai",
+        "studio_cue_003": "Nigaah mahdood jahaan laamahdood",
+        "studio_cue_004": "Phir ye daawa-e-idraak kya hai",
+        "studio_cue_005": "Chashm ne noor ka paighaam liya",
+        "studio_cue_006": "Maghz ne usko ik anjaam diya",
+        "studio_cue_007": "Zulmat mein baitha hua ik mufassir",
+        "studio_cue_008": "Jisne har rang ko ik naam diya",
+        "studio_cue_009": "Na usne dekhee shafaq kee laalee",
+        "studio_cue_010": "Na usne dekhee sahar kee tajallee",
+        "studio_cue_011": "Ajab hai fitrat ka ye karishma",
+        "studio_cue_012": "Usee se qaayam hai bazm-e-hastee",
+        "studio_cue_013": "Jo khud noor se bekhabar hai",
+        "studio_cue_014": "Wahee noor ka tarjumaan hai",
+        "studio_cue_015": "Jo khud zulmaton mein nihaan hai",
+        "studio_cue_016": "Wahee rang-o-noor ka bayaan hai",
+        "studio_cue_017": "Ye nigaah hai ya koee hijaab",
+        "studio_cue_018": "Ye haqeeqat hai ya koee khwaab",
+        "studio_cue_019": "Uth ai khudee hijaab utha",
+        "studio_cue_020": "Nigaah se aage jahaan talaash kar",
+        "studio_cue_021": "Na maghz mein aaftaab koee",
+        "studio_cue_022": "Na maghz mein maahtaab koee",
+        "studio_cue_023": "Na gul kee rangat na mauj-e-dariya",
+        "studio_cue_024": "Na kahkashaan na sahaab koee",
+        "studio_cue_025": "Faqat ishaaron kee anjuman hai",
+        "studio_cue_026": "Faqat payaamon ka ik chaman hai",
+        "studio_cue_027": "Magar isee parda-e-shab se",
+        "studio_cue_028": "Ayaan ye rangeen kaayenaat hai",
+        "studio_cue_029": "Ai aql tera ghuroor kaisa",
+        "studio_cue_030": "Tere yaqeen ka suroor kaisa",
+        "studio_cue_031": "Teree rasaaee hai chand akson tak",
+        "studio_cue_032": "Phir daawa-e-shaoor kaisa",
+        "studio_cue_033": "Jise too samjha hai kul haqeeqat",
+        "studio_cue_034": "Wo tere idraak kee hai soorat",
+        "studio_cue_035": "Abhee to baaqee hain sad hijaabaat",
+        "studio_cue_036": "Abhee kahaan manzil-e-baseerat",
+        "studio_cue_037": "Jo khud noor se bekhabar hai",
+        "studio_cue_038": "Wahee noor ka tarjumaan hai",
+        "studio_cue_039": "Jo khud zulmaton mein nihaan hai",
+        "studio_cue_040": "Wahee rang-o-noor ka bayaan hai",
+        "studio_cue_041": "Ye nigaah hai ya koee hijaab",
+        "studio_cue_042": "Ye haqeeqat hai ya koee khwaab",
+        "studio_cue_043": "Uth ai khudee hijaab utha",
+        "studio_cue_044": "Nigaah se aage jahaan talaash kar",
+        "studio_cue_045": "Basaaraton kee hadon se guzar ja",
+        "studio_cue_046": "Baseeraton ke jahaan mein utar ja",
+        "studio_cue_047": "Tilism-e-rang-o-boo se nikal kar",
+        "studio_cue_048": "Too apne baatin kee jaanib safar kar",
+        "studio_cue_049": "Na har tajallee jamaal-e-mutlaq",
+        "studio_cue_050": "Na har nishaan hai kamaal-e-mutlaq",
+        "studio_cue_051": "Ye kaayenaat ik kitaab-e-aayaat",
+        "studio_cue_052": "Talaash kar too jamaal-e-haq",
+        "studio_cue_053": "Shikast de apne wahm-o-gumaan ko",
+        "studio_cue_054": "Shikast de fareb-e-nigaah ko",
+        "studio_cue_055": "Teree parwaaz kee koee had naheen",
+        "studio_cue_056": "Too mahdood na kar apnee rooh ko",
+        "studio_cue_057": "Hijaab utha",
+        "studio_cue_058": "Khudee jaga",
+        "studio_cue_059": "Baseerat jaga",
+        "studio_cue_060": "Nigaah se aage jahaan bhee hain",
+        "studio_cue_061": "Tere shaoor ke imtihaan bhee hain",
+        "studio_cue_062": "Teree basaarat kee had ke aage",
+        "studio_cue_063": "Hazaar aalam abhee nihaan bhee hain",
+        "studio_cue_064": "Jo khud noor se bekhabar hai",
+        "studio_cue_065": "Wahee noor ka tarjumaan hai",
+        "studio_cue_066": "Jo khud zulmaton mein nihaan hai",
+        "studio_cue_067": "Wahee rang-o-noor ka bayaan hai",
+        "studio_cue_068": "Jo khud noor se bekhabar hai",
+        "studio_cue_069": "Wahee noor ka tarjumaan hai",
+        "studio_cue_070": "Jo khud zulmaton mein nihaan hai",
+        "studio_cue_071": "Wahee rang-o-noor ka bayaan hai",
+        "studio_cue_072": "Nigaah mahdood",
+        "studio_cue_073": "Haqeeqat laamahdood",
+        "studio_cue_074": "Shaoor mahdood",
+        "studio_cue_075": "Tajallee laamahdood",
+        "studio_cue_076": "Ai zaair-e-raah-e-maarifat",
+        "studio_cue_077": "Ai taalib-e-raaz-e-hayaat",
+        "studio_cue_078": "Jiskee nigaah hee noor se mahroom",
+        "studio_cue_079": "Usee kee tafseer par tera yaqeen",
+        "studio_cue_080": "Kya teree chashm kee aakhiree had hee",
+        "studio_cue_081": "Had-e-kaayenaat hai"
+      },
+      "hi": {
+        "studio_cue_001": "ये नूर क्या है ये रंग क्या है",
+        "studio_cue_002": "ये अक्स क्या है ये राज़ क्या है",
+        "studio_cue_003": "निगाह महदूद जहाँ लामहदूद",
+        "studio_cue_004": "फिर ये दावा-ए-इद्राक क्या है",
+        "studio_cue_005": "चश्म ने नूर का पैग़ाम लिया",
+        "studio_cue_006": "मग़्ज़ ने उसको इक अंजाम दिया",
+        "studio_cue_007": "ज़ुल्मत में बैठा हुआ इक मुफ़स्सिर",
+        "studio_cue_008": "जिसने हर रंग को इक नाम दिया",
+        "studio_cue_009": "न उसने देखी शफ़क़ की लाली",
+        "studio_cue_010": "न उसने देखी सहर की तजल्ली",
+        "studio_cue_011": "अजब है फ़ितरत का ये करिश्मा",
+        "studio_cue_012": "उसी से क़ायम है बज़्म-ए-हस्ती",
+        "studio_cue_013": "जो ख़ुद नूर से बेख़बर है",
+        "studio_cue_014": "वही नूर का तर्जुमाँ है",
+        "studio_cue_015": "जो ख़ुद ज़ुल्मतों में निहाँ है",
+        "studio_cue_016": "वही रंग-ओ-नूर का बयाँ है",
+        "studio_cue_017": "ये निगाह है या कोई हिजाब",
+        "studio_cue_018": "ये हक़ीक़त है या कोई ख़्वाब",
+        "studio_cue_019": "उठ ऐ ख़ुदी हिजाब उठा",
+        "studio_cue_020": "निगाह से आगे जहाँ तलाश कर",
+        "studio_cue_021": "न मग़्ज़ में आफ़्ताब कोई",
+        "studio_cue_022": "न मग़्ज़ में माहताब कोई",
+        "studio_cue_023": "न गुल की रंगत न मौज-ए-दरिया",
+        "studio_cue_024": "न कहकशाँ न सहाब कोई",
+        "studio_cue_025": "फ़क़त इशारों की अंजुमन है",
+        "studio_cue_026": "फ़क़त पयामों का इक चमन है",
+        "studio_cue_027": "मगर इसी पर्दा-ए-शब से",
+        "studio_cue_028": "अयाँ ये रंगीन काएनात है",
+        "studio_cue_029": "ऐ अक़्ल तेरा ग़ुरूर कैसा",
+        "studio_cue_030": "तेरे यक़ीं का सुरूर कैसा",
+        "studio_cue_031": "तेरी रसाई है चंद अक्सों तक",
+        "studio_cue_032": "फिर दावा-ए-शऊर कैसा",
+        "studio_cue_033": "जिसे तू समझा है कुल हक़ीक़त",
+        "studio_cue_034": "वो तेरे इद्राक की है सूरत",
+        "studio_cue_035": "अभी तो बाक़ी हैं सद हिजाबात",
+        "studio_cue_036": "अभी कहाँ मंज़िल-ए-बसीरत",
+        "studio_cue_037": "जो ख़ुद नूर से बेख़बर है",
+        "studio_cue_038": "वही नूर का तर्जुमाँ है",
+        "studio_cue_039": "जो ख़ुद ज़ुल्मतों में निहाँ है",
+        "studio_cue_040": "वही रंग-ओ-नूर का बयाँ है",
+        "studio_cue_041": "ये निगाह है या कोई हिजाब",
+        "studio_cue_042": "ये हक़ीक़त है या कोई ख़्वाब",
+        "studio_cue_043": "उठ ऐ ख़ुदी हिजाब उठा",
+        "studio_cue_044": "निगाह से आगे जहाँ तलाश कर",
+        "studio_cue_045": "बसारतों की हदों से गुज़र जा",
+        "studio_cue_046": "बसीरतों के जहाँ में उतर जा",
+        "studio_cue_047": "तिलिस्म-ए-रंग-ओ-बू से निकल कर",
+        "studio_cue_048": "तू अपने बातिन की जानिब सफ़र कर",
+        "studio_cue_049": "न हर तजल्ली जमाल-ए-मुतलक़",
+        "studio_cue_050": "न हर निशाँ है कमाल-ए-मुतलक़",
+        "studio_cue_051": "ये काएनात इक किताब-ए-आयात",
+        "studio_cue_052": "तलाश कर तू जमाल-ए-हक़",
+        "studio_cue_053": "शिकस्त दे अपने वह्म-ओ-गुमाँ को",
+        "studio_cue_054": "शिकस्त दे फ़रेब-ए-निगाह को",
+        "studio_cue_055": "तेरी परवाज़ की कोई हद नहीं",
+        "studio_cue_056": "तू महदूद न कर अपनी रूह को",
+        "studio_cue_057": "हिजाब उठा",
+        "studio_cue_058": "ख़ुदी जगा",
+        "studio_cue_059": "बसीरत जगा",
+        "studio_cue_060": "निगाह से आगे जहाँ भी हैं",
+        "studio_cue_061": "तेरे शऊर के इम्तिहाँ भी हैं",
+        "studio_cue_062": "तेरी बसारत की हद के आगे",
+        "studio_cue_063": "हज़ार आलम अभी निहाँ भी हैं",
+        "studio_cue_064": "जो ख़ुद नूर से बेख़बर है",
+        "studio_cue_065": "वही नूर का तर्जुमाँ है",
+        "studio_cue_066": "जो ख़ुद ज़ुल्मतों में निहाँ है",
+        "studio_cue_067": "वही रंग-ओ-नूर का बयाँ है",
+        "studio_cue_068": "जो ख़ुद नूर से बेख़बर है",
+        "studio_cue_069": "वही नूर का तर्जुमाँ है",
+        "studio_cue_070": "जो ख़ुद ज़ुल्मतों में निहाँ है",
+        "studio_cue_071": "वही रंग-ओ-नूर का बयाँ है",
+        "studio_cue_072": "निगाह महदूद",
+        "studio_cue_073": "हक़ीक़त लामहदूद",
+        "studio_cue_074": "शऊर महदूद",
+        "studio_cue_075": "तजल्ली लामहदूद",
+        "studio_cue_076": "ऐ ज़ाइर-ए-राह-ए-मारिफ़त",
+        "studio_cue_077": "ऐ तालिब-ए-राज़-ए-हयात",
+        "studio_cue_078": "जिसकी निगाह ही नूर से महरूम",
+        "studio_cue_079": "उसी की तफ़्सीर पर तेरा यक़ीन",
+        "studio_cue_080": "क्या तेरी चश्म की आख़िरी हद ही",
+        "studio_cue_081": "हद-ए-काएनात है"
+      },
+      "en": {
+        "studio_cue_001": "What is this light what is this colour",
+        "studio_cue_002": "What is this reflection what is this mystery",
+        "studio_cue_003": "Sight is finite yet the universe is infinite",
+        "studio_cue_004": "Then what justifies this claim of perception",
+        "studio_cue_005": "The eye received the message of light",
+        "studio_cue_006": "The brain gave that message form",
+        "studio_cue_007": "An interpreter dwelling in darkness",
+        "studio_cue_008": "Who gave every colour a name",
+        "studio_cue_009": "It has never seen the crimson twilight",
+        "studio_cue_010": "Nor witnessed the radiance of dawn",
+        "studio_cue_011": "How astonishing is this wonder of nature",
+        "studio_cue_012": "Yet through it unfolds the spectacle of existence",
+        "studio_cue_013": "That which itself knows nothing of light",
+        "studio_cue_014": "Is the very interpreter of light",
+        "studio_cue_015": "That which itself lies hidden in darkness",
+        "studio_cue_016": "Is the narrator of colour and light",
+        "studio_cue_017": "Is this vision or merely a veil",
+        "studio_cue_018": "Is this reality or merely a dream",
+        "studio_cue_019": "Awaken O Self and lift the veil",
+        "studio_cue_020": "Seek the worlds beyond your sight",
+        "studio_cue_021": "Within the brain there is no sun",
+        "studio_cue_022": "Within the brain there is no moon",
+        "studio_cue_023": "Neither the colour of a rose nor the waves of a river",
+        "studio_cue_024": "Neither a galaxy nor a cloud",
+        "studio_cue_025": "There is only a gathering of signals",
+        "studio_cue_026": "There is only a garden of messages",
+        "studio_cue_027": "Yet from behind this curtain of darkness",
+        "studio_cue_028": "Emerges the colourful universe",
+        "studio_cue_029": "O intellect what warrants your pride",
+        "studio_cue_030": "What is this intoxication of certainty",
+        "studio_cue_031": "Your reach extends to but a few reflections",
+        "studio_cue_032": "Then what justifies your claim to consciousness",
+        "studio_cue_033": "What you have mistaken for absolute reality",
+        "studio_cue_034": "Is but a form fashioned by your perception",
+        "studio_cue_035": "A hundred veils remain to be lifted",
+        "studio_cue_036": "How distant still is the realm of inner insight",
+        "studio_cue_037": "That which itself knows nothing of light",
+        "studio_cue_038": "Is the very interpreter of light",
+        "studio_cue_039": "That which itself lies hidden in darkness",
+        "studio_cue_040": "Is the narrator of colour and light",
+        "studio_cue_041": "Is this vision or merely a veil",
+        "studio_cue_042": "Is this reality or merely a dream",
+        "studio_cue_043": "Awaken O Self and lift the veil",
+        "studio_cue_044": "Seek the worlds beyond your sight",
+        "studio_cue_045": "Transcend the boundaries of physical sight",
+        "studio_cue_046": "Enter the realm of inner insight",
+        "studio_cue_047": "Escape the enchantment of colour and fragrance",
+        "studio_cue_048": "Journey towards the depths of your inner being",
+        "studio_cue_049": "Not every manifestation is Absolute Beauty",
+        "studio_cue_050": "Not every sign is Absolute Perfection",
+        "studio_cue_051": "This universe is a book of divine signs",
+        "studio_cue_052": "Seek within it the Beauty of the Divine Truth",
+        "studio_cue_053": "Shatter your illusions and conjectures",
+        "studio_cue_054": "Shatter the deception of your sight",
+        "studio_cue_055": "There are no limits to your flight",
+        "studio_cue_056": "Do not confine your soul",
+        "studio_cue_057": "Lift the veil",
+        "studio_cue_058": "Awaken the Self",
+        "studio_cue_059": "Awaken inner insight",
+        "studio_cue_060": "Beyond your sight lie other worlds",
+        "studio_cue_061": "And further trials of your consciousness",
+        "studio_cue_062": "Beyond the boundaries of your physical vision",
+        "studio_cue_063": "A thousand realms still lie concealed",
+        "studio_cue_064": "That which itself knows nothing of light",
+        "studio_cue_065": "Is the very interpreter of light",
+        "studio_cue_066": "That which itself lies hidden in darkness",
+        "studio_cue_067": "Is the narrator of colour and light",
+        "studio_cue_068": "That which itself knows nothing of light",
+        "studio_cue_069": "Is the very interpreter of light",
+        "studio_cue_070": "That which itself lies hidden in darkness",
+        "studio_cue_071": "Is the narrator of colour and light",
+        "studio_cue_072": "Sight is finite",
+        "studio_cue_073": "Reality is infinite",
+        "studio_cue_074": "Consciousness is finite",
+        "studio_cue_075": "Divine manifestation is infinite",
+        "studio_cue_076": "O pilgrim on the path of divine knowledge",
+        "studio_cue_077": "O seeker of the mystery of existence",
+        "studio_cue_078": "That which itself is deprived of light",
+        "studio_cue_079": "Is it upon its interpretation that you place your faith",
+        "studio_cue_080": "Is the furthest limit of your vision",
+        "studio_cue_081": "Truly the boundary of the universe"
+      }
+    },
+    "masterTimingVersion": 1,
+    "releaseType": "native_governed",
+    "publishedAt": "2026-12-12T09:23:34.446Z",
+    "subtitleLanguageAssignments": {},
+    "subtitleStylePacks": {
+      "Mystic_Default": {
+        "fontFamily": "Arial",
+        "fontSize": 42,
+        "primaryColor": "#FFFFFF",
+        "secondaryColor": "#FFFF00",
+        "outlineColor": "#202020",
+        "backColor": "#000000",
+        "bold": true,
+        "italic": false,
+        "underline": false,
+        "scaleX": 100,
+        "scaleY": 100,
+        "spacing": 0,
+        "angle": 0,
+        "outline": 2,
+        "shadow": 0,
+        "alignment": 2,
+        "marginL": 40,
+        "marginR": 40,
+        "marginV": 28,
+        "maxWidthPercent": 82
+      }
+    },
+    "subtitleReviewLogs": [],
+    "youtubeSubtitleAutoSync": false,
+    "youtubeCaptionTracks": {},
+    "publicCommentary": [
+      {
+        "id": "context",
+        "title": "Historical Context",
+        "content": "",
+        "isPublished": true
+      },
+      {
+        "id": "theme",
+        "title": "Thematic Interpretation",
+        "content": "",
+        "isPublished": true
+      }
+    ],
+    "publicSponsorsIntro": "Support the cultural and educational outreach of \"Noor Ka Tarjuman\", a SufiPulse USA original release. Only confirmed, approved sponsors will be acknowledged following editorial review. Sponsorship does not confer editorial control.",
+    "publicSponsors": [],
+    "targetRegions": [
+      "pk",
+      "in",
+      "bd",
+      "tr",
+      "id",
+      "my",
+      "uk",
+      "us",
+      "ca",
+      "de",
+      "me"
+    ],
+    "targetDiaspora": [
+      "urdu_diaspora",
+      "punjabi_diaspora",
+      "turkish_diaspora",
+      "arabic_diaspora",
+      "bengali_diaspora"
+    ],
+    "targetLanguages": [
+      "en",
+      "ur",
+      "tr",
+      "fa",
+      "ar",
+      "pa",
+      "bn"
+    ],
+    "sufiConcepts": [
+      "fana",
+      "baqa",
+      "ishq",
+      "sabr",
+      "tawakkul",
+      "tasawwuf",
+      "dhikr",
+      "rida",
+      "shukr",
+      "faqr",
+      "marifa",
+      "haqiqa"
+    ],
+    "themes": [
+      "divine_love",
+      "seeking_union",
+      "praise_hamd",
+      "devotion_naat",
+      "spiritual_journey",
+      "annihilation_fana",
+      "repentance_tawbah",
+      "cosmic_order"
+    ],
+    "moods": [
+      "ecstatic",
+      "contemplative",
+      "longing",
+      "serene",
+      "triumphant",
+      "reflective",
+      "melancholic",
+      "celebratory"
+    ],
+    "premiereDescription": "Experience \"Noor Ka Tarjuman\", a SufiPulse USA musical reflection rooted in the approved canonical kalam. Explore its lyrics, spiritual themes, and contemplative depth.",
+    "premiereCtaLabel": "Explore Noor Ka Tarjuman",
+    "seoKeywords": [
+      "Noor Ka Tarjuman",
+      "SufiPulse USA",
+      "Sufi music",
+      "Sufi poetry",
+      "mystical kalam"
+    ],
+    "premiereStatus": "completed",
+    "lyricsTranslationsAvailable": true,
+    "creditsNotesAvailable": true,
+    "notifyEnabled": true,
+    "premiereVisibility": "public",
+    "relatedReleases": [
+      "studio_draft_1796193969262_f5fcb104",
+      "studio_draft_1794752884539_0eb391d5",
+      "studio_draft_1794713823276_8baeb8cc",
+      "release_1788282707053_Hc1TjcyZLnM"
+    ],
+    "intelligenceUpdatedAt": "2026-12-12T12:40:18.591Z",
+    "writer": "writers_ed6c98ae-bac7-44cd-8765-2f9fc35ef9a9",
+    "lyricist": "writers_ed6c98ae-bac7-44cd-8765-2f9fc35ef9a9",
+    "chorusVocalists": [
+      "Hamza"
+    ],
+    "titleOverride": false,
+    "titleOverrideAt": null,
+    "titleOverrideBy": null,
+    "publicationOverride": true,
+    "vocalist": "Ali Sultan",
+    "socialShareKit": {
+      "generatedAt": "2026-12-12T12:44:55.788Z",
+      "whatsapp": "🌙 *\"Noor Ka Tarjuman\"*\nVocals: Ali Sultan · Kalam: Dr. Zarf-e-Noori\nA sacred kalam — now live on YouTube with multilingual subtitles.\n\n▶️ https://www.youtube.com/watch?v=7m-o1VPTQAA\n\nShare with someone who loves Sufi music 🎵\n#SufiMusic #Kalam #SufiPulse #IslamicMusic #DevotionalMusic",
+      "facebook": "🎵 New Release: \"Noor Ka Tarjuman\"\nVocals: Ali Sultan · Kalam: Dr. Zarf-e-Noori\n\nWe have published a new sacred kalam on SufiPulse — with multilingual captions in Urdu, Kashmiri, English and more.\n\n▶️ Watch on YouTube: https://www.youtube.com/watch?v=7m-o1VPTQAA\n\nSubscribe to SufiPulse for sacred music, poetry, and kalam from Kashmir and the Indian Subcontinent.\n\n#SufiMusic #Kalam #SufiPulse #IslamicMusic #DevotionalMusic #SufiPoetry #KashmiriMusic",
+      "instagram": "🌙 New Kalam: \"Noor Ka Tarjuman\"\nVocals: Ali Sultan · Kalam: Dr. Zarf-e-Noori\n\nSacred Sufi music — now live on YouTube\nwith multilingual subtitles.\n\n🎵 Link in bio\n\n.\n.\n.\n#SufiMusic #Kalam #SufiPulse #IslamicMusic #DevotionalMusic #SufiPoetry #QawwaliMusic #SpiritualMusic #UrduPoetry #KashmiriMusic #SacredMusic #Mystic #Sufi",
+      "twitter": "🎵 \"Noor Ka Tarjuman\" — Sacred Sufi kalam, now on YouTube.\n\n▶️ https://www.youtube.com/watch?v=7m-o1VPTQAA\n\n#SufiMusic #Kalam #SufiPulse",
+      "linkedin": "We have published \"Noor Ka Tarjuman\" — a sacred Sufi kalam — on YouTube through SufiPulse.\nVocals: Ali Sultan · Kalam: Dr. Zarf-e-Noori\n\nThis release includes multilingual captions (Urdu, Kashmiri, English, Roman Urdu) and full spiritual commentary.\n\n▶️ https://www.youtube.com/watch?v=7m-o1VPTQAA\n\nSufiPulse is building a comprehensive archive of Sufi music and devotional poetry from Kashmir and the Indian Subcontinent.\n\n#SufiMusic #CulturalHeritage #SufiPulse #IslamicArts #DevotionalMusic #KashmiriCulture",
+      "telegram": "🌙 *New Release on SufiPulse*\n\n*\"Noor Ka Tarjuman\"*\nVocals: Ali Sultan · Kalam: Dr. Zarf-e-Noori\n\nA sacred kalam — now live on YouTube with multilingual subtitles.\n\n▶️ https://www.youtube.com/watch?v=7m-o1VPTQAA\n\nSubscribe: https://www.youtube.com/@sufipulse/\n\n#SufiMusic #Kalam #SufiPulse #IslamicMusic #DevotionalMusic",
+      "youtube": "New Release: \"Noor Ka Tarjuman\"\nVocals: Ali Sultan · Kalam: Dr. Zarf-e-Noori\n\nA sacred Sufi kalam — now available with multilingual subtitles.\n\n#SufiMusic #Kalam #SufiPulse #IslamicMusic #DevotionalMusic #SufiPoetry #KashmiriMusic"
+    },
+    "unpublishedAt": null,
+    "unpublishedBy": null,
+    "releaseLifecycle": "released",
+    "officialReleaseAt": "2026-12-12T09:23:34.446Z"
   }
 ]

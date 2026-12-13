@@ -277,7 +277,7 @@ export function CaptionImportModal({
                 </p>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-medium mb-1" style={{ color: 'var(--dash-text-secondary)' }}>Subtitle language</label>
                 <select value={videoOcrLang} onChange={(e) => setVideoOcrLang(e.target.value)} className="form-input w-full text-sm">

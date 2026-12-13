@@ -33,7 +33,7 @@ const STATUS_CONFIG: Record<AccountStatus, { label: string; icon: any; color: st
 };
 
 export default function RoyaltiesPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
 
   const [account, setAccount] = useState<PayoutAccount | null>(null);
@@ -54,6 +54,7 @@ export default function RoyaltiesPage() {
   const CONTRIBUTOR_ROLE_SET = new Set(['writer', 'vocalist', 'producer', 'studio', 'literary', 'admin', 'super_admin', 'governance_admin']);
 
   useEffect(() => {
+    if (authLoading) return; // wait for the session to be restored before redirecting
     if (user === null) { router.push('/login'); return; }
     if (user) {
       const roles: string[] = Array.isArray((user as any).assigned_roles)
@@ -63,7 +64,7 @@ export default function RoyaltiesPage() {
         router.push('/user/profile');
       }
     }
-  }, [user, router]);
+  }, [user, authLoading, router]);
 
   useEffect(() => {
     if (!user) return;
@@ -200,9 +201,9 @@ export default function RoyaltiesPage() {
                         </span>
                       )}
                     </div>
-                    <div className="p-6 grid grid-cols-2 gap-6">
+                    <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
                       {account.status === 'revision_requested' && account.admin_notes && (
-                        <div className="col-span-2 p-4 bg-orange-500/10 border border-orange-500/20 rounded-xl mb-2">
+                        <div className="col-span-1 sm:col-span-2 p-4 bg-orange-500/10 border border-orange-500/20 rounded-xl mb-2">
                           <p className="text-[10px] text-orange-400 font-bold uppercase tracking-widest mb-1 flex items-center gap-2">
                             <AlertCircle size={12} />
                             Governance Revision Note

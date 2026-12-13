@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import {DistributionQueue} from '../server/services/distribution-queue-store';
+import {buildDistributionSchedule,DAY} from '../lib/distribution-schedule';
+import type {Gate} from '../lib/distribution-publication-gate';
+const now=Date.parse('2026-12-12T06:00:00Z'),videoId='AbCdEf12345';
+const proof:Gate={ready:true,videoId,youtubeUrl:'https://www.youtube.com/watch?v='+videoId,releaseUrl:'https://sufipulse.com/release-detail/fixture',youtubePublishedAt:new Date(now).toISOString(),websitePublished:true};
+const input={proof,releaseId:'fixture',source:'a'.repeat(64),planVersion:'',overrides:[],recommended:[{target:15,start:0,end:14},{target:30,start:20,end:49},{target:45,start:60,end:104},{target:60,start:110,end:169},{target:90,start:180,end:269}],now};
+const specs=buildDistributionSchedule(input);
+let n=0;function test(name:string,fn:()=>void){fn();n++;console.log('PASS '+name);}
+test('existing channels only, seven slots',()=>assert.equal(specs.length,7));
+test('Shorts day 0/2/5/8, no 90s default',()=>assert.deepEqual(specs.filter(x=>x.platform==='youtube_shorts').map(x=>(x.dueAt-now)/DAY),[0,2,5,8]));
+test('historical original blocked',()=>assert.deepEqual(buildDistributionSchedule({...input,proof:{...proof,youtubePublishedAt:'2026-12-11T00:00:00Z'}}),[]));
+test('no late catch-up',()=>assert.equal(buildDistributionSchedule({...input,now:now+11*DAY}).length,0));
+test('unpublished website blocked',()=>assert.equal(buildDistributionSchedule({...input,proof:{...proof,websitePublished:false}}).length,0));
+test('manual selections capped and long clips excluded',()=>assert.equal(buildDistributionSchedule({...input,overrides:[{start:0,end:89}]}).filter(x=>x.platform==='youtube_shorts').length,0));
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'sufipulse-queue-'));
+let q:DistributionQueue|undefined,q2:DistributionQueue|undefined;
+try{
+ const file=path.join(root,'queue.sqlite');q=new DistributionQueue(file);q2=new DistributionQueue(file);
+ const store=q,other=q2;
+ const a=store.enqueue(specs[0],now),b=store.enqueue({...specs[0],slot:'second'},now);
+ test('stable duplicate key across connections',()=>{assert.equal(other.enqueue(specs[0],now).result,'existing');assert.equal(other.enqueue(specs[0],now).id,a.id);});
+ test('blocked jobs cannot be claimed',()=>assert.equal(store.claim(now),null));
+ test('future internal authorization then one exclusive claim',()=>{assert.equal(store.authorize(a.id,now),true);const l=store.claim(now,1000);assert.ok(l);assert.equal(other.claim(now),null);});
+ test('expired preparation lease recovered',()=>{assert.equal(other.recover(now+1001),1);});
+ const l=store.claim(now+1001,5000)!;
+ test('stale lease rejected',()=>assert.throws(()=>other.beginSend(l.id,'wrong',now+1002),/STALE_QUEUE_LEASE/));
+ test('safe preparation failure backs off',()=>{assert.equal(store.retryPreparation(l.id,l.lease,now+1002,'TEMPORARY_PREPARATION_ERROR'),'scheduled');assert.equal(store.claim(now+1003),null);});
+ const s=store.claim(now+62000,1000)!;
+ test('intent recorded before send',()=>{store.beginSend(s.id,s.lease,now+62001);assert.equal(store.snapshot().jobs.find((x:any)=>x.id===s.id)?.state,'sending');});
+ store.close();q=undefined;other.close();q2=undefined;
+ q=new DistributionQueue(file);q2=new DistributionQueue(file);
+ const restarted=q;
+ test('process restart preserves remote intent',()=>{assert.equal(restarted.recover(now+63001),1);assert.equal(restarted.snapshot().jobs.find((x:any)=>x.id===s.id)?.state,'reconcile');assert.equal(restarted.claim(now+63002),null);});
+ test('same account blocks while remote outcome unknown',()=>{assert.equal(restarted.authorize(b.id,now+63002),true);const k=restarted.claim(now+63002,5000)!;assert.throws(()=>restarted.beginSend(k.id,k.lease,now+63003),/PACING_OR_RECONCILIATION/);restarted.retryPreparation(k.id,k.lease,now+63004,'ACCOUNT_HOLD');});
+ test('verified remote receipt reconciles without repost',()=>{restarted.reconcileSuccess(s.id,now+63005,'remote_1');assert.equal(restarted.snapshot().jobs.find((x:any)=>x.id===s.id)?.state,'succeeded');});
+ test('duplicate completed slot still rejected',()=>assert.equal(restarted.enqueue(specs[0],now+63005).result,'existing'));
+ test('changed unsent plan blocks instead of duplicating',()=>{const c=restarted.enqueue(specs[1],now);assert.equal(restarted.enqueue({...specs[1],source:'b'.repeat(64)},now).result,'conflict');assert.equal(restarted.authorize(c.id,now),false);});
+ test('audit events survive restart',()=>assert.ok(restarted.snapshot().events.length>=10));
+ test('expired slots not sent',()=>{restarted.recover(now+20*DAY);assert.equal(restarted.claim(now+20*DAY),null);});
+ console.log('PASSED '+n+' queue checks');
+}finally{q?.close();q2?.close();fs.rmSync(root,{recursive:true,force:true});}

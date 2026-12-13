@@ -4,7 +4,7 @@ import { useAuth } from '@/app/contexts/AuthContext';
 import { getUserNotifications, markNotificationRead, markAllNotificationsRead } from '@/app/lib/notifications';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
-import { LayoutDashboard, FileText, Settings, CircleCheck as CheckCircle, Search, Circle as XCircle, Eye, CircleAlert as AlertCircle, Clock, CirclePlus as PlusCircle, Shield, LogOut, Loader, User, Bell, DollarSign, TrendingUp, Info, CalendarClock, CreditCard, ArrowRight } from 'lucide-react';
+import { LayoutDashboard, FileText, Settings, CircleCheck as CheckCircle, Search, Circle as XCircle, Eye, CircleAlert as AlertCircle, Clock, CirclePlus as PlusCircle, Shield, LogOut, Loader, User, Bell, Mail, DollarSign, TrendingUp, Info, CalendarClock, CreditCard, ArrowRight } from 'lucide-react';
 import Editor, { EditorProvider } from "react-simple-wysiwyg";
 import Link from 'next/link';
 
@@ -15,7 +15,7 @@ interface UserDashboardProps {
 }
 
 export default function UserDashboard({ role }: UserDashboardProps) {
-    const { user, logout } = useAuth();
+    const { user, logout, loading: authLoading } = useAuth();
     const router = useRouter();
 
     const [activeTab, setActiveTab] = useState<'overview' | 'submissions' | 'my-content' | 'published' | 'royalties' | 'settings' | 'work-queue' | 'sessions'>('overview');
@@ -51,6 +51,7 @@ export default function UserDashboard({ role }: UserDashboardProps) {
 
     // Notification states
     const [notifications, setNotifications] = useState<any[]>([]);
+    const [unreadInquiryCount, setUnreadInquiryCount] = useState(0);
     const [bellOpen, setBellOpen] = useState(false);
     const bellRef = useRef<HTMLDivElement>(null);
 
@@ -159,6 +160,7 @@ export default function UserDashboard({ role }: UserDashboardProps) {
     };
 
     useEffect(() => {
+        if (authLoading) return; // wait for the session to be restored before redirecting
         if (!user) {
             router.push("/login");
             return;
@@ -172,11 +174,17 @@ export default function UserDashboard({ role }: UserDashboardProps) {
         loadRoyalties();
         const interval = setInterval(loadNotifications, 30000);
         return () => clearInterval(interval);
-    }, [user]);
+    }, [user, authLoading]);
 
     const loadNotifications = () => {
         if (!user) return;
         setNotifications(getUserNotifications(user.id));
+        fetch('/api/user/inquiries', { credentials: 'include' })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+                if (typeof d?.unreadCount === 'number') setUnreadInquiryCount(d.unreadCount);
+            })
+            .catch(() => {});
     };
 
     const loadRoyalties = async () => {
@@ -553,6 +561,20 @@ export default function UserDashboard({ role }: UserDashboardProps) {
                                 {navigationLinks.find(l => l.id === activeTab)?.label}
                             </h2>
                             <div className="flex items-center gap-4">
+                                {/* Direct Two-Way Inquiries & Messages */}
+                                <Link
+                                    href="/user/inquiries"
+                                    title="Inquiries & Messages"
+                                    className="relative p-2 rounded-lg text-[var(--dash-text-secondary)] hover:text-[var(--dash-text-primary)] hover:bg-[var(--dash-hover)] transition-colors"
+                                >
+                                    <Mail className="w-5 h-5" />
+                                    {unreadInquiryCount > 0 && (
+                                        <span className="absolute top-1 right-1 w-4 h-4 bg-emerald-400 text-black text-[10px] font-bold rounded-full flex items-center justify-center">
+                                            {unreadInquiryCount > 9 ? '9+' : unreadInquiryCount}
+                                        </span>
+                                    )}
+                                </Link>
+
                                 {/* Notification Bell */}
                                 <div className="relative" ref={bellRef}>
                                     <button

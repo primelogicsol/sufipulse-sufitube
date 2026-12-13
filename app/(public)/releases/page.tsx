@@ -49,6 +49,16 @@ async function fetchPublishedReleases(): Promise<InitialRelease[]> {
           ? (r.youtubeId ? `https://i.ytimg.com/vi/${r.youtubeId}/hqdefault.jpg` : '')
           : rawThumb;
 
+        const rawDesc = typeof r.description === 'string' ? r.description : '';
+        const hashTags = rawDesc.match(/#\w+/g)?.join(' ') || '';
+        const mergedTags = Array.isArray(r.tags) && r.tags.length > 0
+          ? r.tags.join(' ')
+          : hashTags;
+        const compactDesc = (() => {
+          const clean = rawDesc.replace(/\s+/g, ' ').trim();
+          return clean.length > 220 ? `${clean.slice(0, 220).trimEnd()}…` : clean;
+        })();
+
         return {
           id: r.youtubeId || r.id,
           slug: r.slug,
@@ -61,12 +71,12 @@ async function fetchPublishedReleases(): Promise<InitialRelease[]> {
           durationSeconds: totalSecs,
           durationFormatted: cleanDuration,
           views: Number(r.viewCount ?? r.views ?? 0),
-          description: r.description || '',
+          description: compactDesc,
           vocalist: typeof r.vocalist === 'string' && r.vocalist ? r.vocalist
             : (r.publicCredits?.artistic?.leadVocalist || [r.vocalist?.name, r.vocalist?.nameUrdu].filter(Boolean).join(' ') || 'SufiPulse Vocal Ensemble'),
           writer: typeof r.writer === 'string' && r.writer ? r.writer
             : (r.publicCredits?.artistic?.lyricist || [r.writer?.name, r.writer?.nameUrdu].filter(Boolean).join(' ') || 'Traditional Sacred Kalam'),
-          tags: Array.isArray(r.tags) ? r.tags.join(' ') : '',
+          tags: mergedTags,
           rawTitle: r.canonicalTitle || r.title || '',
           youtubeTitle: r.youtubeTitle || '',
         };

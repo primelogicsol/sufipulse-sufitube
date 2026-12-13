@@ -18,4 +18,4 @@ export const LANGUAGE_OPTIONS = [
   { key: "english", label: "English" },
 ] as const;
 
-export const RTL_LANG_KEYS = new Set(["urdu", "ar", "arabic", "fa", "persian"]);
+export const RTL_LANG_KEYS = new Set(["ur", "urdu", "ar", "arabic", "fa", "persian", "ks"]);

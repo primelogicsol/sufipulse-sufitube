@@ -180,7 +180,13 @@ async function main() {
     // Verify desktop preference persists across browser reload
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#dashboard-sidebar', { state: 'attached', timeout: 30_000 });
-    await page.waitForTimeout(300);
+    await page.waitForFunction(
+      () => {
+        const el = document.querySelector('#dashboard-sidebar');
+        return Boolean(el && Math.round(el.getBoundingClientRect().width) === 64);
+      },
+      { timeout: 5_000 }
+    );
     const wPersistedAfterReload = await page.locator('#dashboard-sidebar').evaluate((el) =>
       Math.round(el.getBoundingClientRect().width)
     );
@@ -303,6 +309,75 @@ async function main() {
     }
     console.log(
       '   PASS: 125% zoom clean, 4 language tabs survive 6.5s background polling, Production Intelligence COMPLETE, 4/4 video cards READY.'
+    );
+
+    // 2h. Verify CMS Release Editor Canonical Original Lyrics (Part I) 4-track switching, Unlock, Re-lock & Approve
+    const cmsUrl = `${baseUrl}/admin/cms-releases/studio_${draftId}`;
+    await page.goto(cmsUrl, { waitUntil: 'domcontentloaded' });
+    await page.getByText('Canonical Original Lyrics (Part I)').first().waitFor({ timeout: 25000 });
+    const canonicalSection = page.locator('#canonical-lyrics-section');
+    const canonicalTextarea = canonicalSection.locator('textarea').first();
+    const statusBadge = canonicalSection.locator('[data-testid="canonical-lyrics-status-badge"]');
+    await canonicalTextarea.waitFor({ timeout: 15000 });
+
+    // (a) Initial Locked state: Urdu Nastaliq RTL + APPROVED + direct Publish action in RELEASE STATUS bar
+    const releaseStatusBar = page.locator('[data-testid="cms-release-status-bar"]');
+    const publishBtn = page.locator('[data-testid="cms-toggle-public-publish-btn"]');
+    await releaseStatusBar.waitFor({ timeout: 15000 });
+    assert.equal(await publishBtn.isVisible(), true, 'RELEASE STATUS bar must include a direct Publish/Unpublish button for Studio releases');
+
+    const canonicalVal = await canonicalTextarea.inputValue();
+    assert.ok(
+      /[\u0600-\u06FF]/.test(canonicalVal) && !/[\u0900-\u097F]/.test(canonicalVal),
+      `CMS Canonical Original Lyrics (Part I) must contain Urdu Nastaliq and zero Devanagari, got: "${canonicalVal.slice(0, 120)}"`
+    );
+    assert.equal(await canonicalTextarea.getAttribute('dir'), 'rtl', 'Urdu canonical lyrics textarea must have dir="rtl"');
+    assert.equal((await statusBadge.textContent())?.trim(), 'APPROVED');
+
+    // (b) Locked 4-language tab inspection without breaking APPROVED status
+    await canonicalSection.getByRole('tab', { name: 'Roman Urdu', exact: true }).click();
+    const romanLockedVal = await canonicalTextarea.inputValue();
+    assert.ok(/Ye noor kya hai/i.test(romanLockedVal), `Expected Roman Urdu track in locked tab, got: "${romanLockedVal.slice(0, 80)}"`);
+    assert.equal(await canonicalTextarea.getAttribute('dir'), 'ltr');
+    assert.equal((await statusBadge.textContent())?.trim(), 'APPROVED');
+
+    await canonicalSection.getByRole('tab', { name: 'Hindi (Devanagari)', exact: true }).click();
+    const hindiLockedVal = await canonicalTextarea.inputValue();
+    assert.ok(/[\u0900-\u097F]/.test(hindiLockedVal), 'Expected Hindi Devanagari track in locked tab');
+
+    await canonicalSection.getByRole('tab', { name: 'English', exact: true }).click();
+    const englishLockedVal = await canonicalTextarea.inputValue();
+    assert.ok(/What is this light/i.test(englishLockedVal), 'Expected English track in locked tab');
+    assert.equal((await statusBadge.textContent())?.trim(), 'APPROVED');
+
+    // (c) Unlock -> change Primary Language dropdown -> verify textarea switches track & Re-lock restores APPROVED Studio Master
+    await canonicalSection.getByRole('button', { name: /Unlock for Editorial Edit/i }).click();
+    assert.equal((await statusBadge.textContent())?.trim(), 'APPROVED', 'Merely unlocking must not demote APPROVED to DRAFT');
+
+    const primarySelect = canonicalSection.locator('select').first();
+    await primarySelect.selectOption('en-rom');
+    assert.ok(/Ye noor kya hai/i.test(await canonicalTextarea.inputValue()), 'Changing Primary Language to Roman Urdu must display Roman Urdu track');
+    assert.equal((await statusBadge.textContent())?.trim(), 'DRAFT');
+
+    await primarySelect.selectOption('en');
+    assert.ok(/What is this light/i.test(await canonicalTextarea.inputValue()), 'Changing Primary Language to English must display English track');
+
+    // Re-lock without approving -> must cleanly restore APPROVED Urdu Studio Master (never stuck in Locked + DRAFT!)
+    await canonicalSection.getByRole('button', { name: /Re-lock to Master/i }).click();
+    assert.equal((await statusBadge.textContent())?.trim(), 'APPROVED', 'Re-lock to Master must restore APPROVED status');
+    assert.equal(await primarySelect.inputValue(), 'ur', 'Re-lock to Master must restore primaryLanguage=ur');
+    assert.ok(/[\u0600-\u06FF]/.test(await canonicalTextarea.inputValue()), 'Re-lock to Master must restore Urdu Nastaliq text');
+
+    // (d) Unlock -> edit -> Approve & Lock -> verify one-click approval & lock works without getting stuck in DRAFT
+    await canonicalSection.getByRole('button', { name: /Unlock for Editorial Edit/i }).click();
+    await primarySelect.selectOption('en-rom');
+    assert.equal((await statusBadge.textContent())?.trim(), 'DRAFT');
+    await canonicalSection.getByRole('button', { name: /Approve & Lock/i }).click();
+    assert.equal((await statusBadge.textContent())?.trim(), 'APPROVED', 'Approve & Lock must immediately approve and lock without saving stuck DRAFT');
+    assert.ok(((await canonicalSection.textContent()) || '').includes('Locked to Studio Master'));
+
+    console.log(
+      '3. [HS-15] PASS: CMS Release Editor (/admin/cms-releases/studio_draft_...) 4-track tab switcher, Primary Language track sync, Re-lock restore, and Approve & Lock all verified 100%.'
     );
   } finally {
     await browser.close();

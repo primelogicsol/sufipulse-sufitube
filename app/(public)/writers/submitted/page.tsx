@@ -12,7 +12,8 @@ import Link from 'next/link';
 
 function SubmittedContent() {
   const searchParams = useSearchParams();
-  const referenceId = searchParams?.get('ref') || 'PENDING';
+  const rawRef = searchParams?.get('ref');
+  const referenceId = rawRef || 'PENDING';
   const token = searchParams?.get('token');
   const [copied, setCopied] = useState(false);
 
@@ -64,9 +65,16 @@ function SubmittedContent() {
           </div>
 
           <div className="flex flex-col gap-4">
-            <Link href={token ? `/applications/${referenceId}?token=${token}` : `/applications/${referenceId}`} className="w-full">
+            <Link
+              href={
+                rawRef
+                  ? (token ? `/applications/${encodeURIComponent(rawRef)}?token=${encodeURIComponent(token)}` : `/applications/${encodeURIComponent(rawRef)}`)
+                  : '/writers/apply'
+              }
+              className="w-full"
+            >
               <PrimaryButton className="w-full py-4 flex items-center justify-center gap-2 group">
-                Track Application Status
+                {rawRef ? 'Track Application Status' : 'Submit Application'}
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </PrimaryButton>
             </Link>

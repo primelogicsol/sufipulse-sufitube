@@ -23,6 +23,15 @@ export async function POST(request: NextRequest) {
   }
 
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+  // Do not redirect an authenticated local editor to a different app/port.
+  // Keep the registered callback unchanged until the administrator aligns it.
+  if(process.env.NODE_ENV==='development'){
+    const configured=new URL(appUrl),actual=request.nextUrl;
+    const loopback=(host:string)=>['localhost','127.0.0.1','[::1]'].includes(host);
+    if(loopback(configured.hostname)&&loopback(actual.hostname)&&configured.origin!==actual.origin){
+      return NextResponse.json({error:'YouTube OAuth callback is configured for '+configured.origin+' but Studio is running at '+actual.origin+'. Align the registered Google callback and application configuration before reconnecting. Existing authorization is preserved.',code:'YOUTUBE_OAUTH_ORIGIN_MISMATCH'},{status:409});
+    }
+  }
   const redirectUri = `${appUrl}/api/admin/youtube-analytics/callback`;
   const payload = await request.json().catch(() => ({}));
   const returnTo = typeof payload.returnTo === 'string' && /^\/admin\/pipeline\/draft_\d+_[a-f0-9]+$/.test(payload.returnTo)

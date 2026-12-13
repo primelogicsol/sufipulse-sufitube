@@ -84,7 +84,7 @@ export function CheckoutForm({ onAmountChange, currentAmount }: CheckoutFormProp
         <label className="block text-sm font-medium text-[var(--color-text-secondary)] uppercase tracking-wider">
           Sponsorship Amount (USD)
         </label>
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {PRESET_AMOUNTS.map((amt) => (
             <button
               key={amt}
@@ -139,7 +139,7 @@ export function CheckoutForm({ onAmountChange, currentAmount }: CheckoutFormProp
       </div>
 
       {message && (
-        <p className="text-sm text-red-400 bg-red-400/10 border border-red-400/20 rounded-lg px-4 py-3">
+        <p className="text-sm text-red-400 bg-red-400/10 border border-red-400/20 rounded-lg px-4 py-3 break-words [overflow-wrap:anywhere]">
           {message}
         </p>
       )}

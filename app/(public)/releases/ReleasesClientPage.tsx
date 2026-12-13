@@ -1,4 +1,5 @@
 "use client";
+import { ConsumptionCounter, useVerifiedConsumption } from '@/app/components/releases/VerifiedConsumption';
 import { PageContainer } from '../../components/layout/PageContainer';
 import { FlagshipSpotlight } from '@/app/components/releases/FlagshipSpotlight';
 import { Section } from '../../components/layout/Section';
@@ -364,6 +365,7 @@ function formatReleaseMonthYear(dateStr?: string): string {
 
 export default function Releases({ initialReleases }: { initialReleases?: InitialRelease[] }) {
     const { user } = useAuth();
+    const {report: consumption} = useVerifiedConsumption();
     const router = useRouter();
     const [isMounted, setIsMounted] = useState(false);
     useEffect(() => {
@@ -976,7 +978,7 @@ export default function Releases({ initialReleases }: { initialReleases?: Initia
                                                             </span>
                                                             <div className="flex items-center gap-1.5">
                                                                 <div className="w-1 h-1 rounded-full bg-[var(--color-gold)]" />
-                                                                <span suppressHydrationWarning>{(Number(release.views) || 0).toLocaleString('en-US')} views</span>
+                                                                <ConsumptionCounter row={consumption?.releases[release.youtubeId || release.id]} compact />
                                                             </div>
                                                         </div>
                                                         {Boolean(release.youtubeId) && (

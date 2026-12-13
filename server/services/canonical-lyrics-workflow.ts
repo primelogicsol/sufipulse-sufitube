@@ -1,6 +1,8 @@
 export function applyCanonicalLyricsWorkflow(existingLyrics: any, incomingLyrics: any, actorId: string, now: string) {
   if (!incomingLyrics) return undefined;
 
+  const editorialOverrideApproved = incomingLyrics.editorialOverrideApproved === true;
+  delete incomingLyrics.editorialOverrideApproved;
   delete incomingLyrics.reviewedAt;
   delete incomingLyrics.reviewedBy;
   delete incomingLyrics.approvedAt;
@@ -22,7 +24,7 @@ export function applyCanonicalLyricsWorkflow(existingLyrics: any, incomingLyrics
   const isNewLyrics = !oldL;
   const textChanged = oldL && oldL.text !== newL.text;
   const primaryLangChanged = oldL && oldL.primaryLanguage !== newL.primaryLanguage;
-  
+
   const oldLangsStr = oldL ? JSON.stringify([...(oldL.languages || [])].sort()) : '';
   const newLangsStr = JSON.stringify([...newL.languages].sort());
   const langsChanged = oldL && oldLangsStr !== newLangsStr;
@@ -30,23 +32,28 @@ export function applyCanonicalLyricsWorkflow(existingLyrics: any, incomingLyrics
   const contentChanged = isNewLyrics || textChanged || primaryLangChanged || langsChanged;
 
   if (contentChanged) {
-    newL.status = 'DRAFT';
-  } else if (oldL) {
-    if (oldL.status === 'DRAFT' && newL.status === 'REVIEWED') {
+    if (newL.status === 'APPROVED' && editorialOverrideApproved) {
       newL.reviewedAt = now;
       newL.reviewedBy = actorId;
-    } else if (oldL.status === 'REVIEWED' && newL.status === 'APPROVED') {
-      newL.reviewedAt = oldL.reviewedAt; 
-      newL.reviewedBy = oldL.reviewedBy; 
       newL.approvedAt = now;
       newL.approvedBy = actorId;
-    } else if (newL.status === oldL.status) {
-      if (oldL.reviewedAt) newL.reviewedAt = oldL.reviewedAt;
-      if (oldL.reviewedBy) newL.reviewedBy = oldL.reviewedBy;
-      if (oldL.approvedAt) newL.approvedAt = oldL.approvedAt;
-      if (oldL.approvedBy) newL.approvedBy = oldL.approvedBy;
+    } else if (newL.status === 'REVIEWED') {
+      newL.reviewedAt = now;
+      newL.reviewedBy = actorId;
+    } else {
+      newL.status = 'DRAFT';
+    }
+  } else if (oldL) {
+    if (newL.status === 'APPROVED') {
+      newL.reviewedAt = oldL.reviewedAt || now;
+      newL.reviewedBy = oldL.reviewedBy || actorId;
+      newL.approvedAt = oldL.status === 'APPROVED' && oldL.approvedAt ? oldL.approvedAt : now;
+      newL.approvedBy = oldL.status === 'APPROVED' && oldL.approvedBy ? oldL.approvedBy : actorId;
+    } else if (newL.status === 'REVIEWED') {
+      newL.reviewedAt = oldL.status === 'REVIEWED' && oldL.reviewedAt ? oldL.reviewedAt : now;
+      newL.reviewedBy = oldL.status === 'REVIEWED' && oldL.reviewedBy ? oldL.reviewedBy : actorId;
     } else if (newL.status === 'DRAFT') {
-       // Explicit demotion
+      // Explicit demotion
     } else {
       newL.status = oldL.status;
       if (oldL.reviewedAt) newL.reviewedAt = oldL.reviewedAt;

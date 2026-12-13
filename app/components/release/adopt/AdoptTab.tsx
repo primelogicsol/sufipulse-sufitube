@@ -1709,7 +1709,7 @@ export function AdoptTab({ release }: AdoptTabProps) {
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
               <button
                 type="button"
                 onClick={() => { setOauthConnected(false); setOauthChecked(false); setVerifyError(null); }}
@@ -2147,8 +2147,8 @@ export function AdoptTab({ release }: AdoptTabProps) {
             </div>
             
             <div className="divide-y divide-[var(--color-border-strong)]/30">
-              <div className="grid grid-cols-2">
-                <div className="p-8 space-y-2 border-r border-[var(--color-border-strong)]/30">
+              <div className="grid grid-cols-1 sm:grid-cols-2">
+                <div className="p-6 sm:p-8 space-y-2 border-b sm:border-b-0 sm:border-r border-[var(--color-border-strong)]/30">
                   <div className="text-[10px] text-[var(--color-text-tertiary)] uppercase tracking-[0.2em] font-bold">Total Budget</div>
                   <div className="text-3xl font-serif text-[var(--color-gold)] font-bold">${budget}</div>
                 </div>
@@ -2160,7 +2160,7 @@ export function AdoptTab({ release }: AdoptTabProps) {
               </div>
 
               <div className="p-6 space-y-6">
-                <div className="grid grid-cols-2 gap-8">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8">
                   <div className="space-y-1.5">
                     <div className="text-[10px] text-[var(--color-text-tertiary)] uppercase tracking-[0.2em] font-bold">Targeting</div>
                     <div className="text-xs text-[var(--color-text-secondary)] leading-relaxed font-medium">{regions.join(', ')}</div>
@@ -2276,8 +2276,8 @@ export function AdoptTab({ release }: AdoptTabProps) {
           </div>
 
           <div className="divide-y divide-[var(--color-border-strong)]/30">
-            <div className="grid grid-cols-2">
-              <div className="p-8 space-y-2 border-r border-[var(--color-border-strong)]/30">
+            <div className="grid grid-cols-1 sm:grid-cols-2">
+              <div className="p-6 sm:p-8 space-y-2 border-b sm:border-b-0 sm:border-r border-[var(--color-border-strong)]/30">
                 <div className="text-[10px] text-[var(--color-text-tertiary)] uppercase tracking-[0.2em] font-bold">Total Contribution</div>
                 <div className="text-3xl font-serif text-[var(--color-gold)] font-bold">${budget}</div>
               </div>
@@ -2289,7 +2289,7 @@ export function AdoptTab({ release }: AdoptTabProps) {
             </div>
 
             {impact && (
-              <div className="p-6 grid grid-cols-2 gap-8 bg-transparent">
+              <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-6 sm:gap-8 bg-transparent">
                 <div className="space-y-1.5">
                   <div className="text-[10px] text-[var(--color-text-tertiary)] uppercase tracking-[0.2em] font-bold">Est. Reach</div>
                   <div className="text-sm font-medium text-[var(--color-text-primary)]">~{impact.min} – {impact.max} <span className="text-[var(--color-text-tertiary)] text-[9px] uppercase ml-1 tracking-wider">Impressions</span></div>

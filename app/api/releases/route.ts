@@ -15,6 +15,31 @@ const cacheHeaders = {
   'Cache-Control': 'public, max-age=0, s-maxage=0, must-revalidate',
 };
 
+function stripHeavyFieldsForCatalogCard(pub: any): any {
+  if (!pub || typeof pub !== 'object') return pub;
+  const rawDesc = typeof pub.description === 'string' ? pub.description : '';
+  const cleanDesc = rawDesc.replace(/\s+/g, ' ').trim();
+  const shortDesc = cleanDesc.length > 240 ? `${cleanDesc.slice(0, 240).trimEnd()}…` : cleanDesc;
+  const extractedTags = Array.isArray(pub.tags) && pub.tags.length > 0
+    ? pub.tags
+    : (rawDesc.match(/#\w+/g) || []);
+  const {
+    lyrics: _lyrics,
+    lyricsStructures: _lyricsStructures,
+    canonicalLyrics: _canonicalLyrics,
+    subtitleCues: _subtitleCues,
+    publicCommentary: _publicCommentary,
+    commentary: _commentary,
+    studioProduction: _studioProduction,
+    ...slim
+  } = pub;
+  return {
+    ...slim,
+    tags: extractedTags,
+    description: shortDesc,
+  };
+}
+
 export async function GET(request: NextRequest) {
   try {
     const backend = getReleaseStorageBackend();
@@ -133,8 +158,9 @@ export async function GET(request: NextRequest) {
         return NextResponse.json(finalItems, { headers });
       }
 
+      const listItems = isAdmin ? finalItems : finalItems.map(stripHeavyFieldsForCatalogCard);
       return NextResponse.json({
-        items: finalItems,
+        items: listItems,
         count: isAdmin ? result.count : finalItems.length,
         page: result.page,
         pageSize: result.pageSize,
@@ -279,6 +305,35 @@ export async function GET(request: NextRequest) {
     const isAdmin = !forcePublicView && checkIsAdmin(auth);
     const headers = isAdmin ? { 'Cache-Control': 'no-store, max-age=0, must-revalidate' } : cacheHeaders;
 
+    if (pageParam || pageSizeParam) {
+      const eligibleRaw = isAdmin
+        ? releases
+        : releases.filter((r) => {
+            if (r.status !== 'published' || r.visibility !== 'public') return false;
+            if (['upcoming', 'teaser_live', 'premiere_scheduled'].includes((r as any).releaseLifecycle || '')) {
+              return (r as any).premiereVisibility === 'public';
+            }
+            return true;
+          });
+
+      const page = Math.max(1, parseInt(pageParam || '1', 10) || 1);
+      const pageSize = Math.max(1, parseInt(pageSizeParam || '12', 10) || 12);
+      const offset = parseInt(searchParams.get('offset') || '0', 10) || (page - 1) * pageSize;
+      const totalPages = Math.ceil(eligibleRaw.length / pageSize);
+      const rawSlice = eligibleRaw.slice(offset, offset + pageSize);
+
+      const sliced = isAdmin
+        ? rawSlice.map(toCanonicalCMSRelease)
+        : rawSlice.map((r) => {
+            const dto = ['upcoming', 'teaser_live', 'premiere_scheduled'].includes((r as any).releaseLifecycle || '')
+              ? toPublicPremiereRelease(r)
+              : toPublicRelease(r);
+            return stripHeavyFieldsForCatalogCard(dto);
+          });
+
+      return NextResponse.json({ items: sliced, count: eligibleRaw.length, page, pageSize, totalPages, facets }, { headers });
+    }
+
     let finalReleases = [];
     if (isAdmin) {
       finalReleases = releases.map(toCanonicalCMSRelease);
@@ -292,16 +347,6 @@ export async function GET(request: NextRequest) {
           finalReleases.push(toPublicRelease(r));
         }
       }
-    }
-
-    if (pageParam || pageSizeParam) {
-      const page     = Math.max(1, parseInt(pageParam || '1', 10) || 1);
-      const pageSize = Math.max(1, parseInt(pageSizeParam || '12', 10) || 12);
-      const offset   = parseInt(searchParams.get('offset') || '0', 10) || (page - 1) * pageSize;
-      const totalPages = Math.ceil(finalReleases.length / pageSize);
-      const sliced = finalReleases.slice(offset, offset + pageSize);
-
-      return NextResponse.json({ items: sliced, count: finalReleases.length, page, pageSize, totalPages, facets }, { headers });
     }
 
     return NextResponse.json(finalReleases, { headers });

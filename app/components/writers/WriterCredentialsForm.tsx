@@ -294,7 +294,7 @@ export default function WriterCredentialsForm({
               <input 
                 type="text" 
                 value={formData.full_name}
-                onChange={e => setFormData({...formData, full_name: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, full_name: v })); }}
                 className="elite-input w-full"
                 placeholder="Required for registry"
               />
@@ -304,7 +304,7 @@ export default function WriterCredentialsForm({
               <input 
                 type="text" 
                 value={formData.pen_name}
-                onChange={e => setFormData({...formData, pen_name: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, pen_name: v })); }}
                 className="elite-input w-full"
                 placeholder="Optional"
               />
@@ -314,18 +314,18 @@ export default function WriterCredentialsForm({
               <input 
                 type="email" 
                 value={formData.email}
-                onChange={e => setFormData({...formData, email: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, email: v })); }}
                 className="elite-input w-full"
                 placeholder="Intake notifications will be sent here"
               />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label className="text-[10px] font-black uppercase tracking-widest text-neutral-500 ml-1">Country</label>
                 <input 
                   type="text" 
                   value={formData.country}
-                  onChange={e => setFormData({...formData, country: e.target.value})}
+                  onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, country: v })); }}
                   className="elite-input w-full"
                 />
               </div>
@@ -334,7 +334,7 @@ export default function WriterCredentialsForm({
                 <input 
                   type="text" 
                   value={formData.city}
-                  onChange={e => setFormData({...formData, city: e.target.value})}
+                  onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, city: v })); }}
                   className="elite-input w-full"
                 />
               </div>
@@ -488,7 +488,7 @@ export default function WriterCredentialsForm({
                 </div>
                 <textarea 
                   value={formData.additional_themes}
-                  onChange={e => setFormData({...formData, additional_themes: e.target.value})}
+                  onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, additional_themes: v })); }}
                   className="elite-input w-full h-32 p-4 text-sm leading-relaxed"
                   placeholder="Define your literary orientation within our institutional framework..."
                 />
@@ -536,7 +536,7 @@ export default function WriterCredentialsForm({
               <textarea 
                 required
                 value={formData.sample_kalam}
-                onChange={e => setFormData({...formData, sample_kalam: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, sample_kalam: v })); }}
                 className="w-full bg-transparent p-8 md:p-12 text-lg md:text-xl text-white font-mono min-h-[500px] outline-none leading-[2] placeholder:text-neutral-800 placeholder:italic"
                 placeholder="Write or paste your sacred kalam here... \n\nFocus on structural flow and linguistic precision."
               />
@@ -555,7 +555,7 @@ export default function WriterCredentialsForm({
               <label className="text-[10px] font-black uppercase tracking-widest text-neutral-500 ml-1">Previous Publications / Context</label>
               <textarea 
                 value={formData.previous_publications}
-                onChange={e => setFormData({...formData, previous_publications: e.target.value})}
+                onChange={e => { const v = e.target.value; setFormData(prev => ({ ...prev, previous_publications: v })); }}
                 className="elite-input w-full h-24 p-4"
                 placeholder="Mention where your work has been previously featured or provides context for the board."
               />
@@ -580,14 +580,14 @@ export default function WriterCredentialsForm({
                 label="Editorial Review process"
                 desc="I acknowledge that my submission will undergo a rigorous evaluation by the Majlis-e-Nazr and I am willing to provide revisions if requested for linguistic or thematic alignment."
                 checked={formData.revision_acknowledged}
-                onChange={v => setFormData({...formData, revision_acknowledged: v})}
+                onChange={v => setFormData(prev => ({ ...prev, revision_acknowledged: v }))}
               />
 
               <GovernanceCard 
                 label="Institutional Discretion"
                 desc="I understand that submission does not constitute a commitment for production, vocalist assignment, or publication, and SufiPulse maintains absolute institutional discretion over the registry."
                 checked={formData.institutional_acknowledged}
-                onChange={v => setFormData({...formData, institutional_acknowledged: v})}
+                onChange={v => setFormData(prev => ({ ...prev, institutional_acknowledged: v }))}
               />
             </div>
 
@@ -932,7 +932,7 @@ export default function WriterCredentialsForm({
           <div className="space-y-6">
             <div>
               <p className="text-[10px] font-black text-white uppercase tracking-widest mb-3">If Approved:</p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {OUTCOMES[0].benefits?.map(b => (
                   <div key={b} className="flex items-center gap-2">
                     <div className="w-1 h-1 rounded-full bg-emerald-500" />

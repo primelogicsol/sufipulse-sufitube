@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {recommendClipRanges,validateClipRange,type ClipLine} from '../lib/distribution-clip-selection';
+const lines:ClipLine[]=Array.from({length:30},(_,i)=>({startSeconds:i*4,endSeconds:i*4+3,romanUrdu:'line '+(i%5),englishTranslation:'English',urduNastaliq:'Urdu',devanagariUrdu:'Devanagari'}));
+let count=0;const test=(name:string,f:()=>void)=>{f();count++;console.log('PASS '+name)};
+test('all five targets inside song and on complete lines',()=>{const plans=recommendClipRanges(lines,120);assert.equal(plans.length,5);for(const p of plans){assert.ok(p.duration<=p.target);assert.deepEqual(validateClipRange(p,lines,120),{start:p.start,end:p.end});}});
+test('deterministic ranking',()=>assert.deepEqual(recommendClipRanges(lines,120),recommendClipRanges(lines,120)));
+test('no fabricated clips for short song',()=>assert.equal(recommendClipRanges(lines.slice(0,1),4).length,0));
+test('manual exact range',()=>assert.deepEqual(validateClipRange({start:4,end:15},lines,120),{start:4,end:15}));
+test('mid-line start rejected',()=>assert.throws(()=>validateClipRange({start:5,end:15},lines,120),/CUTS_VOCAL/));
+test('mid-line end rejected',()=>assert.throws(()=>validateClipRange({start:4,end:13},lines,120),/CUTS_VOCAL/));
+test('outside song rejected',()=>assert.throws(()=>validateClipRange({start:100,end:130},lines,120),/INVALID_CLIP_RANGE/));
+test('NaN rejected',()=>assert.throws(()=>validateClipRange({start:NaN,end:15},lines,120),/INVALID_CLIP_RANGE/));
+test('missing language rejected',()=>assert.throws(()=>recommendClipRanges([{...lines[0],englishTranslation:''}],120),/INVALID_VOCAL/));
+test('overlap rejected',()=>assert.throws(()=>recommendClipRanges([lines[0],{...lines[1],startSeconds:2}],120),/INVALID_VOCAL/));
+test('production directions ignored',()=>assert.deepEqual(recommendClipRanges([{startSeconds:0,endSeconds:1,isProductionDirection:true},...lines],120),recommendClipRanges(lines,120)));
+console.log('PASSED '+count+' tests');

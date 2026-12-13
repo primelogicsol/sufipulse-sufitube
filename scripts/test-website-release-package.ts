@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import {createReleasePackage,verifyReleasePackage,planReleaseImport} from '../server/services/website-release-package';
+const b=Buffer.from('fixture artwork bytes'),sha=crypto.createHash('sha256').update(b).digest('hex');
+const slug='fixture',cover='/api/public/release-artwork/'+slug+'/'+sha+'.jpg';
+const r={id:'studio_draft_123_abcd',slug,title:'Fixture',status:'published',visibility:'public',publishedAt:'2026-12-12T06:00:00Z',youtubeId:'AbCdEf12345',youtubeUrl:'https://www.youtube.com/watch?v=AbCdEf12345',youtubeChannelId:'UCraDr3i5A3k0j7typ6tOOsQ',studioProduction:{draftId:'draft_123_abcd',approvedAt:'2026-12-12T06:00:00Z',outputPath:'private.wav'},thumbnailUrl:cover,canonicalThumbnail:cover,canonicalLyrics:{status:'APPROVED'},durationSeconds:10,subtitleCues:[{id:'c',startTime:'00:00:01.000',endTime:'00:00:02.000'}],subtitleLanguageStatuses:Object.fromEntries(['ur','en','en-rom','hi'].map(k=>[k,'published'])),subtitleTranslations:Object.fromEntries(['ur','en','en-rom','hi'].map(k=>[k,{c:'line'}])),viewCount:123,secret:'not included'};
+const aliases=['urdu_diaspora','punjabi_diaspora','turkish_diaspora','arabic_diaspora','bengali_diaspora','urdu-diaspora','unmapped_diaspora'];
+const aliasSource={...r,targetDiaspora:aliases};const aliasPackage=createReleasePackage(aliasSource,b);
+assert.deepEqual(aliasPackage.release.targetDiaspora,['urdu-diaspora','punjabi-diaspora','turkish-diaspora','arabic-diaspora','bengali-diaspora','unmapped_diaspora']);
+assert.deepEqual(aliasSource.targetDiaspora,aliases);assert.deepEqual(verifyReleasePackage(aliasPackage).release.targetDiaspora,aliasPackage.release.targetDiaspora);
+const p=createReleasePackage(r,b);assert.equal(verifyReleasePackage(p).release.id,r.id);assert.equal('secret' in p.release,false);assert.equal('viewCount' in p.release,false);assert.equal('outputPath' in p.release.studioProduction,false);
+const old={id:'old',slug:'old',youtubeId:'other',views:99};const plan=planReleaseImport([old],p);assert.equal(plan.state,'insert_ready');assert.deepEqual(plan.rows[0],old);assert.equal(plan.rows.length,2);assert.equal(planReleaseImport(plan.rows,p).state,'already_present');
+for(const conflict of [{...old,id:r.id},{...old,slug:r.slug},{...old,youtubeId:r.youtubeId},{...old,youtube_id:r.youtubeId}])assert.equal(planReleaseImport([conflict],p).state,'conflict_review_required');
+assert.throws(()=>createReleasePackage({...r,visibility:'private'},b));assert.throws(()=>createReleasePackage({...r,publishedAt:'2026-12-11T00:00:00Z'},b));assert.throws(()=>createReleasePackage(r,Buffer.from('wrong')));assert.throws(()=>createReleasePackage({...r,subtitleTranslations:{}},b));assert.throws(()=>verifyReleasePackage({...p,digest:'bad'}));assert.throws(()=>createReleasePackage({...r,description:'/api/admin/private'},b));
+console.log('PASS 21 package identity, content, conflict, privacy and idempotence assertions');

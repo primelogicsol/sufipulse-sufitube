@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import { evaluatePublicationGate, type Candidate, type UploadBinding, type RemoteVideo } from '../lib/distribution-publication-gate';
+const channel = 'fixture-channel';
+const now = Date.parse('2026-12-13T05:00:00Z');
+const release: Candidate = { id:'release-fixture', slug:'fixture-song', title:'Fixture Song', youtubeId:'AbCdEf12345', status:'approved', visibility:'private', studioProduction:{draftId:'draft-fixture',approvedAt:'2026-12-12T06:00:00Z'} };
+const binding: UploadBinding = {draftId:'draft-fixture',releaseId:release.id,videoId:release.youtubeId,approved:true};
+const video: RemoteVideo = {id:release.youtubeId,snippet:{channelId:channel,publishedAt:'2026-12-12T05:00:00Z',liveBroadcastContent:'none'},status:{privacyStatus:'public',uploadStatus:'processed',embeddable:true}};
+let count=0;
+function check(name:string,r=release,b:UploadBinding|null=binding,v:RemoteVideo|null=video,expected='READY'){
+ const result=evaluatePublicationGate(r,b,v,channel,now);
+ assert.equal(result.ready?'READY':result.code,expected,name); count++; console.log('PASS '+name);
+}
+check('verified public video, approved website pending');
+check('already public CMS',{...release,status:'published',visibility:'public'});
+check('private upload',release,binding,{...video,status:{...video.status,privacyStatus:'private'}},'VIDEO_NOT_PUBLIC_PROCESSED');
+check('unlisted upload',release,binding,{...video,status:{...video.status,privacyStatus:'unlisted'}},'VIDEO_NOT_PUBLIC_PROCESSED');
+check('unprocessed video',release,binding,{...video,status:{...video.status,uploadStatus:'uploaded'}},'VIDEO_NOT_PUBLIC_PROCESSED');
+check('wrong channel',release,binding,{...video,snippet:{...video.snippet,channelId:'other'}},'WRONG_CHANNEL');
+check('wrong video',release,binding,{...video,id:'OtherVid123'},'VIDEO_NOT_VERIFIED');
+check('fabricated legacy ID',{...release,youtubeId:'yt_live_fake'},binding,video,'YOUTUBE_ID_REQUIRED');
+check('no ID',{...release,youtubeId:''},binding,video,'YOUTUBE_ID_REQUIRED');
+check('missing transaction',release,null,video,'UPLOAD_BINDING_MISMATCH');
+check('different release binding',release,{...binding,releaseId:'other'},video,'UPLOAD_BINDING_MISMATCH');
+check('different video binding',release,{...binding,videoId:'OtherVid123'},video,'UPLOAD_BINDING_MISMATCH');
+check('unapproved draft',release,{...binding,approved:false},video,'UPLOAD_BINDING_MISMATCH');
+check('old CMS release',{...release,publishedAt:'2026-12-12T04:59:59Z'},binding,video,'HISTORICAL_RELEASE');
+check('old YouTube video',release,binding,{...video,snippet:{...video.snippet,publishedAt:'2026-12-12T04:59:59Z'}},'HISTORICAL_YOUTUBE_VIDEO');
+check('future publication',release,binding,{...video,snippet:{...video.snippet,publishedAt:'2026-12-14T00:00:00Z'}},'PUBLICATION_DATE_UNVERIFIED');
+check('not embeddable',release,binding,{...video,status:{...video.status,embeddable:false}},'EMBEDDING_NOT_AVAILABLE');
+check('upcoming',release,binding,{...video,snippet:{...video.snippet,liveBroadcastContent:'upcoming'}},'LIVE_OR_UPCOMING_VIDEO');
+check('missing API proof',release,binding,null,'VIDEO_NOT_VERIFIED');
+check('unpublished CMS',{...release,status:'unpublished'},binding,video,'RELEASE_NOT_ELIGIBLE');
+check('unsafe slug',{...release,slug:'../../other'},binding,video,'INVALID_RELEASE_IDENTITY');
+check('missing approval metadata',{...release,studioProduction:undefined},binding,video,'STUDIO_APPROVAL_REQUIRED');
+console.log('PASSED '+count+' tests');

@@ -8,7 +8,7 @@ interface LayoutProps {
 
 export function Layout({ children }: LayoutProps) {
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--color-midnight)]">
+    <div suppressHydrationWarning className="min-h-screen flex flex-col bg-[var(--color-midnight)]">
       <Header />
 
       <main className="flex-1 pt-[144px] has-[.hero-bleed]:pt-0">

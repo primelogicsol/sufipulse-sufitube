@@ -6,7 +6,9 @@ import { pipelineDraftStorage, getDraftDir } from '@/server/storage/pipeline-dra
 import { runAutoAlignForDraft, isAutoAlignRunning } from '@/server/services/auto-align-runner';
 import { renderMasterVideoForDraft } from '@/server/services/master-video-service';
 import { validateDraftVocalSynchronization, type MasterFormatKey } from '@/lib/hybrid-studio-integrity';
+import { computeDraftDependencyFingerprints } from '@/lib/hybrid-studio-dependencies';
 import { computeDiskBackedIntegritySummary } from '@/server/services/hybrid-studio-disk-verifier';
+import {acquireStudioWorkerLock,releaseStudioWorkerLock,studioWorkerBusy} from './studio-worker-lock';
 import {
   createInitialTelemetrySnapshot,
   persistDraftTelemetry,
@@ -81,35 +83,17 @@ function isPidAlive(pid: number) {
 
 function readLiveProductionLock(draftId: string) {
   const lockPath = productionLockPath(draftId);
-  if (!fs.existsSync(lockPath)) return null;
-  try {
-    const stat = fs.statSync(lockPath);
-    const data = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
-    const live = isPidAlive(Number(data?.pid));
-    const fresh = Date.now() - stat.mtimeMs < PRODUCTION_LOCK_MAX_AGE_MS;
-    if (live && fresh) return { lockPath, data };
-  } catch {}
-  fs.rmSync(lockPath, { force: true });
-  return null;
+  return studioWorkerBusy(lockPath)?{lockPath}:null;
 }
 
 function acquireProductionLock(draftId: string) {
-  const existing = readLiveProductionLock(draftId);
-  if (existing) throw new Error('Production is already running for this draft.');
-  const lockPath = productionLockPath(draftId);
-  fs.mkdirSync(path.dirname(lockPath), { recursive: true });
-  const fd = fs.openSync(lockPath, 'wx');
-  fs.writeFileSync(
-    fd,
-    JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }),
-    'utf8'
-  );
-  fs.closeSync(fd);
+  const lockPath=productionLockPath(draftId);
+  if(!acquireStudioWorkerLock(lockPath))throw Error('Production worker is active or ownership requires review.');
   return lockPath;
 }
 
 function releaseProductionLock(lockPath?: string) {
-  if (lockPath) fs.rmSync(lockPath, { force: true });
+  if(lockPath)releaseStudioWorkerLock(lockPath);
 }
 
 export function isProductionRunning(draftId: string) {
@@ -129,10 +113,11 @@ function killDraftFfmpeg(draftId: string) {
 }
 
 export function cancelProductionChain(draftId: string) {
+  // Never remove a live worker's lock or cancel a different server process.
+  // The owning runner releases its lock only after it exits.
+  if(!running.has(draftId))return pipelineDraftStorage.getDraft(draftId);
   cancelled.add(draftId);
   killDraftFfmpeg(draftId);
-  running.delete(draftId);
-  releaseProductionLock(productionLockPath(draftId));
   persistDraftTelemetry(
     draftId,
     (tel) => {
@@ -170,7 +155,10 @@ function hasCompleteVerifiedSync(draft: any): boolean {
 function isMasterCurrent(draft: any, key: MasterFormatKey): boolean {
   if (!draft) return false;
   const summary = computeDiskBackedIntegritySummary(draft);
-  return Boolean(summary.formats[key]?.ready);
+  if (!summary.formats[key]?.ready) return false;
+  const fp = computeDraftDependencyFingerprints(draft);
+  const recordedFp = draft?.video?.formats?.[key]?.dependencyFingerprint;
+  return Boolean(recordedFp && recordedFp === fp.formats[key]);
 }
 
 /**

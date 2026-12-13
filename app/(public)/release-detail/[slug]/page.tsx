@@ -1,4 +1,5 @@
 "use client";
+import { ConsumptionCounter, useVerifiedConsumption } from '@/app/components/releases/VerifiedConsumption';
 import { useParams } from "next/navigation";
 import {
   useState,
@@ -81,20 +82,10 @@ import {
   buildYouTubeThumbnailCandidates,
   advanceThumbnailFallback,
 } from "@/lib/youtube-thumbnails";
-import {
-  LanguageManagerWithRelease,
-  LanguageSelector,
-  SideBySideComparison,
-  SubtitlePasteEditor,
-  getLanguageLabel,
-  LANGUAGE_OPTIONS as PAGE_LANGUAGE_OPTIONS,
-  LyricsRequestModal,
-  ViralStatusShareBar,
-} from "./components";
-import { PreReleaseView } from "./components/PreReleaseView";
-import { ShareModal } from '@/app/components/share/ShareModal';
+import { LanguageSelector, getLanguageLabel } from "./components/LanguageSelector";
+import { LANGUAGE_OPTIONS as PAGE_LANGUAGE_OPTIONS, type SubtitleStatus } from "./components/LanguageManager";
+import { ViralStatusShareBar } from "./components/ViralStatusShareBar";
 import { buildShareContext } from '@/lib/share-context';
-import type { SubtitleStatus } from "./components";
 import {
   useVideoTimeTracker,
   TimeDisplay,
@@ -108,6 +99,12 @@ const getThemeLabel = (code: string) => SPIRITUAL_THEMES.find((t) => t.code === 
 const getMoodLabel = (code: string) => MOODS.find((m) => m.code === code)?.label || code;
 
 // Lazy-load heavy components — not needed for initial render
+const LanguageManagerWithRelease = dynamic(() => import("./components/LanguageManager").then((m) => ({ default: m.LanguageManagerWithRelease })), { ssr: false });
+const SideBySideComparison = dynamic(() => import("./components/SideBySideComparison").then((m) => ({ default: m.SideBySideComparison })), { ssr: false });
+const SubtitlePasteEditor = dynamic(() => import("./components/SubtitlePasteEditor").then((m) => ({ default: m.SubtitlePasteEditor })), { ssr: false });
+const LyricsRequestModal = dynamic(() => import("./components/LyricsRequestModal").then((m) => ({ default: m.LyricsRequestModal })), { ssr: false });
+const PreReleaseView = dynamic(() => import("./components/PreReleaseView").then((m) => ({ default: m.PreReleaseView })), { ssr: false });
+const ShareModal = dynamic(() => import("@/app/components/share/ShareModal").then((m) => ({ default: m.ShareModal })), { ssr: false });
 const VideoOverlay = dynamic(
   () =>
     import("../../../components/release/lyrics/VideoOverlay").then((m) => ({
@@ -769,6 +766,7 @@ function Release() {
   const [videoLoaded, setVideoLoaded] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
   const [release, setRelease] = useState<any>(null);
+  const {report: consumption} = useVerifiedConsumption();
   const { media: runtimeMedia } = useRuntimeReleaseMedia(release?.id);
   const [allReleases, setAllReleases] = useState<any[]>([]);
   const [resolutionSource, setResolutionSource] = useState<
@@ -2331,13 +2329,12 @@ function Release() {
                     </div>
                   </>
                 )}
-                {release.views !== undefined &&
-                  release.views > 0 && (
+                {release.youtubeId && (
                     <>
                       <span className="text-neutral-700">•</span>
                       <div className="flex items-center gap-2">
                         <Eye className="w-4 h-4" />
-                        <span>{release.views.toLocaleString()} views</span>
+                        <ConsumptionCounter row={consumption?.releases[release.youtubeId]} />
                       </div>
                     </>
                   )}
@@ -2749,8 +2746,13 @@ function Release() {
                     {release.releaseDate && (
                       <div>Published: {new Date(release.releaseDate).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</div>
                     )}
-                    {release.youtubeId && release.viewCount !== undefined && (
-                      <div>Views: {release.viewCount.toLocaleString()}</div>
+                    {release.youtubeId && (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <ConsumptionCounter row={consumption?.releases[release.youtubeId]} />
+                        {consumption?.releases[release.youtubeId] && Number.isSafeInteger(release.viewCount) && release.viewCount >= 0 && (
+                          <span className="text-xs text-neutral-400">YouTube views (CMS snapshot): {release.viewCount.toLocaleString('en-US')}</span>
+                        )}
+                      </div>
                     )}
                     {release.durationFormatted && (
                       <div>Duration: {release.durationFormatted}</div>

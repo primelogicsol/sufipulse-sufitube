@@ -175,13 +175,14 @@ export interface CMSRelease {
     text: string;
     primaryLanguage: string;
     languages: string[];
-    source: 'YOUTUBE_DESCRIPTION_EXTRACTION' | 'MANUAL' | 'IMPORT';
+    source: 'YOUTUBE_DESCRIPTION_EXTRACTION' | 'MANUAL' | 'IMPORT' | 'STUDIO_MASTER';
     status: 'DRAFT' | 'REVIEWED' | 'APPROVED';
     reviewedAt?: string;
     reviewedBy?: string;
     approvedAt?: string;
     approvedBy?: string;
     lyricsHashAlgorithm?: 'sha256-utf8-v1';
+    editorialOverrideApproved?: boolean;
   };
 
   publicCredits?: {

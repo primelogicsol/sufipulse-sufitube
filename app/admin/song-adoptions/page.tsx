@@ -466,7 +466,7 @@ export default function AdminSongAdoptions() {
                             </div>
 
                             <div className="space-y-8">
-                                <div className="grid grid-cols-2 gap-4">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
                                         <label className="block text-[10px] font-black text-neutral-500 uppercase tracking-widest mb-2">Process Status</label>
                                         <div className="flex items-center gap-2">
@@ -500,7 +500,7 @@ export default function AdminSongAdoptions() {
                                         <User className="w-3.5 h-3.5" /> Sponsor Identity & Visibility
                                     </h4>
                                     <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-6 space-y-6">
-                                        <div className="grid grid-cols-2 gap-x-8 gap-y-4 text-sm">
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 text-sm">
                                             <div><span className="text-[10px] text-neutral-500 uppercase tracking-widest block mb-1">Legal Name</span><div className="text-neutral-200 font-medium">{selectedAdoption.sponsorName || '—'}</div></div>
                                             <div><span className="text-[10px] text-neutral-500 uppercase tracking-widest block mb-1">Institutional Email</span><div className="text-neutral-200">{selectedAdoption.sponsorEmail || '—'}</div></div>
                                             <div><span className="text-[10px] text-neutral-500 uppercase tracking-widest block mb-1">Adopter Type</span><div className="text-neutral-200 capitalize font-medium">{selectedAdoption.adopterType || '—'}</div></div>
@@ -550,12 +550,12 @@ export default function AdminSongAdoptions() {
                                     <h4 className="text-[11px] font-black text-neutral-600 uppercase tracking-[0.2em] mb-4 flex items-center gap-2">
                                         <Music className="w-3.5 h-3.5" /> Campaign Context
                                     </h4>
-                                    <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-6 grid grid-cols-2 gap-y-6 gap-x-8 text-sm">
+                                    <div className="bg-white/[0.02] border border-white/5 rounded-2xl p-6 grid grid-cols-1 sm:grid-cols-2 gap-y-6 gap-x-8 text-sm">
                                         <div><span className="text-[10px] text-neutral-500 uppercase tracking-widest block mb-1">Target Release</span><div className="text-neutral-200 font-bold tracking-tight">{selectedAdoption.releaseTitle || '—'}</div></div>
                                         <div><span className="text-[10px] text-neutral-500 uppercase tracking-widest block mb-1">Methodology</span><div className="text-neutral-200 font-medium">{selectedAdoption.methodType === 'managed_sufitube' ? 'SufiPulse Managed' : 'Google Ads Direct'}</div></div>
                                         <div><span className="text-[10px] text-neutral-500 uppercase tracking-widest block mb-1">Sponsorship Amount</span><div className="text-amber-400 font-bold">${selectedAdoption.amountDue || 0}</div></div>
                                         <div><span className="text-[10px] text-neutral-500 uppercase tracking-widest block mb-1">Stated Intention</span><div className="text-neutral-200 font-medium">{INTENTION_LABELS[selectedAdoption.campaignIntention] || selectedAdoption.campaignIntention || '—'}</div></div>
-                                        <div className="col-span-2"><span className="text-[10px] text-neutral-500 uppercase tracking-widest block mb-1">Target Regions</span><div className="text-neutral-400 text-xs">{selectedAdoption.targetRegions?.join(', ') || '—'}</div></div>
+                                        <div className="col-span-1 sm:col-span-2"><span className="text-[10px] text-neutral-500 uppercase tracking-widest block mb-1">Target Regions</span><div className="text-neutral-400 text-xs">{selectedAdoption.targetRegions?.join(', ') || '—'}</div></div>
                                     </div>
                                 </div>
 

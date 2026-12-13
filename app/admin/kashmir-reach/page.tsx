@@ -1005,7 +1005,7 @@ export default function KashmirReachPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-neutral-400 mb-1 font-bold">Strategic Pillar</label>
                     <select
@@ -1044,7 +1044,7 @@ export default function KashmirReachPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-neutral-400 mb-1 font-bold">Primary Handle / Page</label>
                     <input
@@ -1068,7 +1068,7 @@ export default function KashmirReachPage() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-neutral-400 mb-1 font-bold">Contact Person</label>
                     <input

@@ -224,7 +224,7 @@ export default function ReleaseEditorPage() {
                   }}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-semibold text-[var(--dash-text-primary)] mb-2">
                     YouTube ID
@@ -267,7 +267,7 @@ export default function ReleaseEditorPage() {
             <h2 className="text-xl font-bold mb-4" style={{color: 'var(--dash-text-primary)'}}>Media Information</h2>
             
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-semibold mb-2" style={{color: 'var(--dash-text-primary)'}}>
                     YouTube ID
@@ -307,7 +307,7 @@ export default function ReleaseEditorPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-semibold mb-2" style={{color: 'var(--dash-text-primary)'}}>
                     Category
@@ -346,7 +346,7 @@ export default function ReleaseEditorPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-semibold mb-2" style={{color: 'var(--dash-text-primary)'}}>
                     Views

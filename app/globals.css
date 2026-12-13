@@ -1,5 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+/* Google Fonts (Inter + Playfair Display) are preconnected and loaded directly in app/layout.tsx <head>
+   to avoid CSS @import render-blocking waterfalls. */
 
 @font-face {
   font-family: 'Noto Nastaliq Urdu';
@@ -86,5 +86,43 @@ select:-webkit-autofill {
 }
 
 
+/* ─── Mobile-First Form Controls ─────────────────────────────────────────
+   iOS Safari auto-zooms the page when a focused control renders below 16px.
+   On phones, every text-entry control renders at a minimum of 16px; tablet and
+   desktop layouts keep their designed compact sizes. Checkboxes, radios,
+   ranges, colour pickers and file inputs are unaffected. */
+@media (max-width: 639px) {
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]),
+    select,
+    textarea
+  ):not([class*="text-lg"]):not([class*="text-xl"]):not([class*="text-2xl"]):not([class*="text-3xl"]):not([class*="text-4xl"]):not([class*="text-5xl"]) {
+    font-size: 16px !important;
+  }
+}
+
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* ─── Site Header Glass & Scroll State ───────────────────────────────────
+   Kept in CSS classes rather than inline `style={{ background: ... }}` so
+   browser extensions / CSSOM serialization cannot expand CSS shorthands into
+   `background-image` / `background-position-x: initial` before React hydrates. */
+.sp-site-header {
+  background-image: linear-gradient(to bottom, rgba(5, 12, 28, 0.80) 0%, rgba(5, 12, 28, 0.35) 60%, transparent 100%);
+  background-color: transparent;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border-bottom: 1px solid transparent;
+  box-shadow: none;
+  transition: background-color 0.35s ease, background-image 0.35s ease, backdrop-filter 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.sp-site-header--scrolled {
+  background-image: none;
+  background-color: rgba(5, 12, 28, 0.92);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 4px 32px rgba(0, 0, 0, 0.4);
+}

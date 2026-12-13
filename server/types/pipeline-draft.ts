@@ -265,6 +265,7 @@ export interface CanvaPartBConfig extends VideoPartCPromoConfig {}
 
 export interface PipelineDraft {
   draftId: string; // Isolated UUID
+  initialSourceAssetId?: string; // Metadata only, not imported audio
   slug: string;
   title: string;
   primaryLanguage: string;
