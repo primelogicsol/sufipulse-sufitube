@@ -1,5 +1,5 @@
-# Use Debian-based image for maximum compatibility
-FROM node:20-bookworm-slim AS base
+# Use Debian-based Node 24 LTS image (required for built-in node:sqlite in SUAAE distribution stores)
+FROM node:24-bookworm-slim AS base
 
 # 1. Install dependencies only when needed
 FROM base AS deps

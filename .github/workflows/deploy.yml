@@ -29,10 +29,10 @@ jobs:
         with:
           ref: ${{ github.event.inputs.deployment_sha || github.sha }}
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
 
       - name: System info
