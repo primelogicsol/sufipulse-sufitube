@@ -130,13 +130,55 @@ function syncCmsReleases() {
       const existingTime = new Date(existing.updatedAt || existing.createdAt || 0).getTime();
 
       if (seedTime > existingTime) {
-        // Repo seed has a newer explicit editorial decision (e.g., unpublish/visibility or curated lyrics formatting update)
+        // Repo seed has a newer explicit editorial decision (e.g., unpublish/visibility, slug normalization, YouTube packaging sync, or curated lyrics/taxonomy)
         if (seedRel.status && existing.status !== seedRel.status) {
           existing.status = seedRel.status;
           modified = true;
         }
         if (seedRel.visibility && existing.visibility !== seedRel.visibility) {
           existing.visibility = seedRel.visibility;
+          modified = true;
+        }
+        if (seedRel.slug && existing.slug !== seedRel.slug) {
+          existing.slug = seedRel.slug;
+          modified = true;
+        }
+        if (seedRel.thumbnailUrl && existing.thumbnailUrl !== seedRel.thumbnailUrl) {
+          existing.thumbnailUrl = seedRel.thumbnailUrl;
+          modified = true;
+        }
+        if (seedRel.canonicalThumbnail && existing.canonicalThumbnail !== seedRel.canonicalThumbnail) {
+          existing.canonicalThumbnail = seedRel.canonicalThumbnail;
+          modified = true;
+        }
+        if (!existing.descriptionOverride && seedRel.description && existing.description !== seedRel.description) {
+          existing.description = seedRel.description;
+          modified = true;
+        }
+        if (seedRel.youtubeDescription && existing.youtubeDescription !== seedRel.youtubeDescription) {
+          existing.youtubeDescription = seedRel.youtubeDescription;
+          modified = true;
+        }
+        if (seedRel.youtubeTitle && existing.youtubeTitle !== seedRel.youtubeTitle) {
+          existing.youtubeTitle = seedRel.youtubeTitle;
+          modified = true;
+        }
+        if (seedRel.defaultAudioLanguage && existing.defaultAudioLanguage !== seedRel.defaultAudioLanguage) {
+          existing.defaultAudioLanguage = seedRel.defaultAudioLanguage;
+          modified = true;
+        }
+        for (const taxField of ['sufiConcepts', 'themes', 'moods', 'targetLanguages', 'targetRegions', 'targetDiaspora', 'seoKeywords']) {
+          if (Array.isArray(seedRel[taxField]) && JSON.stringify(existing[taxField]) !== JSON.stringify(seedRel[taxField])) {
+            existing[taxField] = seedRel[taxField];
+            modified = true;
+          }
+        }
+        if (typeof seedRel.viewCount === 'number' && seedRel.viewCount > Number(existing.viewCount || 0)) {
+          existing.viewCount = seedRel.viewCount;
+          modified = true;
+        }
+        if (typeof seedRel.likeCount === 'number' && seedRel.likeCount > Number(existing.likeCount || 0)) {
+          existing.likeCount = seedRel.likeCount;
           modified = true;
         }
         if (seedRel.canonicalLyrics && JSON.stringify(existing.canonicalLyrics) !== JSON.stringify(seedRel.canonicalLyrics)) {

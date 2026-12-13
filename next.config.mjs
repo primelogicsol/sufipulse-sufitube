@@ -86,6 +86,11 @@ const nextConfig = {
         destination: '/studio/operations',
         permanent: true,
       },
+      {
+        source: '/release-detail/release-draft-1797038874746-09c69b73',
+        destination: '/release-detail/noor-ka-tarjuman',
+        permanent: true,
+      },
     ];
   },
   async headers() {

@@ -51,10 +51,19 @@ function changedPackagingFields(existing: CMSRelease, video: any): string[] {
   const nextTitle = video.title || video.snippet?.title || '';
   const nextDescription = video.description || video.snippet?.description || '';
   const nextThumbnail = liveThumbnail(video);
+  const nextViews = Number(video.views ?? video.statistics?.viewCount ?? 0);
+  const nextLikes = Number(video.likes ?? video.statistics?.likeCount ?? 0);
 
   if (normalizeText(existing.youtubeTitle || '') !== normalizeText(nextTitle)) changed.push('title');
-  if (normalizeText(existing.youtubeDescription || '') !== normalizeText(nextDescription)) changed.push('description');
+  if (
+    normalizeText(existing.youtubeDescription || '') !== normalizeText(nextDescription) ||
+    (!existing.descriptionOverride && nextDescription.trim().length > 0 && normalizeText(existing.description || '') !== normalizeText(nextDescription))
+  ) {
+    changed.push('description');
+  }
   if (normalizeText((existing as any).youtubeThumbnailUrl || '') !== normalizeText(nextThumbnail)) changed.push('thumbnail');
+  if (Number.isFinite(nextViews) && nextViews !== Number(existing.viewCount ?? 0)) changed.push('views');
+  if (Number.isFinite(nextLikes) && nextLikes !== Number(existing.likeCount ?? 0)) changed.push('likes');
 
   return changed;
 }
@@ -167,6 +176,18 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Refresh verified YouTube release-intelligence snapshot (.data/release-intelligence/verified-youtube.json)
+    // so Global Views & Plays on homepage and per-release ConsumptionCounter stay synchronized automatically.
+    let releaseIntelligenceResult: Record<string, unknown> | null = null;
+    if (process.env.SUFIPULSE_RELEASE_INTELLIGENCE_WRITE_ENABLED === 'true') {
+      try {
+        const { refreshReleaseIntelligence } = await import('@/server/services/unified-release-intelligence');
+        releaseIntelligenceResult = await refreshReleaseIntelligence(true);
+      } catch (riErr) {
+        console.warn('[youtube-self-heal] Release intelligence snapshot refresh warning:', riErr);
+      }
+    }
+
     // Piggyback weekly organic discovery snapshot & proposal sync onto existing 6h self-heal schedule
     // (captures a new WeeklyGrowthSnapshot only when >=7 days have elapsed — zero duplicate cron jobs)
     try {
@@ -185,6 +206,7 @@ export async function POST(request: NextRequest) {
       pendingApprovalDetected: newCandidates.length,
       candidates: newCandidates.map((item) => ({ youtubeId: item.youtubeId, title: item.title })),
       changed,
+      releaseIntelligence: releaseIntelligenceResult,
       source: 'youtube_data_api',
       credentialMode: live.credentialMode,
       completedAt: new Date().toISOString(),

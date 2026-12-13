@@ -195,6 +195,7 @@ jobs:
                   SMTP_USER: "contact@sufipulse.com"
                   EMAIL_FROM: "contact@sufipulse.com"
                   EMAIL_FROM_NAME: "SufiPulse"
+                  SUFIPULSE_RELEASE_INTELLIGENCE_WRITE_ENABLED: "true"
 
             volumes:
               app-data:
@@ -397,6 +398,36 @@ jobs:
             done
             [ "$healthy" -eq 1 ] || exit 1
 
+            # ── YOUTUBE METADATA & VERIFIED CONSUMPTION SYNC + VPS CRON ─────
+            _s="youtube-self-heal-sync"
+            REFRESH_TOKEN_VAL=$(grep '^YOUTUBE_REFRESH_TOKEN=' .env | tail -1 | cut -d= -f2- || true)
+            if [ -n "${REFRESH_TOKEN_VAL}" ]; then
+              SELF_HEAL_DIGEST=$(printf '%s' "sufipulse-youtube-self-heal:v1:${REFRESH_TOKEN_VAL}" | sha256sum | awk '{print $1}')
+              echo "Running post-deploy YouTube metadata & release-intelligence refresh..."
+              curl -fsS --connect-timeout 15 --max-time 240 -X POST \
+                -H "x-sufipulse-self-heal-token: ${SELF_HEAL_DIGEST}" \
+                -H "Accept: application/json" \
+                http://127.0.0.1:3001/api/internal/youtube-self-heal || echo "WARN: post-deploy youtube-self-heal returned non-200 (continuing)"
+
+              cat > /usr/local/bin/sufipulse-youtube-sync.sh << 'SYNCSHEOF'
+            #!/bin/bash
+            set -euo pipefail
+            cd /var/www/sufipulse-new
+            [ -f .env ] || exit 0
+            RT=$(grep '^YOUTUBE_REFRESH_TOKEN=' .env | tail -1 | cut -d= -f2- || true)
+            [ -n "$RT" ] || exit 0
+            DG=$(printf '%s' "sufipulse-youtube-self-heal:v1:${RT}" | sha256sum | awk '{print $1}')
+            curl -fsS --connect-timeout 15 --max-time 240 -X POST \
+              -H "x-sufipulse-self-heal-token: ${DG}" \
+              -H "Accept: application/json" \
+              http://127.0.0.1:3001/api/internal/youtube-self-heal >/var/log/sufipulse-youtube-sync.log 2>&1
+            SYNCSHEOF
+              sed -i 's/^            //' /usr/local/bin/sufipulse-youtube-sync.sh
+              chmod 700 /usr/local/bin/sufipulse-youtube-sync.sh
+              printf '17 */2 * * * root /usr/local/bin/sufipulse-youtube-sync.sh\n' > /etc/cron.d/sufipulse-youtube-sync
+              chmod 644 /etc/cron.d/sufipulse-youtube-sync
+            fi
+
             # ── CLEANUP ──────────────────────────────────────────────────────
             _s="cleanup"
             docker image prune -af
@@ -428,6 +459,8 @@ jobs:
             test "$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3001/discovery/traditions/qawwali)" = "200" || { echo "FATAL: /discovery/traditions/qawwali returned non-200"; exit 1; }
             test "$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3001/a7f3c9e2d4b841f69e0c5a2d8b7e4f1a.txt)" = "200" || { echo "FATAL: IndexNow key file returned non-200"; exit 1; }
             test "$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3001/release-detail/footprints-behind)" = "404" || { echo "FATAL: /release-detail/footprints-behind leaked publicly (expected 404)"; exit 1; }
+            test "$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3001/release-detail/release-draft-1797038874746-09c69b73)" = "308" || { echo "FATAL: /release-detail/release-draft-1797038874746-09c69b73 failed 308 redirect"; exit 1; }
+            test "$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3001/release-detail/noor-ka-tarjuman)" = "200" || { echo "FATAL: /release-detail/noor-ka-tarjuman returned non-200"; exit 1; }
             test "$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:3001/releases)" = "200" || { echo "FATAL: /releases returned non-200"; exit 1; }
             echo "LIVE ROUTE & RELEASE VERIFICATION: ALL PASSED"
 
