@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../contexts/AuthContext';
 import DashboardLayout from '../../components/layout/DashboardLayout';
+import AtmosphereSettings from './AtmosphereSettings';
 import {
   Sparkles,
   Music,
@@ -233,10 +234,11 @@ export default function PipelineDashboardPage() {
   };
 
   const handleDeleteDraft = async (draftId: string, title: string) => {
-    if (!confirm(`Are you sure you want to delete draft "${title}"?`)) return;
+    if (!confirm(`Delete draft "${title}"? Draft files will be removed, but Part C source videos will be retained in protected storage.`)) return;
     try {
       const res = await fetch(`/api/admin/pipeline/drafts/${draftId}`, {
         method: 'DELETE',
+        headers: { 'x-confirm-draft-deletion': draftId },
       });
       if (res.ok) {
         await fetchDrafts();
@@ -250,10 +252,11 @@ export default function PipelineDashboardPage() {
   };
 
   const handleClearAllDrafts = async () => {
-    if (!confirm('Are you sure you want to clear ALL pipeline drafts? This cannot be undone.')) return;
+    if (window.prompt('This permanently removes all drafts, but preserves Part C source videos. Type CLEAR ALL DRAFTS to confirm.') !== 'CLEAR ALL DRAFTS') return;
     try {
       const res = await fetch('/api/admin/pipeline/drafts', {
         method: 'DELETE',
+        headers: { 'x-confirm-draft-deletion': 'CLEAR ALL DRAFTS' },
       });
       if (res.ok) {
         await fetchDrafts();
@@ -365,6 +368,7 @@ export default function PipelineDashboardPage() {
           </div>
         </div>
 
+        <AtmosphereSettings />
         <section className="rounded-2xl border border-white/15 bg-white/[0.04] p-4 flex flex-col sm:flex-row gap-4 sm:items-center sm:justify-between" aria-label="Suno connection">
           <div>
             <div className="flex items-center gap-2.5">

@@ -74,6 +74,7 @@ export async function DELETE(request: NextRequest) {
   if (auth instanceof NextResponse) return auth;
 
   try {
+    if (request.headers.get('x-confirm-draft-deletion') !== 'CLEAR ALL DRAFTS') return NextResponse.json({ error: 'Explicit bulk deletion confirmation required.', code: 'CONFIRMATION_REQUIRED' }, { status: 409 });
     const clearedCount = pipelineDraftStorage.clearAllDrafts();
     return NextResponse.json({ success: true, clearedCount });
   } catch (err: any) {

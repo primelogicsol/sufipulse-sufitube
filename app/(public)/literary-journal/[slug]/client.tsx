@@ -1,4 +1,5 @@
 "use client"
+import { ForegroundYouTubeFrame } from "@/app/components/media/ForegroundYouTubeFrame";
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -374,7 +375,7 @@ export default function LiteraryArticleClient() {
               <span style={{ color: 'var(--color-text-tertiary)', fontSize: 'var(--text-xs)' }}>— related kalam from SufiPulse</span>
             </div>
             <div style={{ position: 'relative', paddingBottom: '56.25%', height: 0, overflow: 'hidden' }}>
-              <iframe
+              <ForegroundYouTubeFrame
                 src={`https://www.youtube.com/embed/${article.related_youtube_id}?autoplay=0&playsinline=1&rel=0&enablejsapi=1`}
                 title="Listen while you read"
                 referrerPolicy="strict-origin-when-cross-origin"

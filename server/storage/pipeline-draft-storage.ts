@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { assertSafeDraftDeletion, preserveDraftPartC } from '@/server/services/part-c-protection';
 import type {
   PipelineDraft,
   AudioAssemblyEDL,
@@ -652,11 +653,16 @@ export const pipelineDraftStorage = {
   },
 
   deleteDraft(draftId: string): boolean {
+    if (!isValidDraftId(draftId)) throw new Error('Invalid draft ID');
     const dir = getDraftDir(draftId);
+    assertSafeDraftDeletion(dir);
     if (!fs.existsSync(dir)) {
       return false;
     }
 
+    const draft = this.getDraft(draftId);
+    if (!draft) throw new Error('Draft metadata unavailable; deletion blocked to protect Part C.');
+    preserveDraftPartC(dir, draft.video?.partC?.filePath);
     try {
       fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
       return true;
@@ -679,17 +685,16 @@ export const pipelineDraftStorage = {
   clearAllDrafts(): number {
     const baseDir = getBaseDataDir();
     ensureDir(baseDir);
-    const dirs = fs.readdirSync(baseDir);
-    let count = 0;
+    assertSafeDraftDeletion(baseDir);
+    const dirs = fs.readdirSync(baseDir, { withFileTypes: true }).filter(d => d.isDirectory() && isValidDraftId(d.name));
+    // Preflight every draft before removing any, so an archive failure stops bulk deletion.
     for (const d of dirs) {
-      const fullPath = path.join(baseDir, d);
-      try {
-        if (fs.statSync(fullPath).isDirectory()) {
-          fs.rmSync(fullPath, { recursive: true, force: true });
-          count++;
-        }
-      } catch {}
+      const draft = this.getDraft(d.name);
+      if (!draft) throw new Error('Draft metadata unavailable; bulk deletion blocked.');
+      preserveDraftPartC(getDraftDir(d.name), draft.video?.partC?.filePath);
     }
+    let count = 0;
+    for (const d of dirs) if (this.deleteDraft(d.name)) count++;
     return count;
   },
 };

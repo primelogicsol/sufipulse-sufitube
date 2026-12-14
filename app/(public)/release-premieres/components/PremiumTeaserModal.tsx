@@ -1,5 +1,6 @@
 "use client";
 
+import { ForegroundYouTubeFrame } from "@/app/components/media/ForegroundYouTubeFrame";
 import React, { useEffect } from 'react';
 import { X } from 'lucide-react';
 
@@ -31,7 +32,7 @@ export function PremiumTeaserModal({ youtubeId, onClose }: { youtubeId: string; 
 
       <div className="w-full max-w-6xl aspect-video bg-black rounded-xl overflow-hidden shadow-2xl relative border border-white/10" onClick={e => e.stopPropagation()}>
         {/^[A-Za-z0-9_-]{11}$/.test(youtubeId) ? (
-          <iframe
+          <ForegroundYouTubeFrame
             width="100%"
             height="100%"
             src={`https://www.youtube.com/embed/${youtubeId}?autoplay=0&playsinline=1&rel=0&enablejsapi=1`}
@@ -41,7 +42,7 @@ export function PremiumTeaserModal({ youtubeId, onClose }: { youtubeId: string; 
             allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
             className="absolute inset-0 w-full h-full"
-          ></iframe>
+          ></ForegroundYouTubeFrame>
         ) : (
           <div className="flex items-center justify-center w-full h-full text-white/50">
             Invalid Teaser Video ID

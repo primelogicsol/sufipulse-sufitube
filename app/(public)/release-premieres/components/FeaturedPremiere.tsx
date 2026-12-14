@@ -1,5 +1,6 @@
 "use client";
 
+import { ForegroundYouTubeFrame } from "@/app/components/media/ForegroundYouTubeFrame";
 import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -224,7 +225,7 @@ function PremiereLiveCard({ release, title, tagline, introduction, onShare }: {
 
       <SectionHeading>Watch the Premiere</SectionHeading>
       <div className="aspect-video w-full rounded-xl overflow-hidden mb-8 border border-neutral-800">
-        <iframe
+        <ForegroundYouTubeFrame
           src={`https://www.youtube.com/embed/${release.youtubeId}?autoplay=0&playsinline=1&rel=0&enablejsapi=1`}
           title={title}
           referrerPolicy="strict-origin-when-cross-origin"
@@ -256,7 +257,7 @@ function PremiereLiveCard({ release, title, tagline, introduction, onShare }: {
           href={`https://www.youtube.com/watch?v=${release.youtubeId}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 px-6 py-3 bg-white/10 hover:bg-white/20 text-white font-bold uppercase tracking-wider text-xs rounded-full border border-white/20"
+          className="inline-flex items-center gap-2 px-6 py-3 bg-[#FF0000] hover:bg-[#CC0000] !text-white font-bold uppercase tracking-wider text-xs rounded-full border border-red-500/50"
         >
           <ExternalLink className="w-3.5 h-3.5" /> Watch on YouTube
         </a>
@@ -286,7 +287,7 @@ function ReleasedCard({ release, title, tagline, introduction, onShare }: {
       )}
 
       <div className="aspect-video w-full rounded-xl overflow-hidden mb-8 border border-neutral-800">
-        <iframe
+        <ForegroundYouTubeFrame
           src={`https://www.youtube.com/embed/${release.youtubeId}?autoplay=0&playsinline=1&rel=0&enablejsapi=1`}
           title={title}
           referrerPolicy="strict-origin-when-cross-origin"
@@ -330,7 +331,7 @@ function ReleasedCard({ release, title, tagline, introduction, onShare }: {
           href={`https://www.youtube.com/watch?v=${release.youtubeId}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 px-6 py-3 bg-white/10 hover:bg-white/20 text-white font-bold uppercase tracking-wider text-xs rounded-full border border-white/20"
+          className="inline-flex items-center gap-2 px-6 py-3 bg-[#FF0000] hover:bg-[#CC0000] !text-white font-bold uppercase tracking-wider text-xs rounded-full border border-red-500/50"
         >
           <ExternalLink className="w-3.5 h-3.5" /> Watch on YouTube
         </a>

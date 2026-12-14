@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Script from "next/script";
 import "./globals.css";
 import { AuthProvider } from "./contexts/AuthContext";
+import Atmosphere from "./components/media/Atmosphere";
 import { ScrollToTop } from "@/app/components/navigation/ScrollToTop";
 import { OrganicDiscoveryTracker } from "@/app/components/seo/OrganicDiscoveryTracker";
 
@@ -300,6 +301,7 @@ export default function RootLayout({
         <OrganicDiscoveryTracker />
         <AuthProvider>
           {children}
+          <Atmosphere />
         </AuthProvider>
       </body>
     </html>

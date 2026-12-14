@@ -285,6 +285,7 @@ export async function DELETE(
       );
     }
 
+    if (request.headers.get('x-confirm-draft-deletion') !== draftId) return NextResponse.json({ error: 'Explicit draft deletion confirmation required.', code: 'CONFIRMATION_REQUIRED' }, { status: 409 });
     const deleted = pipelineDraftStorage.deleteDraft(draftId);
     if (!deleted) {
       return NextResponse.json(

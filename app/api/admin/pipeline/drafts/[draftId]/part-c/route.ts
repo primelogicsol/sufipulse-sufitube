@@ -8,6 +8,7 @@ import { applySelectiveInvalidationToDraft } from '@/lib/hybrid-studio-dependenc
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { getFfmpegPath } from '@/server/services/video-renderer';
+import { preservePartC } from '@/server/services/part-c-protection';
 
 export const dynamic = 'force-dynamic';
 
@@ -74,12 +75,15 @@ export async function POST(
       const body = await request.json();
 
       if (body.action === 'use_shared_asset') {
+        if (draft.video.partC?.filePath && body.confirmPartC !== true) return NextResponse.json({ error: 'Confirm replacement of the current Part C reference.', code: 'CONFIRMATION_REQUIRED' }, { status: 409 });
         const sharedAssetPath = path.join(process.cwd(), '.data', 'shared-assets', 'promotional', 'canva_part_b_DAHa7eJOcbI.mp4');
         if (!fs.existsSync(sharedAssetPath)) {
           return NextResponse.json({ error: 'Shared Canva Part B asset not found on disk' }, { status: 404 });
         }
 
         const probe = await probeMediaFile(sharedAssetPath);
+        if (!probe.isValid || !probe.hasVideo) return NextResponse.json({ error: 'Shared Part C failed media verification.' }, { status: 422 });
+        preservePartC(sharedAssetPath);
         draft.video.partC = {
           enabled: true,
           canvaDesignId: 'DAHa7eJOcbI',
@@ -102,6 +106,7 @@ export async function POST(
         const nextPartC = draft.video.partC;
         const { draft: fresh } = await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
           if (!latest.video) latest.video = { status: 'PENDING', renderedAt: new Date().toISOString(), formats: {} } as any;
+          preservePartC(latest.video!.partC?.filePath);
           latest.video!.partC = nextPartC;
           applySelectiveInvalidationToDraft(latest);
         });
@@ -109,8 +114,9 @@ export async function POST(
       }
 
       // Settings update
+      if (body.enabled === false && body.confirmPartC !== true) return NextResponse.json({ error: 'Confirm exclusion of Part C.', code: 'CONFIRMATION_REQUIRED' }, { status: 409 });
       draft.video.partC = {
-        enabled: body.enabled !== false,
+        enabled: typeof body.enabled === 'boolean' ? body.enabled : (draft.video.partC?.enabled ?? true),
         canvaDesignId: body.canvaDesignId || draft.video.partC?.canvaDesignId || 'DAHa7eJOcbI',
         canvaUrl: body.canvaUrl || draft.video.partC?.canvaUrl || 'https://canva.link/qvmwwc830dm623g',
         title: body.title || draft.video.partC?.title || 'Part 2',
@@ -140,6 +146,7 @@ export async function POST(
       contentType.includes('video/') ||
       contentType.includes('multipart/form-data')
     ) {
+      if (draft.video.partC?.filePath && request.headers.get('x-confirm-part-c-replacement') !== 'true') return NextResponse.json({ error: 'Confirm replacement of Part C before uploading.', code: 'CONFIRMATION_REQUIRED' }, { status: 409 });
       let fileBuffer: Buffer | null = null;
       let fileName = 'Part 2.mp4';
       let audioMode: any = 'preserve_canva_audio';
@@ -192,6 +199,8 @@ export async function POST(
       }
 
       const probe = await probeMediaFile(targetPath);
+      if (!probe.isValid || !probe.hasVideo || probe.durationSeconds <= 0) return NextResponse.json({ error: 'Replacement failed verification; existing Part C remains unchanged.' }, { status: 422 });
+      preservePartC(targetPath);
       draft.video.partC = {
         enabled: true,
         canvaDesignId: 'DAHa7eJOcbI',
@@ -214,6 +223,7 @@ export async function POST(
       const nextPartC = draft.video.partC;
       const { draft: fresh } = await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
         if (!latest.video) latest.video = { status: 'PENDING', renderedAt: new Date().toISOString(), formats: {} } as any;
+        preservePartC(latest.video!.partC?.filePath);
         latest.video!.partC = nextPartC;
         applySelectiveInvalidationToDraft(latest);
       });

@@ -1,5 +1,6 @@
 "use client";
 
+import { ForegroundYouTubeFrame } from "@/app/components/media/ForegroundYouTubeFrame";
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { Sparkles, Play, Info, Subtitles, AlignLeft, Bell, Calendar, ArrowRight, Share2, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -138,7 +139,7 @@ export function PremiereReleaseCard({
             <div className="w-full relative rounded-xl overflow-hidden shadow-2xl bg-black/40 ring-1 ring-white/10 group">
               <div className="aspect-[16/9] w-full relative">
                 {showIframe ? (
-                  <iframe
+                  <ForegroundYouTubeFrame
                     src={`https://www.youtube.com/embed/${release.youtubeId}?autoplay=0&playsinline=1&rel=0&enablejsapi=1`}
                     title={release.canonicalTitle || release.title}
                     referrerPolicy="strict-origin-when-cross-origin"
@@ -273,7 +274,7 @@ export function PremiereReleaseCard({
             {showDynamicCta && (
               <button 
                 onClick={handleDynamicCta}
-                className="flex items-center gap-2 text-[12px] md:text-[14px] font-bold uppercase tracking-widest text-white/60 hover:text-white transition-colors"
+                className={`flex items-center gap-2 text-[12px] md:text-[14px] font-bold uppercase tracking-widest transition-colors ${DynamicCtaIcon === Play ? "rounded-full bg-[#FF0000] hover:bg-[#CC0000] !text-white px-5 py-3" : "text-white/60 hover:text-white"}`}
               >
                 <DynamicCtaIcon size={16} /> {dynamicCtaLabel}
               </button>

@@ -1012,12 +1012,13 @@ export default function PipelineCockpitPage() {
 
   // Part C is optional and persists independently of its source file.
   const handleSetPartCEnabled = async (enabled: boolean) => {
+    if (!enabled && !window.confirm('Exclude Part C from this draft? The protected source will remain intact. Full A+B+C approval requires Part C.')) return;
     setSavingPartCEnabled(true);
     try {
       const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/part-c`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enabled }),
+        body: JSON.stringify({ enabled, confirmPartC: !enabled }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not save Part C selection');
@@ -1032,12 +1033,13 @@ export default function PipelineCockpitPage() {
 
   // Link Shared 608s Asset for Part C
   const handleUseSharedPartCAsset = async () => {
+    if (draft?.video?.partC?.filePath && !window.confirm('Use the shared Part C in this draft? Your existing Part C will be retained in protected storage. Other releases will not change.')) return;
     try {
       setLinkingSharedPartC(true);
       const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/part-c`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'use_shared_asset' }),
+        body: JSON.stringify({ action: 'use_shared_asset', confirmPartC: true }),
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
@@ -1077,6 +1079,7 @@ export default function PipelineCockpitPage() {
   const handleUploadPartC = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!partCFile) return;
+    if (draft?.video?.partC?.filePath && !window.confirm('Replace Part C for this draft? The current video will be preserved for recovery. The shared master and other releases will not change.')) return;
     try {
       setUploadingPartC(true);
       const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/part-c`, {
@@ -1084,6 +1087,7 @@ export default function PipelineCockpitPage() {
         headers: {
           'Content-Type': 'application/octet-stream',
           'x-file-name': encodeURIComponent(partCFile.name),
+          'x-confirm-part-c-replacement': 'true',
           'x-canva-design-id': draft?.video?.partC?.canvaDesignId || 'DAHa7eJOcbI',
           'x-playback-mode': partCPlaybackMode,
           'x-audio-mode': partCAudioMode,
@@ -3361,7 +3365,7 @@ export default function PipelineCockpitPage() {
                   <div className="flex items-center justify-between font-semibold text-blue-300">
                     <div className="flex items-center gap-1.5">
                       <Video className="w-4 h-4 text-blue-400" />
-                      <span>PART C: Canva Promotional Video (Optional)</span>
+                      <span>PART C: Protected Promotional Video</span>
                       <span className="text-[10px] font-mono bg-blue-500/20 px-1.5 py-0.5 rounded border border-blue-400/30 text-blue-200">
                         {draft?.video?.partC?.canvaDesignId || 'DAHa7eJOcbI'}
                       </span>
@@ -3393,8 +3397,9 @@ export default function PipelineCockpitPage() {
 
                   <label className="flex items-center gap-2 rounded-lg bg-black/30 border border-blue-500/20 p-3 text-[11px] text-white">
                     <input type="checkbox" checked={partCEnabled} disabled={savingPartCEnabled} onChange={(e) => handleSetPartCEnabled(e.target.checked)} />
-                    Include Part C (10:08) after the Suno song
+                    Include Part C after the Suno song (required for full master approval)
                   </label>
+                  <p className="text-[11px] text-blue-200/80">Protected source: changing or excluding Part C requires confirmation. Replacing it affects this draft only; prior source videos are retained for recovery, including after draft deletion.</p>
                   {/* Playback Scope Option */}
                   <div className="space-y-1">
                     <label className="text-[11px] text-white/60 font-medium block">Part C Playback Scope:</label>

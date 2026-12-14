@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { trackEvent } from "@/app/lib/analytics";
+import { reportForeground } from "@/app/components/media/foreground";
 
 declare global {
   interface Window {
@@ -71,7 +72,10 @@ export default function SufiPulsePlayer({
   }, [releaseId]);
 
   useEffect(() => {
+    let disposed = false;
+    let interval: ReturnType<typeof setInterval> | undefined;
     const createPlayer = () => {
+      if (disposed) return;
       setApiReady(true);
       if (!containerRef.current) return;
       
@@ -102,14 +106,14 @@ export default function SufiPulsePlayer({
               }
             } catch {}
           },
-          onStateChange: handleStateChange,
+          onStateChange: (event: any) => { if (!disposed) void handleStateChange(event); },
         },
       });
     };
 
     if (window.YT?.Player) {
       createPlayer();
-      return;
+      return () => { disposed = true; reportForeground(playerRef, false); stopProgressPolling(); playerRef.current?.destroy?.(); };
     }
 
     const existing = document.querySelector(
@@ -126,22 +130,26 @@ export default function SufiPulsePlayer({
       // If script exists but YT not ready, we have to poll or rely on another mechanism.
       // Usually onYouTubeIframeAPIReady might have fired already if script is loaded.
       // We'll use an interval fallback in case it's mid-load.
-      const interval = setInterval(() => {
+      interval = setInterval(() => {
         if (window.YT?.Player) {
-          clearInterval(interval);
+          if (interval) clearInterval(interval);
           createPlayer();
         }
       }, 100);
-      return () => clearInterval(interval);
+      // Common cleanup below also clears the foreground state.
     }
 
     return () => {
+      disposed = true;
+      if (interval) clearInterval(interval);
+      reportForeground(playerRef, false);
       stopProgressPolling();
       playerRef.current?.destroy?.();
     };
   }, [youtubeId]);
 
   async function handleStateChange(event: any) {
+    reportForeground(playerRef, event.data === 1 || event.data === 3);
     const currentVideoId = activeYoutubeIdRef.current || youtubeId;
     const currentPath = typeof window !== "undefined" ? window.location.pathname : "/";
     const slugMatch = currentPath.match(/^\/release-detail\/([^/]+)/);
