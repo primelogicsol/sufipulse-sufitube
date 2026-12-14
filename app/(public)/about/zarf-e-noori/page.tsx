@@ -41,9 +41,9 @@ export default function ZarfENooriPage() {
             <Section background="slate" spacing="normal">
                 <PageContainer>
                     <div className="max-w-5xl mx-auto">
-                        <div className="grid md:grid-cols-12 gap-12 items-start">
-                            <div className="md:col-span-5">
-                                <div className="elite-card p-6 shadow-2xl relative group overflow-hidden">
+                        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-12 items-start">
+                            <div className="min-w-0 md:col-span-5">
+                                <div className="elite-card min-w-0 p-5 sm:p-6 shadow-2xl relative group overflow-hidden">
                                     <div className="aspect-[4/5] rounded-[24px] overflow-hidden border-2 border-amber-400/20 shadow-[0_0_40px_rgba(212,175,55,0.1)] group-hover:border-amber-400/40 transition-all duration-700">
                                         <Image
                                             src="/dr-fayaz-photo.jpg"
@@ -64,7 +64,7 @@ export default function ZarfENooriPage() {
                                     </div>
                                 </div>
                             </div>
-                            <div className="md:col-span-7 space-y-8">
+                            <div className="min-w-0 md:col-span-7 space-y-8">
                                 <StudioSectionHeader 
                                     title="Introduction"
                                     subtitle="Distinguishing professional work from creative expression"
@@ -94,14 +94,14 @@ export default function ZarfENooriPage() {
             <Section background="midnight" spacing="normal">
                 <PageContainer>
                     <div className="max-w-6xl mx-auto">
-                        <div className="grid md:grid-cols-2 gap-12">
-                            <div className="space-y-8">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12">
+                            <div className="min-w-0 space-y-8">
                                 <StudioSectionHeader 
                                     title="The Meaning of Zarf-e-Noori"
                                     subtitle="A vessel seeking light"
                                 />
                                 <div className="space-y-6">
-                                    <div className="elite-card p-8 group">
+                                    <div className="elite-card min-w-0 p-5 sm:p-8 group">
                                         <div className="flex items-center gap-4 mb-4">
                                             <div className="p-3 bg-amber-400/10 rounded-xl">
                                                 <Heart className="w-6 h-6 text-amber-400" />
@@ -112,7 +112,7 @@ export default function ZarfENooriPage() {
                                             Refers to capacity, receptivity, character, refinement, and the inner vessel capable of receiving knowledge, wisdom, and experience.
                                         </p>
                                     </div>
-                                    <div className="elite-card p-8 group">
+                                    <div className="elite-card min-w-0 p-5 sm:p-8 group">
                                         <div className="flex items-center gap-4 mb-4">
                                             <div className="p-3 bg-amber-400/10 rounded-xl">
                                                 <Sparkles className="w-6 h-6 text-amber-400" />
@@ -123,9 +123,9 @@ export default function ZarfENooriPage() {
                                             Refers to light, illumination, enlightenment, and spiritual awareness.
                                         </p>
                                     </div>
-                                    <div className="bg-amber-400/5 p-8 rounded-2xl border border-amber-400/20 text-center shadow-lg">
+                                    <div className="bg-amber-400/5 p-5 sm:p-8 rounded-2xl border border-amber-400/20 text-center shadow-lg">
                                         <p className="text-amber-400/80 text-sm font-bold uppercase tracking-widest mb-3">Together, Zarf-e-Noori means:</p>
-                                        <p className="text-white font-bold text-3xl tracking-tight">"A vessel seeking light."</p>
+                                        <p className="text-white font-bold text-2xl sm:text-3xl tracking-tight">"A vessel seeking light."</p>
                                     </div>
                                     <p className="text-neutral-500 italic text-sm text-center px-4">
                                         The identity does not claim spiritual authority, sainthood, scholarship, or perfection. Rather, it reflects a continuing journey of learning, reflection, questioning, and personal growth.
@@ -133,7 +133,7 @@ export default function ZarfENooriPage() {
                                 </div>
                             </div>
                             
-                            <div className="space-y-8">
+                            <div className="min-w-0 space-y-8">
                                 <StudioSectionHeader 
                                     title="Why a Pen Name?"
                                     subtitle="A dedicated space for expression"
@@ -145,7 +145,7 @@ export default function ZarfENooriPage() {
                                     <p>
                                         For Dr. Fayaz Ahmad Khan, the identity of Dr. Zarf-e-Noori provides a dedicated space for:
                                     </p>
-                                    <div className="grid grid-cols-2 gap-4 my-8 p-6 bg-white/[0.02] border border-white/5 rounded-2xl">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 my-8 p-5 sm:p-6 bg-white/[0.02] border border-white/5 rounded-2xl">
                                         {[
                                             "Poetry", "Lyrics", "Musical expression", 
                                             "Spiritual reflection", "Philosophical exploration", "Contemporary Sufi creativity"
@@ -169,15 +169,15 @@ export default function ZarfENooriPage() {
             <Section background="slate" spacing="normal">
                 <PageContainer>
                     <div className="max-w-6xl mx-auto">
-                        <div className="grid md:grid-cols-2 gap-16 items-center">
-                            <div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-10 md:gap-16 items-center">
+                            <div className="min-w-0">
                                 <StudioSectionHeader 
                                     title="Creative Philosophy"
                                     subtitle="Authentic expression over literary perfection"
                                 />
                                 <div className="space-y-6 text-neutral-400 text-lg leading-relaxed font-light">
-                                    <div className="bg-black/20 border-l-4 border-amber-400 p-8 rounded-r-3xl mb-8 shadow-xl">
-                                        <p className="text-white text-2xl leading-relaxed italic font-light tracking-tight">
+                                    <div className="bg-black/20 border-l-4 border-amber-400 p-5 sm:p-8 rounded-r-3xl mb-8 shadow-xl">
+                                        <p className="text-white text-xl sm:text-2xl leading-relaxed italic font-light tracking-tight">
                                             "Authentic expression is more important than literary perfection."
                                         </p>
                                     </div>
@@ -201,12 +201,12 @@ export default function ZarfENooriPage() {
                                 </div>
                             </div>
 
-                            <div className="space-y-8">
+                            <div className="min-w-0 space-y-8">
                                 <StudioSectionHeader 
                                     title="Relationship with SufiPulse"
                                     subtitle="The principal literary identity"
                                 />
-                                <div className="elite-card p-10">
+                                <div className="elite-card min-w-0 p-5 sm:p-8 md:p-10">
                                     <p className="text-neutral-300 text-lg leading-relaxed font-light mb-6">
                                         Dr. Zarf-e-Noori serves as the principal literary and creative identity within the <strong className="text-white">SufiPulse ecosystem</strong>.
                                     </p>
@@ -214,7 +214,7 @@ export default function ZarfENooriPage() {
                                         Through SufiPulse, original works are published across multiple formats including:
                                     </p>
                                     
-                                    <div className="grid grid-cols-2 gap-y-4 gap-x-2 mb-8">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-3.5 sm:gap-y-4 gap-x-2 mb-8">
                                         {sufiPulseFormats.map((format, i) => (
                                             <div key={i} className="flex items-center gap-3">
                                                 <div className="w-1.5 h-1.5 rounded-full bg-amber-400" />
@@ -244,11 +244,11 @@ export default function ZarfENooriPage() {
                             align="center"
                         />
                         
-                        <div className="grid md:grid-cols-2 gap-8 mt-12">
-                            <div className="elite-card p-10 hover:border-amber-400/30 transition-all group">
-                                <div className="flex items-center justify-between mb-8">
-                                    <h3 className="text-2xl font-bold text-white">Professional Background</h3>
-                                    <div className="p-3 bg-white/5 rounded-2xl group-hover:bg-amber-400/10 transition-colors">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8 mt-12">
+                            <div className="elite-card min-w-0 p-5 sm:p-8 md:p-10 hover:border-amber-400/30 transition-all group">
+                                <div className="flex items-start justify-between gap-3 mb-8">
+                                    <h3 className="min-w-0 text-xl sm:text-2xl font-bold text-white break-words">Professional Background</h3>
+                                    <div className="shrink-0 p-3 bg-white/5 rounded-2xl group-hover:bg-amber-400/10 transition-colors">
                                         <Briefcase className="w-6 h-6 text-amber-400" />
                                     </div>
                                 </div>
@@ -275,10 +275,10 @@ export default function ZarfENooriPage() {
                                 </div>
                             </div>
 
-                            <div className="elite-card p-10 hover:border-amber-400/30 transition-all group">
-                                <div className="flex items-center justify-between mb-8">
-                                    <h3 className="text-2xl font-bold text-white">Poetry, Music & Expression</h3>
-                                    <div className="p-3 bg-white/5 rounded-2xl group-hover:bg-amber-400/10 transition-colors">
+                            <div className="elite-card min-w-0 p-5 sm:p-8 md:p-10 hover:border-amber-400/30 transition-all group">
+                                <div className="flex items-start justify-between gap-3 mb-8">
+                                    <h3 className="min-w-0 text-xl sm:text-2xl font-bold text-white break-words">Poetry, Music & Expression</h3>
+                                    <div className="shrink-0 p-3 bg-white/5 rounded-2xl group-hover:bg-amber-400/10 transition-colors">
                                         <Music className="w-6 h-6 text-amber-400" />
                                     </div>
                                 </div>
@@ -307,7 +307,7 @@ export default function ZarfENooriPage() {
             <Section background="slate" spacing="normal">
                 <PageContainer>
                     <div className="max-w-4xl mx-auto">
-                        <div className="elite-card p-12 text-center relative overflow-hidden group">
+                        <div className="elite-card min-w-0 p-6 sm:p-10 md:p-12 text-center relative overflow-hidden group">
                             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-5">
                                 <Layers size={300} className="text-amber-400" />
                             </div>
@@ -321,7 +321,7 @@ export default function ZarfENooriPage() {
                                     Readers and listeners are encouraged to engage with the work thoughtfully, reflect on its themes, and draw their own insights. If any value exists in these words, songs, or reflections, it belongs to the ideas themselves rather than to the individual who authored them.
                                 </p>
                                 
-                                <div className="bg-black/30 p-8 rounded-2xl border border-white/5 max-w-3xl mx-auto mt-8">
+                                <div className="bg-black/30 p-5 sm:p-8 rounded-2xl border border-white/5 max-w-3xl mx-auto mt-8">
                                     <p className="text-amber-400 font-bold uppercase tracking-widest text-xs mb-4">Guiding Principle</p>
                                     <p className="text-white text-xl italic font-light tracking-tight">
                                         "The journey is not to become someone extraordinary. The journey is to become more sincere, more aware, and more human."

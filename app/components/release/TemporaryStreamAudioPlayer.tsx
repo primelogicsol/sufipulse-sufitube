@@ -120,7 +120,7 @@ export default function TemporaryStreamAudioPlayer({
         <button
           type="button"
           onClick={() => void togglePlayback()}
-          className="mt-8 inline-flex h-14 w-14 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition hover:bg-white/15"
+          className="mt-8 inline-flex h-14 w-14 items-center justify-center rounded-full border border-[#E8C77D]/40 bg-[#E8C77D] !text-[#0B111E] transition hover:bg-[#CEB477]"
           aria-label={playing ? 'Pause audio' : 'Play audio'}
         >
           {playing ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}

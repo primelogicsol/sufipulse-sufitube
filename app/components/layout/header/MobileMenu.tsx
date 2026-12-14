@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { X, User, Shield, LogOut, Settings, LayoutDashboard } from 'lucide-react';
+import { X, User, Shield, LogOut, Settings, LayoutDashboard, Play, AudioLines, CalendarDays, Radio } from 'lucide-react';
 import { CONTRIBUTORS_ITEMS, PRODUCTION_ITEMS, GOVERNANCE_ITEMS, ABOUT_ITEMS } from './constants';
 import { useAuth } from '../../../contexts/AuthContext';
 import { canAccessAdmin } from '../../../lib/role-access';
@@ -23,6 +23,13 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
     }
   }, [user]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = previous; };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const isAdmin = canAccessAdmin(user);
@@ -36,17 +43,19 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
       />
 
       <div
+        id="sp-mobile-navigation"
         className={`
           fixed
           top-0
           right-0
           bottom-0
           w-full
-          xs:w-[320px]
+          max-w-[360px]
           bg-[var(--color-slate)]
           z-[var(--z-modal)]
           shadow-2xl
           overflow-y-auto
+          overscroll-contain
           transition-transform
           duration-500
           border-l border-white/5
@@ -61,7 +70,7 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-[var(--color-text-secondary)] hover:text-[var(--color-gold)] transition-colors rounded-full bg-white/5 focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center p-2 text-[var(--color-text-secondary)] hover:text-[var(--color-gold)] transition-colors rounded-full bg-white/5 focus:outline-none focus:ring-2 focus:ring-[var(--color-gold)]"
             aria-label="Close menu"
           >
             <X size={20} />
@@ -191,26 +200,35 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
 
           <Link
             href="/releases"
-            className="flex flex-col items-start p-3 bg-white/5 rounded-lg border border-transparent hover:border-[var(--color-gold)]/20 transition-all mb-2"
+            className="flex items-center gap-2.5 rounded-lg px-4 py-3 font-semibold text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white bg-[#FF0000] hover:bg-[#CC0000] !text-white hover:!text-white focus-visible:!text-white visited:!text-white"
             onClick={onClose}
           >
-            <span className="text-[var(--color-text-primary)] hover:text-[var(--color-gold)] font-bold text-[10px] uppercase tracking-widest transition-colors text-left">
-             Sufi Songs
-            </span>
+            <Play size={18} aria-hidden="true" className="shrink-0" />
+            SufiTube
           </Link>
 
           <Link
-            href="/release-premieres"
-            className="flex flex-col items-start p-3 bg-white/5 rounded-lg border border-transparent hover:border-[var(--color-gold)]/20 transition-all mb-2"
+            href="/sufiwave"
+            className="flex items-center gap-2.5 rounded-lg px-4 py-3 font-semibold text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white bg-[#B89958] hover:bg-[#CEB477] !text-[#101010] hover:!text-[#101010] focus-visible:!text-[#101010] visited:!text-[#101010]"
             onClick={onClose}
           >
-            <span className="text-[var(--color-text-primary)] hover:text-[var(--color-gold)] font-bold text-[10px] uppercase tracking-widest transition-colors text-left">
-              Premieres
-            </span>
+            <AudioLines size={18} aria-hidden="true" className="shrink-0" />
+            SufiWave
           </Link>
 
-          <MobileDualNameSection title="Creative Contributors" items={CONTRIBUTORS_ITEMS} onClose={onClose} />
-          <MobileDualNameSection title="Production Infrastructure" items={PRODUCTION_ITEMS} onClose={onClose} />
+          <Link href="/sufi-fm" onClick={onClose} className="flex items-center gap-2.5 rounded-lg px-4 py-3 font-semibold text-sm transition-colors bg-[#1D4ED8] hover:bg-[#1E40AF] !text-white hover:!text-white visited:!text-white focus-visible:ring-2 focus-visible:ring-white"><Radio size={18} aria-hidden="true" className="shrink-0"/> Sufi FM</Link>
+
+          <Link
+            href="/release-premieres"
+            className="flex items-center gap-2.5 rounded-lg px-4 py-3 font-semibold text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white bg-[#25354D] hover:bg-[#344963] !text-white hover:!text-white focus-visible:!text-white visited:!text-white"
+            onClick={onClose}
+          >
+            <CalendarDays size={18} aria-hidden="true" className="shrink-0" />
+            Premieres
+          </Link>
+
+          <MobileDualNameSection title="Contributors" items={CONTRIBUTORS_ITEMS} onClose={onClose} />
+          <MobileDualNameSection title="Studio Infrastructure" items={PRODUCTION_ITEMS} onClose={onClose} />
           <MobileDualNameSection title="Governance" items={GOVERNANCE_ITEMS} onClose={onClose} />
 
           <div className="mt-1 pt-1 border-t border-white/5">
@@ -278,19 +296,20 @@ interface MobileDualNameSectionProps {
 
 function MobileDualNameSection({ title, items, onClose }: MobileDualNameSectionProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const greenTrigger = title === 'Contributors';
 
   return (
     <div className="bg-white/5 rounded-lg overflow-hidden border border-white/5 mb-1.5">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between p-3.5 hover:bg-white/5 transition-colors focus:outline-none"
+        className={'w-full flex items-center justify-between p-3.5 transition-colors focus-visible:ring-2 focus-visible:ring-white '+(greenTrigger?'bg-[#15803D] hover:bg-[#166534] !text-white':'hover:bg-white/5')}
         aria-expanded={isOpen}
       >
-        <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--color-text-primary)] text-left flex-1">
+        <span className={'text-[10px] font-bold uppercase tracking-widest text-left flex-1 '+(greenTrigger?'!text-white':'text-[var(--color-text-primary)]')}>
           {title}
         </span>
         <span 
-          className="text-[var(--color-text-tertiary)] flex-shrink-0 transition-transform duration-200 ml-4 text-[10px]" 
+          className={'flex-shrink-0 transition-transform duration-200 ml-4 text-[10px] '+(greenTrigger?'!text-white':'text-[var(--color-text-tertiary)]')}
           style={{ transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}
         >
           ▼

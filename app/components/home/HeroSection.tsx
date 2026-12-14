@@ -1,7 +1,10 @@
 ﻿import Link from 'next/link';
 import Image from 'next/image';
+import { Play, AudioLines, Radio, CalendarDays } from 'lucide-react';
 import { PageContainer } from '../layout/PageContainer';
 import { CountUp } from '../ui/CountUp';
+import { DilSeDilTakSignature, HeroHeartbeatStyles } from './DilSeDilTakSignature';
+import { HeroContributorInvite } from './HeroContributorInvite';
 
 interface HeroSectionProps {
   kpiStats: {
@@ -16,6 +19,7 @@ interface HeroSectionProps {
 export function HeroSection({ kpiStats }: HeroSectionProps) {
   return (
     <section className="relative w-full min-h-[85vh] md:min-h-[90vh] flex flex-col justify-center overflow-hidden bg-[var(--color-midnight)] pb-16 md:pb-24 border-b border-[var(--color-border)] hero-bleed">
+      <HeroHeartbeatStyles />
       {/* Cinematic Background Banner */}
       <div className="absolute inset-0 z-0 pointer-events-none">
         <Image
@@ -36,42 +40,75 @@ export function HeroSection({ kpiStats }: HeroSectionProps) {
         <PageContainer>
           <div className="max-w-5xl mx-auto text-center">
             <div className="mb-6 inline-flex items-center gap-2 px-4 py-1 border border-[var(--color-gold)]/30 rounded-full bg-[var(--color-midnight)]/80 backdrop-blur-md shadow-lg shadow-[var(--color-gold)]/5">
-              <span className="w-2 h-2 rounded-full bg-[var(--color-gold)] animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-[var(--color-gold)] animate-pulse shrink-0" />
               <span className="text-[11px] md:text-xs text-[var(--color-gold)] uppercase tracking-widest font-semibold">
-                Official Platform · Rooted in Kashmir, Created for the World
+                Global Sufi Media Network · Rooted in Kashmir, Created for the World
               </span>
             </div>
 
-            <h1 className="font-serif text-5xl sm:text-6xl md:text-7xl font-bold text-[var(--color-text-primary)] mb-6 leading-tight tracking-tight drop-shadow-md">
-              SufiPulse
-              <span className="block mt-3 font-sans text-2xl sm:text-3xl md:text-4xl font-medium text-[var(--color-gold)] leading-snug">
-                The Official Home of Original Sufi Music &amp; Mystical Poetry
+            <h1 className="mb-5">
+              <span className="flex flex-col md:flex-row items-center md:items-baseline justify-center gap-1.5 md:gap-4 lg:gap-5">
+                <span className="font-serif text-5xl sm:text-6xl md:text-6xl lg:text-7xl font-bold text-[var(--color-text-primary)] leading-tight tracking-tight drop-shadow-md">
+                  SufiPulse
+                </span>
+                <DilSeDilTakSignature />
+              </span>
+              <span className="block mt-3 md:mt-3.5 font-sans text-2xl sm:text-3xl md:text-4xl font-medium text-[var(--color-gold)] leading-snug tracking-normal drop-shadow-md">
+                Where Sacred Art Awakens Consciousness
               </span>
             </h1>
 
-            <p className="text-base sm:text-lg md:text-xl text-[var(--color-text-secondary)] max-w-3xl mx-auto mb-4 leading-[var(--leading-relaxed)] font-light drop-shadow">
-              Discover original full-length Sufi recordings, sacred Kalam, Urdu poetry,
-              lyrical interpretations, and contemplative world-fusion arrangements.
+            <p className="text-base sm:text-lg md:text-xl text-[var(--color-text-secondary)] max-w-3xl mx-auto mb-3.5 leading-[var(--leading-relaxed)] font-light drop-shadow">
+              Experience original Sufi music, sacred Kalam and mystical poetry through cinematic
+              videos, immersive audio and forthcoming digital radio.
             </p>
 
-            <p className="text-xs sm:text-sm text-[var(--color-text-tertiary)] max-w-3xl mx-auto mb-10 leading-relaxed tracking-wide">
+            <p className="text-xs sm:text-sm text-[var(--color-text-tertiary)] max-w-3xl mx-auto mb-7 leading-relaxed tracking-wide">
               <Link href="/official-identity" className="hover:text-[var(--color-gold)] transition-colors">
-                Canonical Home of SufiPulse (Sufi Pulse) · SufiPulse USA · SufiPulse Studio USA
+                SufiPulse USA
               </Link>{' '}
               ·{' '}
-              <Link href="/sufitube" className="hover:text-[var(--color-gold)] transition-colors">
-                SufiTube (Sufi Tube)
+              <Link href="/studio" className="hover:text-[var(--color-gold)] transition-colors">
+                SufiPulse Studio USA
               </Link>{' '}
               · Managed by Dr. Kumar Foundation USA
             </p>
 
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-16">
-              <Link href="/releases" className="inline-flex w-full sm:w-auto items-center justify-center rounded-xl bg-[var(--color-gold)] px-8 py-3.5 text-sm font-bold text-[var(--color-midnight)] transition-colors hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--color-gold)]">
-                Explore Catalog &amp; Releases
+            {/* Four Compact, Equally Prominent Platform CTAs */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 max-w-sm sm:max-w-2xl mx-auto mb-3.5">
+              <Link
+                href="/releases"
+                className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-transparent px-4 py-2.5 text-sm font-semibold shadow-md transition-colors bg-[#FF0000] hover:bg-[#CC0000] !text-white hover:!text-white focus-visible:!text-white visited:!text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F172A]"
+              >
+                <Play size={16} aria-hidden="true" className="shrink-0" />
+                SufiTube
               </Link>
-              <Link href="/governance" className="inline-flex w-full sm:w-auto items-center justify-center rounded-xl border border-white/25 bg-[var(--color-midnight)]/80 px-8 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--color-gold)]">
-                Governance Framework
+              <Link
+                href="/sufiwave"
+                className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-transparent px-4 py-2.5 text-sm font-semibold shadow-md transition-colors bg-[#B89958] hover:bg-[#CEB477] !text-[#101010] hover:!text-[#101010] focus-visible:!text-[#101010] visited:!text-[#101010] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F172A]"
+              >
+                <AudioLines size={16} aria-hidden="true" className="shrink-0" />
+                SufiWave
               </Link>
+              <Link
+                href="/sufi-fm"
+                className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-transparent px-4 py-2.5 text-sm font-semibold shadow-md transition-colors bg-[#1D4ED8] hover:bg-[#1E40AF] !text-white hover:!text-white focus-visible:!text-white visited:!text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F172A]"
+              >
+                <Radio size={16} aria-hidden="true" className="shrink-0" />
+                Sufi FM
+              </Link>
+              <Link
+                href="/release-premieres"
+                className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-white/10 px-4 py-2.5 text-sm font-semibold shadow-md transition-colors bg-[#25354D] hover:bg-[#344963] !text-white hover:!text-white focus-visible:!text-white visited:!text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F172A]"
+              >
+                <CalendarDays size={16} aria-hidden="true" className="shrink-0" />
+                Premieres
+              </Link>
+            </div>
+
+            {/* Secondary Contributor Invitation CTA */}
+            <div className="mb-12 md:mb-14 flex justify-center">
+              <HeroContributorInvite />
             </div>
 
             {/* KPI Counter Strip */}

@@ -1,11 +1,11 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { PremiereCategorySelector } from './components/PremiereCategorySelector';
+import { PremiereCategoryAlert } from './components/PremiereCategoryAlert';
+import { loadCatalogue } from '@/server/home-wave';
+import { getPremieres, getActivePremieres, getAudioFirstListens, buildPublicPremiereGallery, getPublicRadioPremieres } from '@/server/public-premieres';
 import { PageContainer } from '@/app/components/layout/PageContainer';
-import { getReleaseStorageBackend, getReleaseReadStore } from '@/server/storage/release-read-backend';
-import { toCanonicalCMSRelease, toPublicPremiereRelease } from '@/server/storage/release-dto';
 import { HeroCTAGroup } from '@/app/components/ui/HeroCTAGroup';
-import { type CMSRelease } from '@/lib/cms-storage';
-import { cmsServerStorage } from '@/lib/cms-storage-server';
 import { PremiereReleaseCard } from '@/app/components/releases/PremiereReleaseCard';
 import { UpcomingPremiereCard } from './components/UpcomingPremiereCard';
 
@@ -25,97 +25,15 @@ export const metadata = {
 
 export const revalidate = 60;
 
-async function getPremieres() {
-  const backend = getReleaseStorageBackend();
-  let allReleases: CMSRelease[] = [];
-
-  if (backend === 'postgres') {
-    const store = getReleaseReadStore();
-    const result = await store.query({ paginate: false });
-    allReleases = result.items.map(toCanonicalCMSRelease);
-  } else {
-    allReleases = cmsServerStorage.getAllReleases();
-  }
-
-  const now = new Date().getTime();
-  const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
-
-  const eligibleReleases = allReleases.filter(r => {
-    if (r.status !== 'published') return false;
-    if (r.visibility !== 'public') return false;
-    if (r.premiereVisibility !== 'public') return false;
-
-    const lifecycle = r.releaseLifecycle || '';
-    if (lifecycle === 'released') {
-      if (r.officialReleaseAt) {
-        const releaseTime = new Date(r.officialReleaseAt).getTime();
-        // Keep if it was released within the last 30 days or is scheduled for the future
-        const age = now - releaseTime;
-        if (age < 0 || age > THIRTY_DAYS_MS) {
-          return false;
-        }
-      } else {
-        return false;
-      }
-    } else if (!['upcoming', 'teaser_live', 'premiere_scheduled'].includes(lifecycle)) {
-      return false;
-    }
-    return true;
-  });
-
-  let featured: CMSRelease | null = null;
-  let upcoming: CMSRelease[] = [];
-
-  const explicitFeatured = eligibleReleases.find(r => r.isFeaturedPremiere);
-  if (explicitFeatured) {
-    featured = explicitFeatured;
-  } else {
-    const withLiveTeaser = eligibleReleases.filter(r =>
-      r.preReleaseAssets?.some(a => a.type === 'premium_teaser' && a.status === 'live')
-    );
-    if (withLiveTeaser.length > 0) {
-      featured = withLiveTeaser.sort((a, b) => {
-        const aDate = a.officialReleaseAt ? new Date(a.officialReleaseAt).getTime() : Infinity;
-        const bDate = b.officialReleaseAt ? new Date(b.officialReleaseAt).getTime() : Infinity;
-        return aDate - bDate;
-      })[0];
-    } else {
-      featured = eligibleReleases.sort((a, b) => {
-        const aDate = a.officialReleaseAt ? new Date(a.officialReleaseAt).getTime() : Infinity;
-        const bDate = b.officialReleaseAt ? new Date(b.officialReleaseAt).getTime() : Infinity;
-        return aDate - bDate;
-      })[0] || null;
-    }
-  }
-
-  if (featured) {
-    upcoming = eligibleReleases.filter(r => r.id !== featured!.id);
-  } else {
-    upcoming = [...eligibleReleases];
-  }
-
-  upcoming.sort((a, b) => {
-    const aOfficial = a.officialReleaseAt ? new Date(a.officialReleaseAt).getTime() : Infinity;
-    const bOfficial = b.officialReleaseAt ? new Date(b.officialReleaseAt).getTime() : Infinity;
-    if (aOfficial !== bOfficial) return aOfficial - bOfficial;
-
-    const aAnnounced = a.premiereAnnouncedAt ? new Date(a.premiereAnnouncedAt).getTime() : Infinity;
-    const bAnnounced = b.premiereAnnouncedAt ? new Date(b.premiereAnnouncedAt).getTime() : Infinity;
-    if (aAnnounced !== bAnnounced) return aAnnounced - bAnnounced;
-
-    const aCreated = a.createdAt ? new Date(a.createdAt).getTime() : Infinity;
-    const bCreated = b.createdAt ? new Date(b.createdAt).getTime() : Infinity;
-    return aCreated - bCreated;
-  });
-
-  return {
-    featured: featured ? toPublicPremiereRelease(featured) : null,
-    upcoming: upcoming.map(toPublicPremiereRelease)
-  };
-}
-
-export default async function ReleasePremieresPage() {
+export default async function ReleasePremieresPage({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
+  const { category } = await searchParams;
+  const initialCategory = category === 'audio' || category === 'radio' ? category : 'video';
   const { featured, upcoming } = await getPremieres();
+  const activePremieres = getActivePremieres({ featured, upcoming });
+  const audioCatalogue = await loadCatalogue().catch(() => null);
+  const audioFirstListens = getAudioFirstListens(activePremieres, audioCatalogue);
+  const radioPremieres = await getPublicRadioPremieres();
+  const gallery = buildPublicPremiereGallery({ featured, upcoming }, audioCatalogue, radioPremieres);
 
   return (
     <>
@@ -154,7 +72,7 @@ export default async function ReleasePremieresPage() {
               </h2>
 
               <p className="text-lg md:text-xl text-[var(--color-text-secondary)] max-w-3xl mx-auto mb-12 leading-relaxed font-light drop-shadow px-4">
-                Discover forthcoming SufiPulse works before their official release. Experience governed premium teasers, scheduled premieres, and first-listen previews from SufiPulse Studio USA.
+                Discover forthcoming SufiPulse works across SufiTube video premieres, SufiWave audio first listens and Sufi FM broadcast announcements. Experience governed previews from SufiPulse Studio USA.
               </p>
 
               <div className="mb-14">
@@ -194,10 +112,18 @@ export default async function ReleasePremieresPage() {
 
       <div id="premieres-content" className="w-full bg-[var(--color-midnight)] py-16 md:py-24">
         <PageContainer>
+          <PremiereCategoryAlert />
+          <PremiereCategorySelector key={initialCategory} initialCategory={initialCategory}
+            videoStatus={gallery.video.status}
+            audioStatus={gallery.audio.status}
+            radioStatus={gallery.radio.status}
+            video={
+          <section id="video-premieres" aria-labelledby="video-premieres-title" className="scroll-mt-28">
+            <h2 id="video-premieres-title" className="mb-8 font-serif text-2xl font-bold text-white md:text-3xl">SufiTube Video Premieres</h2>
 
             {!featured && upcoming.length === 0 ? (
               <div className="py-20 text-center">
-                <h3 className="text-2xl text-neutral-400 font-light">No premieres are currently announced.</h3>
+                <h3 className="text-2xl text-neutral-400 font-light">No video premieres are currently announced.</h3>
                 <p className="text-neutral-500 mt-4">Check back later for upcoming releases.</p>
               </div>
             ) : (
@@ -212,7 +138,7 @@ export default async function ReleasePremieresPage() {
                   <div className="mb-12">
                     <div className="flex items-center justify-between mb-8">
                       <h3 className="text-xl md:text-2xl font-bold text-white tracking-wide uppercase">
-                        {featured ? "More Upcoming" : "Upcoming Releases"}
+                        {upcoming.every(r => r.premiereStatus === "completed" || r.releaseLifecycle === "released") ? "Recently Premiered" : featured ? "More Premieres" : "Upcoming Releases"}
                       </h3>
                       <Link href="/releases" className="text-[var(--color-gold)] text-sm font-semibold hover:underline">
                         View Released Catalog →
@@ -228,6 +154,44 @@ export default async function ReleasePremieresPage() {
                 )}
               </>
             )}
+          </section>
+            }
+            audio={
+              <section aria-labelledby="audio-premieres-title">
+                <h2 id="audio-premieres-title" className="mb-8 font-serif text-2xl font-bold text-white md:text-3xl">SufiWave Audio Premieres</h2>
+                {audioFirstListens.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+                    {audioFirstListens.map(track => (
+                      <article key={track.releaseId} className="rounded-xl border border-white/10 bg-[#111927] p-5">
+                        <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-[#E8C77D]">Authorized First Listen</p>
+                        <h3 className="break-words font-serif text-xl font-bold text-white">{track.title}</h3>
+                        <p className="mt-2 text-sm text-slate-300">{track.artist}</p>
+                        <Link href={'/sufiwave?track=' + encodeURIComponent(track.slug)} className="mt-5 inline-block font-semibold !text-[#E8C77D] hover:underline">Listen on SufiWave</Link>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="max-w-3xl text-left">
+                    <h3 className="font-serif text-2xl font-semibold text-white">{audioCatalogue === null ? 'Audio previews are temporarily unavailable' : 'Be among the first to listen'}</h3>
+                    <p className="mt-3 leading-relaxed text-slate-300">Discover new sacred music, exclusive audio previews and first-listen experiences from SufiPulse Studio USA. The next audio premiere has yet to be announced.</p>
+                  </div>
+                )}
+                <div className="mt-6 text-left"><Link href="/sufiwave" className="inline-block rounded-lg border border-[#E8C77D]/40 px-5 py-3 font-semibold !text-[#E8C77D] hover:bg-white/5">Explore SufiWave</Link></div>
+              </section>
+            }
+            radio={
+              <section aria-labelledby="radio-premieres-title">
+                <h2 id="radio-premieres-title" className="mb-8 font-serif text-2xl font-bold text-white md:text-3xl">Sufi FM Radio Premieres</h2>
+                {radioPremieres.length > 0 && <ul className="mb-6 space-y-3">{radioPremieres.map(item => <li key={item.id} className="rounded-xl border border-white/10 p-4"><p className="font-semibold text-white">{item.title}</p><p className="text-sm text-slate-300">{item.detail}</p></li>)}</ul>}
+                <div className="max-w-3xl text-left">
+                  <p className="mb-3 text-sm font-semibold uppercase tracking-widest text-[#93C5FD]">Preparing for launch</p>
+                  <h3 className="font-serif text-2xl font-semibold text-white">A new voice for the world of Sufism</h3>
+                  <p className="mt-3 leading-relaxed text-slate-300">Discover forthcoming radio programmes, special broadcasts and conversations with our presenters. Sufi FM is preparing for its public launch, subject to broadcast clearance.</p>
+                  <Link href="/sufi-fm" className="mt-6 inline-block rounded-lg border border-[#93C5FD]/40 px-5 py-3 font-semibold !text-[#93C5FD] hover:bg-white/5">Explore Sufi FM</Link>
+                </div>
+              </section>
+            }
+          />
           </PageContainer>
         </div>
     </>

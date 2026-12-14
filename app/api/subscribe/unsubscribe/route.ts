@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import fs from 'node:fs';
 import path from 'node:path';
+import { unsubscribePremierePlatformsWithToken } from '@/server/services/premiere-alerts';
 
 const SUBSCRIBERS_FILE = path.join(process.cwd(), '.data', 'subscribers.json');
 
@@ -14,6 +15,10 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    if(searchParams.get('scope')==='premiere-platforms'){
+      if(!unsubscribePremierePlatformsWithToken(email,token))return NextResponse.json({error:'Subscriber not found or invalid token'},{status:404});
+      return NextResponse.json({ok:true,message:'Unsubscribed from all platform premiere alerts'});
+    }
     if (!fs.existsSync(SUBSCRIBERS_FILE)) {
       return NextResponse.json({ error: 'No subscribers found' }, { status: 404 });
     }

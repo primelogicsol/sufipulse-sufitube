@@ -265,7 +265,7 @@ export default function Contact() {
                                         </div>
                                     </div>
                                 ) : (
-                                    <form onSubmit={handleSubmit} className="p-10 md:p-16 space-y-12">
+                                    <form onSubmit={handleSubmit} className="min-w-0 p-4 sm:p-10 md:p-16 space-y-8 sm:space-y-12">
                                         <input
                                             type="text"
                                             name="_bot_check"
@@ -276,7 +276,7 @@ export default function Contact() {
                                             autoComplete="off"
                                         />
 
-                                        <div className="grid md:grid-cols-2 gap-8">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8">
                                             <IconInput icon={User} label="Your Name" error={fieldErrors.name}>
                                                 <input
                                                     type="text"
@@ -303,7 +303,7 @@ export default function Contact() {
                                         </div>
 
                                         <div className="space-y-8">
-                                            <div className="grid md:grid-cols-2 gap-8">
+                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8">
                                                 <IconInput icon={Tag} label="Inquiry Category" error={fieldErrors.category} rightIcon>
                                                     <select
                                                         id="category"
@@ -380,14 +380,14 @@ export default function Contact() {
                             subtitle="Primary contact points for general and institutional inquiries"
                         />
 
-                        <div className="elite-card p-10 md:p-12 mb-12 shadow-2xl relative overflow-hidden group">
+                        <div className="elite-card min-w-0 p-4 sm:p-10 md:p-12 mb-12 shadow-2xl relative overflow-hidden group">
                             <div className="flex flex-col md:flex-row md:items-center justify-between gap-8">
-                                <div className="flex items-start gap-6">
+                                <div className="flex min-w-0 items-start gap-3 sm:gap-6">
                                     <div className="p-4 bg-amber-400/5 rounded-2xl border border-amber-400/10 group-hover:border-amber-400/30 transition-all">
                                         <Mail className="w-8 h-8 text-amber-400" />
                                     </div>
                                     <div>
-                                        <p className="text-white font-bold text-2xl tracking-tight mb-2">info@sufipulse.com</p>
+                                        <p className="text-white font-bold text-xl sm:text-2xl [overflow-wrap:anywhere] tracking-tight mb-2">info@sufipulse.com</p>
                                         <p className="text-neutral-400 text-base leading-relaxed font-light">General questions, partnership inquiries, and institutional correspondence.</p>
                                     </div>
                                 </div>
@@ -413,7 +413,7 @@ export default function Contact() {
 
                         <StudioCardGrid cols={2}>
                             {specializedChannels.map((channel, idx) => (
-                                <div key={idx} className="elite-card p-10 flex flex-col h-full group hover:border-amber-400/30 transition-all shadow-2xl">
+                                <div key={idx} className="elite-card min-w-0 p-4 sm:p-10 flex flex-col h-full group hover:border-amber-400/30 transition-all shadow-2xl">
                                     <div className="flex-1 space-y-6">
                                         <div className="flex items-center gap-4">
                                             <div className="p-3 bg-white/[0.03] rounded-xl border border-white/10 group-hover:border-amber-400/20 transition-colors">
@@ -424,7 +424,7 @@ export default function Contact() {
                                         <p className="text-neutral-400 text-sm leading-relaxed mb-6">{channel.description}</p>
                                     </div>
                                     <div className="pt-6 border-t border-white/5 flex items-center justify-between">
-                                        <a href={`mailto:${channel.email}`} className="text-amber-400 font-bold text-sm hover:underline">{channel.email}</a>
+                                        <a href={`mailto:${channel.email}`} className="min-w-0 [overflow-wrap:anywhere] text-amber-400 font-bold text-sm hover:underline">{channel.email}</a>
                                         <ArrowRight size={14} className="text-neutral-700 group-hover:text-amber-400 group-hover:translate-x-1 transition-all" />
                                     </div>
                                 </div>
@@ -442,7 +442,7 @@ export default function Contact() {
                                 title="Institutional Headquarters"
                                 subtitle="SufiPulse Central Authority Location"
                             />
-                            <div className="elite-card p-10 flex items-start gap-6">
+                            <div className="elite-card min-w-0 p-4 sm:p-10 flex items-start gap-3 sm:gap-6">
                                 <div className="p-4 bg-amber-400/5 rounded-2xl border border-amber-400/10">
                                     <MapPin className="w-8 h-8 text-amber-400" />
                                 </div>
@@ -461,14 +461,14 @@ export default function Contact() {
                                 title="Communication Protocol"
                                 subtitle="Standard Response Protocol timeframe and adherence"
                             />
-                            <div className="elite-card p-10 space-y-6">
+                            <div className="elite-card min-w-0 p-4 sm:p-10 space-y-6">
                                 {[
                                     { l: 'General Inquiries', v: '3–5 Business Days' },
                                     { l: 'Applications', v: 'Per Application Cycle' },
                                     { l: 'Editorial Submissions', v: 'Per Editorial Calendar' },
                                     { l: 'Technical Support', v: 'Priority-Based Response' }
                                 ].map((item, idx) => (
-                                    <div key={idx} className="flex items-center justify-between border-b border-white/5 pb-4 last:border-0 last:pb-0">
+                                    <div key={idx} className="flex flex-wrap items-center justify-between gap-2 border-b border-white/5 pb-4 last:border-0 last:pb-0">
                                         <span className="text-neutral-400 text-[10px] font-black uppercase tracking-widest">{item.l}</span>
                                         <span className="text-amber-400 font-bold text-xs uppercase tracking-wider">{item.v}</span>
                                     </div>
@@ -487,35 +487,35 @@ export default function Contact() {
                             subtitle="Related entities for research and global outreach"
                         />
 
-                        <div className="grid md:grid-cols-2 gap-8">
-                            <div className="elite-card p-10 group hover:border-amber-400/30 transition-all shadow-2xl">
-                                <div className="flex items-start gap-6 mb-6">
-                                    <div className="p-4 bg-white/[0.03] rounded-2xl border border-white/10 group-hover:border-amber-400/20 transition-colors">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8">
+                            <div className="elite-card min-w-0 p-4 sm:p-10 group hover:border-amber-400/30 transition-all shadow-2xl">
+                                <div className="flex min-w-0 items-start gap-3 sm:gap-6 mb-6">
+                                    <div className="shrink-0 p-3 sm:p-4 bg-white/[0.03] rounded-2xl border border-white/10 group-hover:border-amber-400/20 transition-colors">
                                         <Globe className="w-8 h-8 text-neutral-400 group-hover:text-amber-400" />
                                     </div>
                                     <div>
-                                        <h3 className="text-xl font-bold text-white tracking-tight mb-1">Sufi Science Center</h3>
+                                        <h3 className="min-w-0 [overflow-wrap:anywhere] text-xl font-bold text-white tracking-tight mb-1">Sufi Science Center</h3>
                                         <p className="text-neutral-500 text-xs font-black uppercase tracking-widest">Research & Preservation</p>
                                     </div>
                                 </div>
                                 <p className="text-neutral-400 text-sm leading-relaxed mb-8">For scholarly collaboration, interdisciplinary research, and cultural archive inquiries.</p>
-                                <a href="https://sufisciencecenter.info/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-amber-400 font-bold text-sm hover:underline">
+                                <a href="https://sufisciencecenter.info/" target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full min-w-0 flex-wrap items-center gap-2 [overflow-wrap:anywhere] text-amber-400 font-bold text-sm hover:underline">
                                     sufisciencecenter.info <ArrowRight size={14} />
                                 </a>
                             </div>
 
-                            <div className="elite-card p-10 group hover:border-amber-400/30 transition-all shadow-2xl">
-                                <div className="flex items-start gap-6 mb-6">
-                                    <div className="p-4 bg-white/[0.03] rounded-2xl border border-white/10 group-hover:border-amber-400/20 transition-colors">
+                            <div className="elite-card min-w-0 p-4 sm:p-10 group hover:border-amber-400/30 transition-all shadow-2xl">
+                                <div className="flex min-w-0 items-start gap-3 sm:gap-6 mb-6">
+                                    <div className="shrink-0 p-3 sm:p-4 bg-white/[0.03] rounded-2xl border border-white/10 group-hover:border-amber-400/20 transition-colors">
                                         <Globe className="w-8 h-8 text-neutral-400 group-hover:text-amber-400" />
                                     </div>
                                     <div>
-                                        <h3 className="text-xl font-bold text-white tracking-tight mb-1">Dr. Kumar Foundation USA</h3>
+                                        <h3 className="min-w-0 [overflow-wrap:anywhere] text-xl font-bold text-white tracking-tight mb-1">Dr. Kumar Foundation USA</h3>
                                         <p className="text-neutral-500 text-xs font-black uppercase tracking-widest">Global Outreach</p>
                                     </div>
                                 </div>
                                 <p className="text-neutral-400 text-sm leading-relaxed mb-8">For foundation programs, fellowship opportunities, and international extension projects.</p>
-                                <a href="https://dkf.sufisciencecenter.info/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-amber-400 font-bold text-sm hover:underline">
+                                <a href="https://dkf.sufisciencecenter.info/" target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full min-w-0 flex-wrap items-center gap-2 [overflow-wrap:anywhere] text-amber-400 font-bold text-sm hover:underline">
                                     dkf.sufisciencecenter.info <ArrowRight size={14} />
                                 </a>
                             </div>

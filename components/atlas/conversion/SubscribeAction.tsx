@@ -61,19 +61,19 @@ export function SubscribeAction() {
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-2">
-          <div className="flex space-x-2">
+          <div className="flex flex-wrap gap-2">
             <input
               type="email"
               placeholder="Your email address"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-white text-sm focus:outline-none focus:border-emerald-500 transition-colors"
+              className="min-w-0 flex-[1_1_140px] bg-slate-900 border border-slate-700 rounded-lg px-4 py-2 text-white text-sm focus:outline-none focus:border-emerald-500 transition-colors"
               required
             />
             <button
               type="submit"
               disabled={status === 'loading'}
-              className="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
+              className="flex-[1_0_auto] bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors disabled:opacity-50"
             >
               {status === 'loading' ? 'Joining...' : 'Subscribe'}
             </button>

@@ -25,7 +25,7 @@ export default function ContentStewardship() {
         {
             icon: Shield,
             title: 'Source Integrity',
-            description: 'Original linguistic nuance protected through authorized translation and scholarly review.'
+            description: 'Original linguistic nuance protected through authorized translation and scholarly review. The planned Sufi FM remit extends to spoken scripts, presenter pronunciation, multilingual programme introductions and translated interviews.'
         },
         {
             icon: FileText,

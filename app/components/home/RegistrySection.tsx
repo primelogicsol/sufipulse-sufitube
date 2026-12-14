@@ -28,6 +28,7 @@ interface RegistrySectionProps {
 }
 
 export function RegistrySection({ featuredReleases, recentReleases, loading }: RegistrySectionProps) {
+  const [expanded,setExpanded] = useState(false);
   const [currentSlide, setCurrentSlide] = useState(0);
 
   useEffect(() => {
@@ -117,8 +118,8 @@ export function RegistrySection({ featuredReleases, recentReleases, loading }: R
                       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-60 group-hover:opacity-40 transition-opacity"></div>
                       
                       <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="w-20 h-20 rounded-full bg-[var(--color-gold)] flex items-center justify-center transform scale-90 group-hover:scale-100 transition-transform duration-500 shadow-xl">
-                          <Play className="w-10 h-10 text-[var(--color-midnight)] ml-1" fill="currentColor" />
+                        <div className="w-20 h-20 rounded-full bg-[#FF0000] group-hover:bg-[#CC0000] flex items-center justify-center transform scale-90 group-hover:scale-100 transition-all duration-500 shadow-xl">
+                          <Play className="w-10 h-10 text-white ml-1" fill="currentColor" />
                         </div>
                       </div>
 
@@ -145,13 +146,13 @@ export function RegistrySection({ featuredReleases, recentReleases, loading }: R
                 <>
                   <button
                     onClick={(e) => { e.preventDefault(); prevSlide(); }}
-                    className="absolute left-0 top-1/2 -translate-y-1/2 translate-x-1 sm:-translate-x-6 md:-translate-x-16 w-12 h-12 bg-[var(--color-midnight)]/80 backdrop-blur-sm border border-[var(--color-border-strong)] hover:border-[var(--color-gold)] rounded-full flex items-center justify-center transition-all duration-300 group z-10 text-white hover:text-[var(--color-gold)]"
+                    className="absolute left-0 top-1/2 -translate-y-1/2 translate-x-1 md:-translate-x-5 min-[1536px]:-translate-x-16 w-12 h-12 bg-[var(--color-midnight)]/80 backdrop-blur-sm border border-[var(--color-border-strong)] hover:border-[var(--color-gold)] rounded-full flex items-center justify-center transition-all duration-300 group z-10 text-white hover:text-[var(--color-gold)]"
                   >
                     <ChevronLeft size={24} />
                   </button>
                   <button
                     onClick={(e) => { e.preventDefault(); nextSlide(); }}
-                    className="absolute right-0 top-1/2 -translate-y-1/2 -translate-x-1 sm:translate-x-6 md:translate-x-16 w-12 h-12 bg-[var(--color-midnight)]/80 backdrop-blur-sm border border-[var(--color-border-strong)] hover:border-[var(--color-gold)] rounded-full flex items-center justify-center transition-all duration-300 group z-10 text-white hover:text-[var(--color-gold)]"
+                    className="absolute right-0 top-1/2 -translate-y-1/2 -translate-x-1 md:translate-x-5 min-[1536px]:translate-x-16 w-12 h-12 bg-[var(--color-midnight)]/80 backdrop-blur-sm border border-[var(--color-border-strong)] hover:border-[var(--color-gold)] rounded-full flex items-center justify-center transition-all duration-300 group z-10 text-white hover:text-[var(--color-gold)]"
                   >
                     <ChevronRight size={24} />
                   </button>
@@ -173,7 +174,7 @@ export function RegistrySection({ featuredReleases, recentReleases, loading }: R
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              {recentReleases.map((pub) => (
+              {recentReleases.slice(0, expanded ? recentReleases.length : 2).map((pub) => (
                 <Link
                   key={pub.id}
                   href={pub.type === 'music' ? `/release-detail/${pub.slug || pub.youtube_video_id}` : `/literary-journal/${pub.slug}`}
@@ -220,7 +221,8 @@ export function RegistrySection({ featuredReleases, recentReleases, loading }: R
               ))}
             </div>
 
-            <div className="text-center mt-16">
+            <div className="flex flex-wrap items-center justify-center gap-6 mt-8">
+              {recentReleases.length>2 && <button type="button" className="text-amber-200 font-semibold py-3" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{expanded ? "Show fewer entries" : "Show all "+recentReleases.length+" entries"}</button>}
               <Link href="/releases">
                 <PrimaryButton variant="secondary" size="large">
                   Browse All Releases

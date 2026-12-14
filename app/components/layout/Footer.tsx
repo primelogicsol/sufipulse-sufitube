@@ -3,6 +3,8 @@ import { useState, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { BookOpen, ArrowRight } from 'lucide-react';
+import { PortalVisitorCounter } from './PortalVisitorCounter';
+import { PlatformWordmark } from './header/PlatformWordmark';
 import { UpgradeModal } from '@/app/components/ui/UpgradeModal';
 
 // Verified social channels — source: canonical Official Channels registry.
@@ -138,12 +140,13 @@ export function Footer() {
       <div className="relative z-10 max-w-[var(--max-width-container)] mx-auto px-[var(--padding-mobile)] lg:px-[var(--padding-desktop)] pt-16 md:pt-20 pb-10">
 
         {/* 1. NAVIGATION GRID */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr] gap-x-8 gap-y-12 lg:divide-x lg:divide-[var(--color-gold)]/8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_repeat(3,minmax(0,1fr))] gap-x-5 xl:gap-x-8 gap-y-12 lg:divide-x lg:divide-[var(--color-gold)]/8">
           <FooterSection title="Creative Contributors">
             <FooterLink href="/writers">Writers (Ahl-e-Qalam)</FooterLink>
             <FooterLink href="/vocalists">Vocalists (Ahl-e-Sada)</FooterLink>
             <FooterLink href="/producers">Producers (Ahl-e-Naghma)</FooterLink>
             <FooterLink href="/literary-contributors">Literary Contributors (Ahl-e-Tahreer)</FooterLink>
+            <FooterLink href="/radio-hosts">Radio Jockeys (Ahl-e-Awaaz)</FooterLink>
             <FooterLink href="/literary-journal">Literary Journal (Ahl-e-Tahreer Publications)</FooterLink>
           </FooterSection>
 
@@ -154,7 +157,9 @@ export function Footer() {
             <FooterLink href="/sufitube">SufiTube</FooterLink>
             <FooterLink href="/releases">Releases</FooterLink>
             <FooterLink href="/discovery">Sufi Discovery Hub</FooterLink>
-            <FooterLink href="/release-premieres">Premiere Room</FooterLink>
+            <FooterLink href="/sufiwave">SufiWave</FooterLink>
+            <FooterLink href="/sufi-fm">Sufi FM</FooterLink>
+            <FooterLink href="/release-premieres">Premieres</FooterLink>
           </FooterSection>
 
           <FooterSection title="Institutional Identity" padLeft>
@@ -248,23 +253,41 @@ export function Footer() {
 
         {/* 4. LOWER INSTITUTIONAL BLOCK */}
         <div className="mt-8 pt-8 border-t border-[var(--color-gold)]/10">
-          <div className="grid grid-cols-1 lg:grid-cols-[35%_65%] gap-10">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,35fr)_minmax(0,65fr)] gap-10">
 
             {/* LEFT — logos, statement, social */}
             <div className="flex flex-col gap-4">
-              <div className="flex items-center gap-4">
-                <Image src="/sufipulse-logo-v5.png" alt="SufiPulse" width={140} height={44} className="h-11 w-auto object-contain object-left" />
-                <Image src="/sufitube-logo-v5.png" alt="SufiTube Studio" width={140} height={44} className="h-11 w-auto object-contain object-left" />
+              <div data-footer-brand-logos className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+                <Link href="/" aria-label="SufiPulse home" className="inline-flex shrink-0 items-center hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E8C77D]">
+                  <Image src="/sufipulse-logo-v5.png" alt="SufiPulse" width={140} height={44} className="h-9 sm:h-11 w-auto object-contain object-left" />
+                </Link>
+                <Link href="/releases" aria-label="SufiTube video" className="inline-flex shrink-0 items-center hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF343D]">
+                  <Image src="/sufitube-logo-v5.png" alt="SufiTube Studio USA" width={140} height={44} className="h-9 sm:h-11 w-auto object-contain object-left" />
+                </Link>
+                <Link href="/sufiwave" aria-label="SufiWave audio" className="inline-flex shrink-0 items-center hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E8C77D]">
+                  <PlatformWordmark variant="wave" className="block h-9 sm:h-11 w-auto shrink-0" />
+                </Link>
+                <Link href="/sufi-fm" aria-label="Sufi FM radio" className="inline-flex shrink-0 items-center hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#60A5FA]">
+                  <PlatformWordmark variant="fm" className="block h-9 sm:h-11 w-auto shrink-0" />
+                </Link>
               </div>
               <p className="text-xs text-[var(--color-text-secondary)] leading-relaxed max-w-xs">
-                Institutional stewardship of sacred kalam through transparent governance and disciplined production.
+                Rooted in the timeless Sufi heritage of Kashmir and created for the world, SufiPulse is a global sanctuary for sacred music, mystical poetry and artistic expression, exploring consciousness through the transformative power of art.
               </p>
-              <p className="text-xs text-[var(--color-text-tertiary)]">
-                Sponsored by{' '}
+              <div data-footer-attributions className="flex flex-col !gap-1">
+                <p className="!m-0 text-xs !leading-snug text-[var(--color-text-tertiary)]">
+                Under the stewardship of{' '}
+                <a href="https://dkf.sufisciencecenter.info/" target="_blank" rel="noopener noreferrer" className="!text-[var(--color-gold)] hover:underline">
+                  Dr. Ghulam Mohammad Kumar TRUST USA
+                </a>
+              </p>
+                <p className="!m-0 text-xs !leading-snug text-[var(--color-text-tertiary)]">
+                Platform developed and maintained under the CSR initiative of{' '}
                 <a href="https://primelogicsol.com/" target="_blank" rel="noopener noreferrer" className="!text-[var(--color-gold)] hover:underline">
                   Prime Logic Solutions USA
                 </a>
               </p>
+              </div>
               <p className="text-xs text-[var(--color-text-tertiary)]">
                 &copy; {currentYear} All rights reserved.
               </p>
@@ -304,6 +327,7 @@ export function Footer() {
                   ))}
                 </div>
               )}
+              <PortalVisitorCounter />
             </div>
 
             {/* RIGHT — Institutional Extensions */}
@@ -372,9 +396,9 @@ function FooterSection({
   title: string; children: React.ReactNode; padLeft?: boolean;
 }) {
   return (
-    <div className={['footer-group text-left', padLeft ? 'lg:pl-8' : ''].join(' ')}>
+    <div className={['footer-group min-w-0 text-left', padLeft ? 'lg:pl-4 xl:pl-6' : ''].join(' ')}>
       <div className="w-5 h-px bg-[var(--color-gold)]/40 mb-3" aria-hidden="true" />
-      <h3 className="font-serif text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--color-gold)] leading-tight mb-5">
+      <h3 className="font-serif !text-[20px] !font-bold uppercase !tracking-[0.015em] !leading-[1.25] break-words lg:min-h-[50px] mb-5">
         {title}
       </h3>
       <nav aria-label={title}>
@@ -392,7 +416,7 @@ function FooterLink({ href, children }: { href: string; children: React.ReactNod
       <Link
         href={href}
         scroll={true}
-        className="group inline-flex items-center gap-1.5 text-xs text-[var(--color-text-secondary)] hover:text-[var(--color-gold)] transition-colors duration-200"
+        className="group inline-flex max-w-full items-center gap-1.5 text-xs text-[var(--color-text-secondary)] hover:text-[var(--color-gold)] transition-colors duration-200"
       >
         <span className="w-0 group-hover:w-1.5 h-px bg-[var(--color-gold)] transition-all duration-200 flex-shrink-0 overflow-hidden" aria-hidden="true" />
         {children}

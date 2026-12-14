@@ -43,6 +43,13 @@ export default function MusicProduction() {
             description: 'Lyric-line timing, word-level alignment, waveform analysis, synchronization, caption timing preparation, and master lyric-to-audio timeline.',
             leadLabel: 'Technical Unit',
             lead: 'Studio Audio Intelligence'
+        },
+        {
+            title: 'Sufi FM Broadcast Audio Preparation',
+            icon: Radio,
+            description: 'Planned radio-ready music masters, presenter audio, station jingles, programme introductions, consistent loudness and format validation. Only authorized music and voice assets may enter the broadcast chain.',
+            leadLabel: 'Framework',
+            lead: 'Shared Audio Engineering & Mastering'
         }
     ];
 

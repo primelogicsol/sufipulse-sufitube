@@ -153,3 +153,17 @@ export function resolveContributorPublicName(id: string | null | undefined, fall
 
   return id;
 }
+
+// RJ-specific mutation: strict parsing, serialized writes and cache invalidation.
+export function entityAtomicMutation<T extends {id:string},R>(entity:string,mutate:(records:T[])=>R):R {
+ if(entity!=='radio_hosts')throw Error('Unsupported atomic entity');
+ fs.mkdirSync(DATA_DIR,{recursive:true});
+ const fp=filePath(entity),lock=fp+'.lock',tmp=fp+'.tmp',fd=fs.openSync(lock,'wx');
+ try {
+  const records=fs.existsSync(fp)?JSON.parse(fs.readFileSync(fp,'utf8')):[];
+  if(!Array.isArray(records)||records.some(r=>!r||typeof r.id!=='string'))throw Error('Invalid entity registry');
+  const result=mutate(records as T[]);
+  fs.writeFileSync(tmp,JSON.stringify(records,null,2),{mode:0o600});
+  fs.renameSync(tmp,fp);entityCache.delete(entity);return result;
+ }finally{fs.closeSync(fd);if(fs.existsSync(tmp))fs.unlinkSync(tmp);fs.unlinkSync(lock);}
+}

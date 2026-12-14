@@ -65,6 +65,7 @@ export const isPrivateAudioStreamConfigured = (): boolean => {
 export async function fetchConfiguredPrivateAudioStream(
   sourceAssetId: string,
   rangeHeader?: string,
+  requestSignal?: AbortSignal,
 ): Promise<Response> {
   const conn = getPrivateAudioConnection();
   const url = buildConfiguredStreamUrl(sourceAssetId, conn.streamUrlTemplate);
@@ -90,7 +91,7 @@ export async function fetchConfiguredPrivateAudioStream(
       headers,
       cache: 'no-store',
       redirect: 'follow',
-      signal: controller.signal,
+      signal: requestSignal ? AbortSignal.any([controller.signal, requestSignal]) : controller.signal,
     });
   } finally {
     clearTimeout(timer);

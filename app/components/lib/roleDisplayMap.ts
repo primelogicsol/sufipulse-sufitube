@@ -107,8 +107,8 @@ export const roleDisplayMap = {
     mystical: "Ahl-e-Tahqiq"
   },
   radio_host: {
-    public: "Radio Hosts",
-    mystical: "Ahl-e-Sada-e-Aalam"
+    public: "Radio Jockeys",
+    mystical: "Ahl-e-Awaaz"
   },
   chapter_admin: {
     public: "Chapters",

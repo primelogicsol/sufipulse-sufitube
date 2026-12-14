@@ -1,6 +1,7 @@
 import { getReleaseStorageBackend, getReleaseReadStore } from '@/server/storage/release-read-backend';
 import { toCanonicalCMSRelease, toPublicPremiereRelease, toPublicRelease } from '@/server/storage/release-dto';
 import { NextRequest, NextResponse } from 'next/server';
+import { onVideoPremierePublication } from '@/server/services/premiere-publication-alerts';
 import { revalidatePath } from 'next/cache';
 import { cmsServerStorage } from '@/lib/cms-storage-server';
 import { type CMSRelease } from '@/lib/cms-storage';
@@ -473,6 +474,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
       }
     }
 
+    onVideoPremierePublication(updated, existing, String(authResult.id));
     return NextResponse.json(toCanonicalCMSRelease(updated), { headers: noStoreHeaders });
   } catch (error: any) {
     console.error(`[API /api/releases/${id}] PUT ERROR:`, error);
@@ -656,6 +658,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       ipAddress: ip,
     });
 
+    onVideoPremierePublication(updated, existing, String(authResult.id));
     return NextResponse.json(toCanonicalCMSRelease(updated), { headers: noStoreHeaders });
   } catch (error: any) {
     console.error(`[API /api/releases/${id}] PATCH ERROR:`, error);

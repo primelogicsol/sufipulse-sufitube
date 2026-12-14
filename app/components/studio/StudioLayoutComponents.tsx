@@ -114,12 +114,13 @@ interface StudioGovernancePanelProps {
   title: string;
   description: string;
   primaryCTA?: { label: string; href: string };
-  secondaryCTA?: { label: string; href: string };
+  secondaryCTA?: { label: string; href: string; variant?: 'red' };
+  tertiaryCTA?: { label: string; href: string };
   shieldText?: string;
   background?: 'midnight' | 'slate';
 }
 
-export function StudioGovernancePanel({ title, description, primaryCTA, secondaryCTA, shieldText = "Final Registry Authorization Required", background = "midnight" }: StudioGovernancePanelProps) {
+export function StudioGovernancePanel({ title, description, primaryCTA, secondaryCTA, tertiaryCTA, shieldText = "Final Registry Authorization Required", background = "midnight" }: StudioGovernancePanelProps) {
   return (
     <Section background={background} spacing="normal" className="pb-24">
       <PageContainer>
@@ -128,16 +129,25 @@ export function StudioGovernancePanel({ title, description, primaryCTA, secondar
             <h2 className="text-[var(--text-3xl)] font-bold text-[var(--color-text-primary)] mb-4">{title}</h2>
             <p className="text-[var(--color-text-secondary)]">{description}</p>
           </div>
-          {(primaryCTA || secondaryCTA) && (
-            <div className="flex flex-col md:flex-row items-center justify-center gap-6">
+          {(primaryCTA || secondaryCTA || tertiaryCTA) && (
+            <div className={tertiaryCTA ? "flex flex-col md:flex-row md:flex-wrap items-center justify-center gap-6" : "flex flex-col md:flex-row items-center justify-center gap-6"}>
               {primaryCTA && (
                 <Link href={primaryCTA.href} className="w-full md:w-auto">
                   <PrimaryButton className="w-full md:w-auto min-w-[240px]">{primaryCTA.label}</PrimaryButton>
                 </Link>
               )}
               {secondaryCTA && (
+                secondaryCTA.variant === 'red' ? (
+                <Link href={secondaryCTA.href} className="inline-flex items-center justify-center w-full md:w-auto min-w-[240px] px-6 py-3.5 bg-[#FF0000] hover:bg-[#CC0000] !text-white hover:!text-white focus-visible:!text-white visited:!text-white rounded-[var(--radius-sm)] transition-colors font-medium uppercase tracking-wider focus-visible:ring-2 focus-visible:ring-white">{secondaryCTA.label}</Link>
+              ) : (
                 <Link href={secondaryCTA.href} className="w-full md:w-auto">
                   <button className="w-full md:w-auto min-w-[240px] px-8 py-3.5 border-2 border-[var(--color-gold)] text-[var(--color-gold)] hover:bg-[var(--color-gold-muted)] rounded-[var(--radius-sm)] transition-all font-medium uppercase tracking-wider">{secondaryCTA.label}</button>
+                </Link>
+              )
+              )}
+              {tertiaryCTA && (
+                <Link href={tertiaryCTA.href} className="inline-flex items-center justify-center w-full md:w-auto min-w-[240px] px-6 py-3.5 bg-[#B89958] !text-[#101010] hover:bg-[#CEB477] hover:!text-[#101010] focus-visible:!text-[#101010] visited:!text-[#101010] rounded-[var(--radius-sm)] transition-colors font-medium uppercase tracking-wider focus-visible:ring-2 focus-visible:ring-white">
+                  {tertiaryCTA.label}
                 </Link>
               )}
             </div>

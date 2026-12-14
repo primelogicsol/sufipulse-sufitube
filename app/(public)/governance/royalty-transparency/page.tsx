@@ -24,7 +24,7 @@ export default function RoyaltyTransparency() {
         {
             icon: Lock,
             title: 'Agreed Distribution',
-            description: 'Distribution structures are agreed upon prior to publication through documented institutional protocols.'
+            description: 'Distribution structures are agreed upon prior to publication through documented institutional protocols. Sufi FM requires separate review of composition and recording rights, applicable reporting obligations and radio-related payments; existing release allocations do not automatically establish broadcast permission.'
         },
         {
             icon: Database,
@@ -59,7 +59,7 @@ export default function RoyaltyTransparency() {
     const recordPrinciples = [
         {
             title: 'Pre-Publication Record',
-            description: 'The economic structure of every release is defined and recorded before publication occurs.'
+            description: 'The economic structure of every release is defined and recorded before publication occurs. Radio usage records and any applicable rights payments must be documented before and after authorized broadcasting as required.'
         },
         {
             title: 'Registry Traceability',

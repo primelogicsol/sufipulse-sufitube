@@ -32,6 +32,7 @@
     "verify:deploy": "npx tsx scripts/pre-deploy-verify.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@netlify/plugin-nextjs": "^5.15.9",
     "@sentry/nextjs": "^10.47.0",
     "@stripe/react-stripe-js": "^6.2.0",

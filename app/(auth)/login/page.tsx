@@ -162,7 +162,7 @@ const Login = () => {
                                     <button
                                         type="button"
                                         onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-[#D4AF37] transition-colors focus:outline-none"
+                                        className="absolute right-1 top-1/2 -translate-y-1/2 inline-flex min-h-11 min-w-11 items-center justify-center text-gray-400 hover:text-[#D4AF37] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] rounded-md"
                                         aria-label={showPassword ? 'Hide password' : 'Show password'}
                                     >
                                         {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
@@ -196,7 +196,10 @@ const Login = () => {
                         <div className="mt-4 pt-4 border-t border-[#2a3442] text-center">
                             <p className="text-sm text-gray-400">
                                 Don't have an account?{' '}
-                                <Link href="/register" className="text-[#D4AF37] hover:text-[#e5c158] font-medium transition-colors">
+                                <Link
+                                    href={searchParams.get('returnTo')?.startsWith('/') ? `/register?returnTo=${encodeURIComponent(searchParams.get('returnTo')!)}` : '/register'}
+                                    className="text-[#D4AF37] hover:text-[#e5c158] font-medium transition-colors"
+                                >
                                     Create Account
                                 </Link>
                             </p>

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { sendSubscriptionConfirmedEmail } from '@/app/lib/email';
+import { sendSubscriptionConfirmedEmail, sendEmail } from '@/app/lib/email';
 import { validatePublicSubmission } from '@/app/lib/security';
 import { subscriptionSchema } from '@/app/lib/validation-schemas';
 
@@ -49,7 +49,8 @@ export async function POST(request: NextRequest) {
       console.error('[subscribe] read error', readErr);
     }
 
-    if (subscribers.some((s) => s.email === normalised)) {
+    const isDiwanAlert = source === 'diwan-e-sama-activation';
+    if (subscribers.some((s) => s.email === normalised && (isDiwanAlert ? s.source === 'diwan-e-sama-activation' : s.source !== 'diwan-e-sama-activation'))) {
       return NextResponse.json({ 
         ok: true, 
         message: "You're already on the list", 
@@ -80,7 +81,15 @@ export async function POST(request: NextRequest) {
     }
 
     // Send confirmation email (Fire and Forget)
-    sendSubscriptionConfirmedEmail(normalised, token).catch(err => {
+    const confirmation = isDiwanAlert
+      ? sendEmail({
+          to: normalised,
+          subject: 'Diwan-e-Sama activation alert | Sufi FM',
+          html: '<p>Your request for a Diwan-e-Sama activation alert has been saved. You have not applied for an RJ position.</p><p><a href="https://sufipulse.com/unsubscribe?email=' + encodeURIComponent(normalised) + '&amp;token=' + encodeURIComponent(token) + '">Unsubscribe</a></p>',
+          text: 'Your request for a Diwan-e-Sama activation alert has been saved. You have not applied for an RJ position. Unsubscribe: https://sufipulse.com/unsubscribe?email=' + encodeURIComponent(normalised) + '&token=' + encodeURIComponent(token),
+        })
+      : sendSubscriptionConfirmedEmail(normalised, token);
+    confirmation.catch(err => {
       console.error('[subscribe] confirmation email failed internally', err);
     });
 

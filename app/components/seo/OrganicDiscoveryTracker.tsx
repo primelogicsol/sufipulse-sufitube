@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 function sendTelemetry(payload: Record<string, any>) {
   try {
     const body = JSON.stringify(payload);
-    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+    if (payload.eventType !== 'organic_entrance' && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
       const blob = new Blob([body], { type: 'application/json' });
       navigator.sendBeacon('/api/public/discovery-telemetry', blob);
       return;
@@ -16,6 +16,10 @@ function sendTelemetry(payload: Record<string, any>) {
       headers: { 'Content-Type': 'application/json' },
       body,
       keepalive: true,
+    }).then(async response => {
+      if (payload.eventType === 'organic_entrance' && response.ok) {
+        window.dispatchEvent(new Event('sp-portal-visitor-recorded'));
+      }
     }).catch(() => {});
   } catch {}
 }

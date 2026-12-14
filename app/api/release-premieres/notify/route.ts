@@ -4,6 +4,13 @@ import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { validatePublicSubmission } from '@/app/lib/security';
 import { subscriptionSchema } from '@/app/lib/validation-schemas';
+import { z } from 'zod';
+import { sendEmail } from '@/app/lib/email';
+
+const premiereSubscriptionSchema = subscriptionSchema.extend({
+  releaseId: z.string().trim().min(1).max(200).optional(),
+  category: z.enum(['sufiwave', 'sufi-fm', 'all']).optional(),
+}).refine(value => !(value.category && value.releaseId), { message: 'Select a category or a release, not both.' });
 
 export const dynamic = 'force-dynamic';
 
@@ -14,6 +21,7 @@ interface Subscriber {
   email: string;
   source?: string;
   releaseId?: string;
+  category?: 'sufiwave' | 'sufi-fm' | 'all';
   subscribedAt: string;
   token?: string;
 }
@@ -29,22 +37,13 @@ interface Subscriber {
  * on the current filesystem deployment. Now works without a database.
  */
 export async function POST(request: NextRequest) {
-  const validation = await validatePublicSubmission(request, subscriptionSchema, {
+  const validation = await validatePublicSubmission(request, premiereSubscriptionSchema, {
     rateLimit: 'strict',
     sanitizationRules: { email: 'email' },
   });
   if (validation instanceof NextResponse) return validation;
 
-  const { email } = validation.data;
-
-  // releaseId comes from the body — not part of the shared schema, read it separately
-  let releaseId: string | undefined;
-  try {
-    const raw = await request.clone().json().catch(() => ({}));
-    releaseId = typeof raw?.releaseId === 'string' ? raw.releaseId.trim() : undefined;
-  } catch {
-    // releaseId is optional — premiere context only
-  }
+  const { email, releaseId, category } = validation.data;
 
   try {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -58,11 +57,12 @@ export async function POST(request: NextRequest) {
       }
     } catch (readErr) {
       console.error('[release-premieres/notify] read error', readErr);
+      return NextResponse.json({ error: 'Subscriber store unavailable' }, { status: 503 });
     }
 
     // Idempotent: if already subscribed for this premiere, return success silently
     const alreadySubscribed = subscribers.some(
-      (s) => s.email === normalised && (releaseId ? s.releaseId === releaseId : true)
+      (s) => s.email === normalised && s.source === 'premiere-notify' && (category ? s.category === category : !s.category && s.releaseId === releaseId)
     );
     if (alreadySubscribed) {
       return NextResponse.json({
@@ -77,6 +77,7 @@ export async function POST(request: NextRequest) {
       email: normalised,
       source: 'premiere-notify',
       ...(releaseId ? { releaseId } : {}),
+      ...(category ? { category } : {}),
       subscribedAt: new Date().toISOString(),
       token,
     });
@@ -88,8 +89,23 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Failed to save subscription' }, { status: 500 });
     }
 
+    if (category) {
+      const platform = category === 'all' ? 'SufiPulse (SufiTube, SufiWave and Sufi FM)' : category === 'sufiwave' ? 'SufiWave' : 'Sufi FM';
+      const unsubscribe = 'https://sufipulse.com/api/subscribe/unsubscribe?email=' + encodeURIComponent(normalised) + '&token=' + encodeURIComponent(token) + (category === 'all' ? '&scope=premiere-platforms' : '');
+      try {
+        await sendEmail({
+          to: normalised,
+          subject: platform + ' premiere alerts | SufiPulse',
+          html: '<p>Your request for ' + platform + ' premiere alerts has been saved.</p><p><a href="' + unsubscribe.replace('&', '&amp;') + '">Unsubscribe</a></p>',
+          text: 'Your request for ' + platform + ' premiere alerts has been saved. Unsubscribe: ' + unsubscribe,
+        });
+      } catch {
+        console.error('[release-premieres/notify] confirmation delivery failed');
+      }
+    }
+
     return NextResponse.json(
-      { success: true, message: "You're on the release alert list." },
+      { success: true, message: category === 'all' ? 'Your all-platform premiere alert subscription has been saved.' : category ? 'Your premiere alert request has been saved.' : "You're on the release alert list." },
       { status: 201 }
     );
   } catch (err: any) {

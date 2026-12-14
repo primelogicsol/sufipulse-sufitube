@@ -42,6 +42,8 @@ import { SubtitleBulkControlsSection } from './subtitle-bulk-controls-section';
 import { WorkflowAssistantSection } from './workflow-assistant-section';
 import { SocialShareKitSection } from './social-share-kit-section';
 import { ReleaseStreamingSection } from './release-streaming-section';
+import { RadioRightsSection } from './radio-rights-section';
+import { SufiWaveDistributionSection } from './sufiwave-distribution-section';
 import { LyricsStructureSection } from './lyrics-structure-section';
 import { ReleaseEditorLanguageManagementSection } from './components/sections/ReleaseEditorLanguageManagementSection';
 import { VideoStructureSection } from './components/sections/VideoStructureSection';
@@ -694,6 +696,8 @@ export default function EditReleasePage() {
             onUpdateDistribution={updateDistribution}
           />
 
+          {!isNew && <SufiWaveDistributionSection key={String(params.id)} releaseId={String(params.id)} />}
+          {!isNew && <RadioRightsSection releaseId={String(params.id)} />}
           {/* Features */}
           <div id="features-section">
             <ReleaseFeaturesSection form={form} setForm={setForm} onCheckboxChange={handleCheckboxChange} />

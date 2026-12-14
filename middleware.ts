@@ -167,6 +167,12 @@ export async function middleware(request: NextRequest, event: NextFetchEvent) {
       return NextResponse.redirect(url);
     }
 
+    // Only the inert Suno OAuth browser handoff is public; its completion POST
+    // still requires an authenticated admin and the original admin-bound PKCE state.
+    if (pathname === '/api/admin/studio-settings/private-production/suno/callback' && request.method === 'GET') {
+      return response;
+    }
+
     // Allow public/user OAuth callbacks to reach their route handlers, but NEVER bypass admin paths
     if (
       pathname.includes('/callback') &&

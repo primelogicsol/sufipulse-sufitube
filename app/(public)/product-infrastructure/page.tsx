@@ -71,6 +71,11 @@ export default function ProductInfrastructurePage() {
       icon: Lock,
       title: 'Ethical Data Handling',
       description: 'No third-party tracking by default. All integrations are explicitly opt-in and configurable via environment.'
+    },
+    {
+      icon: Globe,
+      title: 'Sufi FM Broadcast Architecture',
+      description: 'Planned radio extension to the shared canonical catalogue, contributor registry and governance infrastructure. Dedicated scheduling, continuous streaming, access control, rights validation and monitoring require implementation and verification before public launch.'
     }
   ];
 

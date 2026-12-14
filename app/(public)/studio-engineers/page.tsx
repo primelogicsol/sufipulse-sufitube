@@ -140,6 +140,12 @@ export default function StudioEngineers() {
             title: 'Session Coordination — Workflow Management',
             description: 'Schedules sessions and aligns distributed recording nodes.',
             detail: 'Manages production coordination with cultural sensitivity across global time zones and international teams.'
+        },
+        {
+            icon: Radio,
+            title: 'Sufi FM Broadcast Engineering',
+            description: 'Planned technical stewardship of radio playout, stream continuity, audio consistency and monitoring.',
+            detail: 'Requires end-to-end signal checks, performance and recovery testing, fallback audio validation and documented approval before public broadcasting.'
         }
     ];
 

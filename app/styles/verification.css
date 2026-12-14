@@ -41,6 +41,8 @@
   --v-neutral-muted: rgba(107, 114, 128, 0.1);
   --v-card-bg: rgba(18, 18, 24, 0.5);
   --v-card-border: rgba(255, 255, 255, 0.04);
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -153,6 +155,7 @@
    ═══════════════════════════════════════════════════════════ */
 
 .v-card {
+  min-width: 0;
   background: var(--v-card-bg);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -792,11 +795,29 @@
   }
 
   .v-metrics-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .v-canonical-statement {
-    padding: 1.5rem;
+    padding: 1.25rem;
+  }
+
+  .v-card {
+    padding: 1.25rem !important;
+  }
+
+  .v-watch-pill {
+    flex-wrap: wrap;
+    max-width: 100%;
+    padding: 0.5rem 0.85rem;
+    overflow-wrap: anywhere;
+  }
+
+  .v-identity-value,
+  .v-identity-value a {
+    min-width: 0;
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
   }
 
   .v-links-grid {

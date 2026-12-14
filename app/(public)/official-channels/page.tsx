@@ -217,7 +217,7 @@ export default function OfficialChannels() {
 
                         <div className="space-y-8">
                             {/* ── SufiPulse Radio — Owned Layer ───────────────────────────────── */}
-                            <div className="elite-card p-10 md:p-12 border-amber-400/20 bg-gradient-to-br from-amber-400/5 to-transparent relative overflow-hidden group">
+                            <div id="sufi-fm" className="scroll-mt-28 elite-card p-10 md:p-12 border-amber-400/20 bg-gradient-to-br from-amber-400/5 to-transparent relative overflow-hidden group">
                                 <div className="absolute top-0 right-0 p-12 opacity-5 group-hover:opacity-10 transition-opacity">
                                     <Radio size={160} className="text-amber-400" />
                                 </div>
@@ -229,35 +229,35 @@ export default function OfficialChannels() {
                                                 <Radio className="w-8 h-8 text-amber-400" />
                                             </div>
                                             <div>
-                                                <h3 className="text-3xl font-bold text-white tracking-tight">SufiPulse Radio</h3>
-                                                <span className="text-[10px] font-black text-amber-400 bg-amber-400/5 border border-amber-400/10 px-3 py-1 rounded-full uppercase tracking-widest mt-2 inline-block">Owned Channel</span>
+                                                <h3 className="text-3xl font-bold text-white tracking-tight">Sufi FM by SufiPulse USA</h3>
+                                                <span className="text-[10px] font-black text-amber-400 bg-amber-400/5 border border-amber-400/10 px-3 py-1 rounded-full uppercase tracking-widest mt-2 inline-block">Awaiting Broadcast Clearance</span>
                                             </div>
                                         </div>
                                         <p className="text-neutral-400 text-lg leading-relaxed font-light">
-                                            Official continuous audio broadcast environment featuring authorized releases and curated spiritual soundscapes.
+                                            Dedicated digital radio destination for planned continuous programming, authorized music and curated spiritual soundscapes. Public broadcasting has not yet begun.
                                         </p>
                                         <div className="p-6 bg-black/40 border border-white/5 rounded-2xl">
                                             <p className="text-[9px] text-neutral-600 font-black uppercase tracking-[0.4em] mb-2">Institutional Purpose</p>
-                                            <p className="text-neutral-300 text-sm font-medium">Owned broadcast presence across the SufiPulse ecosystem, serving as the primary real-time audio endpoint.</p>
+                                            <p className="text-neutral-300 text-sm font-medium">The planned continuous radio endpoint complements SufiTube video releases and SufiWave on-demand audio, subject to rights review and final broadcast authorization.</p>
                                         </div>
                                     </div>
                                     <div className="shrink-0">
                                         <a 
-                                            href={`/api/track-click?type=playlist&slug=sufipulse-radio&action=brand_asset_click&assetType=website&assetName=SufiPulse+Radio&sourcePage=official-channels&redirect=${encodeURIComponent('/releases')}`}
+                                            href={`/api/track-click?type=playlist&slug=sufipulse-radio&action=brand_asset_click&assetType=website&assetName=SufiPulse+Radio&sourcePage=official-channels&redirect=${encodeURIComponent('/sufi-fm')}`}
                                             className="px-10 py-5 bg-amber-400 text-black font-black uppercase text-[11px] tracking-[0.3em] rounded-xl hover:bg-amber-500 transition-all flex items-center justify-center gap-3 shadow-2xl"
                                         >
-                                            Access Broadcast <ArrowRight size={14} />
+                                            View Sufi FM <ArrowRight size={14} />
                                         </a>
                                     </div>
                                 </div>
                             </div>
 
                             {/* ── Third-party platforms ────────────────────────────── */}
-                            <div className="grid md:grid-cols-2 gap-8">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                                 {platforms.map((platform) => (
-                                    <div key={platform.name} className="elite-card p-10 flex flex-col h-full group hover:border-amber-400/30 transition-all shadow-2xl">
+                                    <div key={platform.name} className="elite-card min-w-0 p-4 sm:p-10 flex flex-col h-full group hover:border-amber-400/30 transition-all shadow-2xl">
                                         <div className="flex-1">
-                                            <div className="flex items-center justify-between mb-8">
+                                            <div className="flex flex-wrap items-center justify-between gap-3 mb-8">
                                                 <div className="flex items-center gap-4">
                                                     <div className="p-3 bg-white/[0.03] rounded-xl border border-white/10 group-hover:border-amber-400/20 transition-colors">
                                                         <platform.icon className="w-6 h-6 text-neutral-400 group-hover:text-amber-400" />

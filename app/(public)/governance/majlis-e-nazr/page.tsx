@@ -29,7 +29,7 @@ export default function MajlisENazr() {
     {
       icon: AlertCircle,
       title: 'Revision Stewardship',
-      description: 'Providing authoritative guidance for thematic or linguistic refinements when required.'
+      description: 'Providing authoritative guidance for thematic or linguistic refinements when required. For Sufi FM, the proposed editorial remit includes programme scripts, presenter introductions and interview content.'
     }
   ];
 
@@ -48,7 +48,7 @@ export default function MajlisENazr() {
     },
     {
       title: 'Structural Readiness',
-      description: 'Suitability for musical adaptation, recording, and institutional distribution.'
+      description: 'Suitability for musical adaptation, recording, institutional distribution and, where applicable, authorized radio presentation.'
     }
   ];
 

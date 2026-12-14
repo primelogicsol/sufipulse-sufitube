@@ -16,9 +16,10 @@ interface DualNameDropdownMenuProps {
   items: DualNameItem[];
   className?: string;
   isActive?: boolean;
+  greenTrigger?: boolean;
 }
 
-export function DualNameDropdownMenu({ label, items, className = '', isActive = false }: DualNameDropdownMenuProps) {
+export function DualNameDropdownMenu({ label, items, className = '', isActive = false, greenTrigger = false }: DualNameDropdownMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -50,7 +51,7 @@ export function DualNameDropdownMenu({ label, items, className = '', isActive = 
           duration-[var(--transition-base)]
           font-medium
           py-2
-          ${isActive
+          ${greenTrigger ? 'rounded-md px-2.5 2xl:px-3.5 bg-[#15803D] hover:bg-[#166534] !text-white hover:!text-white focus-visible:ring-2 focus-visible:ring-white' : isActive
             ? 'text-[var(--color-gold)]'
             : 'text-[var(--color-text-primary)] hover:text-[var(--color-gold)]'
           }

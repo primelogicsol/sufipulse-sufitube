@@ -421,7 +421,7 @@ export default function VerificationCenter() {
             ΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉ */}
         <Section background="slate" spacing="normal">
           <PageContainer>
-            <div className="max-w-5xl mx-auto">
+            <div className="max-w-5xl mx-auto min-w-0">
               <div className="v-section-header">
                 <span className="v-section-number">Section 03</span>
                 <h2 className="v-section-title">Verified Official Assets</h2>
@@ -430,7 +430,7 @@ export default function VerificationCenter() {
                 </p>
               </div>
 
-              <div className="overflow-x-auto">
+              <div className="w-full min-w-0 overflow-x-auto">
                 <table className="v-registry-table">
                   <thead>
                     <tr>
@@ -483,7 +483,7 @@ export default function VerificationCenter() {
             ΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉ */}
         <Section background="midnight" spacing="normal">
           <PageContainer>
-            <div className="max-w-5xl mx-auto">
+            <div className="max-w-5xl mx-auto min-w-0">
               <div className="v-section-header">
                 <span className="v-section-number">Section 04</span>
                 <h2 className="v-section-title">Similar Names Registry</h2>
@@ -493,7 +493,7 @@ export default function VerificationCenter() {
                 </p>
               </div>
 
-              <div className="overflow-x-auto">
+              <div className="w-full min-w-0 overflow-x-auto">
                 <table className="v-registry-table">
                   <thead>
                     <tr>

@@ -41,11 +41,11 @@ function UnsubscribeContent() {
   }, [searchParams]);
 
   return (
-    <div className="max-w-md mx-auto text-center py-12">
+    <div className="w-full min-w-0 max-w-md mx-auto text-center py-12">
       {status === 'loading' && (
         <div className="flex flex-col items-center gap-4">
           <Loader2 className="w-12 h-12 text-[var(--color-gold)] animate-spin" />
-          <h1 className="text-xl font-medium text-[var(--color-text-primary)]">Unsubscribing...</h1>
+          <h1 className="w-full min-w-0 break-words !text-xl font-medium text-[var(--color-text-primary)]">Unsubscribing...</h1>
         </div>
       )}
 
@@ -84,7 +84,7 @@ export default function UnsubscribePage() {
       <Section background="midnight" spacing="normal" className="pt-20">
         <PageContainer>
           <Suspense fallback={
-            <div className="max-w-md mx-auto text-center py-12">
+            <div className="w-full min-w-0 max-w-md mx-auto text-center py-12">
               <Loader2 className="w-12 h-12 text-[var(--color-gold)] animate-spin mx-auto mb-4" />
               <p className="text-neutral-400">Loading...</p>
             </div>

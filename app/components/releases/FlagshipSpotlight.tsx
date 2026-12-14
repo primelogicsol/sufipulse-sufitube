@@ -6,10 +6,18 @@ import { PageContainer } from '@/app/components/layout/PageContainer';
 import { buildYouTubeThumbnailCandidates, advanceThumbnailFallback } from '@/lib/youtube-thumbnails';
 
 interface FlagshipSpotlightProps {
+    homeRed?: boolean;
+    hideVocalist?: boolean;
     featuredRelease: any;
+    compactGovernanceBadge?: boolean;
 }
 
-export function FlagshipSpotlight({ featuredRelease }: FlagshipSpotlightProps) {
+export function FlagshipSpotlight({
+    featuredRelease,
+    compactGovernanceBadge = false,
+    homeRed = false,
+    hideVocalist = false,
+}: FlagshipSpotlightProps) {
     if (!featuredRelease) return null;
 
     const displayDuration = (() => {
@@ -42,7 +50,7 @@ export function FlagshipSpotlight({ featuredRelease }: FlagshipSpotlightProps) {
                     <div className="flex items-center gap-2 mb-6">
                         <Sparkles className="w-4 h-4 text-[var(--color-gold)]" />
                         <span className="text-xs font-black text-[var(--color-gold)] uppercase tracking-[0.3em]">
-                            SufiPulse Flagship Spotlight
+                            {compactGovernanceBadge ? 'SufiPulse Flagship Spotlight' : 'SufiTube Flagship Spotlight'}
                         </span>
                     </div>
 
@@ -58,7 +66,7 @@ export function FlagshipSpotlight({ featuredRelease }: FlagshipSpotlightProps) {
                             <div className="absolute inset-0 bg-black/20 group-hover:bg-black/40 transition-colors flex items-center justify-center">
                                 <Link 
                                     href={releaseHref}
-                                    className="w-14 h-14 rounded-full bg-[var(--color-gold)] flex items-center justify-center text-[var(--color-midnight)] shadow-2xl hover:scale-110 transition-transform duration-300"
+                                    className={`w-14 h-14 rounded-full bg-[#FF0000] hover:bg-[#CC0000] !text-white flex items-center justify-center shadow-2xl hover:scale-110 transition-transform duration-300`}
                                 >
                                     <Play className="w-6 h-6 ml-1" fill="currentColor" />
                                 </Link>
@@ -66,7 +74,7 @@ export function FlagshipSpotlight({ featuredRelease }: FlagshipSpotlightProps) {
                             <div className="absolute bottom-3 right-3 bg-black/80 backdrop-blur-md px-2.5 py-1 rounded-lg text-xs font-bold text-white">
                                 {displayDuration}
                             </div>
-                            <div className="absolute top-3 left-3 bg-amber-400 text-black px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest">
+                            <div title={featuredRelease.govType === 'native_governed' ? (compactGovernanceBadge ? 'GP' : 'Governed Production') : 'Legacy Registry'} aria-label={featuredRelease.govType === 'native_governed' ? 'Governed Production' : 'Legacy Registry'} className={`absolute top-3 left-3 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-widest ${homeRed ? 'bg-[#CC0000] text-white' : compactGovernanceBadge && featuredRelease.govType === 'native_governed' ? 'bg-[#FF0000] text-white' : 'bg-amber-400 text-black'}`}>
                                 {featuredRelease.govType === 'native_governed' ? 'Governed Production' : 'Legacy Registry'}
                             </div>
                         </div>
@@ -93,11 +101,13 @@ export function FlagshipSpotlight({ featuredRelease }: FlagshipSpotlightProps) {
                             {/* Authorship Chain Line */}
                             <div className="p-3 bg-black/40 border border-white/5 rounded-lg space-y-1.5">
                                 <p className="text-[9px] text-[var(--color-gold)] font-black uppercase tracking-[0.3em]">Authorship & Lineage</p>
-                                <div className="grid grid-cols-2 gap-3 text-xs">
-                                    <div>
-                                        <span className="text-[var(--color-text-tertiary)] block text-[10px] uppercase font-bold">Vocalist</span>
-                                        <span className="text-white font-medium">{vocalist}</span>
-                                    </div>
+                                <div className={`grid ${hideVocalist ? 'grid-cols-1' : 'grid-cols-2'} gap-3 text-xs`}>
+                                    {!hideVocalist && (
+                                        <div>
+                                            <span className="text-[var(--color-text-tertiary)] block text-[10px] uppercase font-bold">Vocalist</span>
+                                            <span className="text-white font-medium">{vocalist}</span>
+                                        </div>
+                                    )}
                                     <div>
                                         <span className="text-[var(--color-text-tertiary)] block text-[10px] uppercase font-bold">Kalam / Lyrics</span>
                                         <span className="text-white font-medium">{writer}</span>
@@ -112,7 +122,7 @@ export function FlagshipSpotlight({ featuredRelease }: FlagshipSpotlightProps) {
                             <div className="flex flex-wrap items-center gap-3 pt-2">
                                 <Link 
                                     href={releaseHref}
-                                    className="px-5 py-2.5 bg-[var(--color-gold)] hover:bg-[#FDE68A] text-[var(--color-midnight)] font-black text-[11px] uppercase tracking-widest rounded-lg transition-all shadow-xl flex items-center gap-2"
+                                    className={`px-5 py-2.5 bg-[#FF0000] hover:bg-[#CC0000] !text-white font-black text-[11px] uppercase tracking-widest rounded-lg transition-all shadow-xl flex items-center gap-2`}
                                 >
                                     <Play className="w-3.5 h-3.5" fill="currentColor" /> Watch & Listen
                                 </Link>

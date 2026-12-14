@@ -14,7 +14,7 @@ export default function DiwanEAmanat() {
         {
             icon: ShieldCheck,
             title: 'Credit Confirmation',
-            description: 'Permanent documentation and verification of all contributor credits prior to release.'
+            description: 'Permanent documentation and verification of all contributor credits prior to release. The planned Sufi FM extension includes presenter and programme credits.'
         },
         {
             icon: Database,
@@ -48,7 +48,7 @@ export default function DiwanEAmanat() {
         },
         {
             label: 'Institutional Archive',
-            description: 'Permanent record entry ensuring long-term preservation of release documentation.'
+            description: 'Permanent record entry ensuring long-term preservation of release documentation. For Sufi FM, the proposed registry extension includes broadcast eligibility, rights scope, authorization records and transmission logs.'
         }
     ];
 

@@ -25,13 +25,13 @@ export default function CreativeAssets() {
         {
             title: 'Branding & Release Packaging',
             icon: Package,
-            description: 'SufiPulse identity, title treatments, logo use, opening/ending cards, credits, release artwork, cover assets',
+            description: 'SufiPulse identity, title treatments, logo use, opening/ending cards, credits, release artwork, cover assets, Sufi FM station identity and programme artwork',
             responsibilities: 'Ensuring absolute consistency with SufiPulse institutional branding guidelines.'
         },
         {
             title: 'Thumbnail & Promotional Creative',
             icon: ImageIcon,
-            description: 'YouTube thumbnails, teaser graphics, promotional visuals, announcement assets, banners, campaign creative',
+            description: 'YouTube thumbnails, teaser graphics, promotional visuals, announcement assets, banners, campaign creative and Sufi FM programme announcements',
             responsibilities: 'Crafting visually arresting assets designed for search and discoverability without compromising artistic integrity.'
         },
         {

@@ -157,7 +157,7 @@ export default async function KnowledgeEntityPage({ params }: { params: Promise<
       />
       <Section background="midnight" spacing="normal" className="pt-24 md:pt-32 pb-24">
         <PageContainer>
-          <div className="mb-4 text-[var(--text-xs)] uppercase tracking-wider font-medium text-[var(--color-text-secondary)]">
+          <div className="mb-4 flex flex-wrap items-center gap-y-1 min-w-0 [overflow-wrap:anywhere] text-[var(--text-xs)] uppercase tracking-wider font-medium text-[var(--color-text-secondary)]">
             <Link href="/" className="hover:text-[var(--color-gold)] transition-colors">Home</Link>
             <span className="mx-2 opacity-50">&gt;</span>
             <Link href="/knowledge" className="hover:text-[var(--color-gold)] transition-colors">Knowledge</Link>
@@ -191,46 +191,46 @@ export default async function KnowledgeEntityPage({ params }: { params: Promise<
             {/* Entity Intelligence Panel */}
             <div className="bg-[var(--color-slate)]/50 border border-[var(--color-border-strong)] rounded-[var(--radius-lg)] p-6 mb-8 max-w-2xl">
               <h3 className="text-[var(--text-xs)] uppercase tracking-widest text-[var(--color-text-tertiary)] mb-4 font-semibold">Entity Intelligence</h3>
-              <div className="grid grid-cols-2 gap-y-4 gap-x-8 text-[var(--text-sm)]">
-                <div className="flex justify-between border-b border-[var(--color-border)] pb-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-4 gap-x-8 text-[var(--text-sm)]">
+                <div className="flex min-w-0 flex-wrap justify-between gap-x-3 gap-y-1 [overflow-wrap:anywhere] border-b border-[var(--color-border)] pb-2">
                   <span className="text-[var(--color-text-secondary)]">Type</span>
                   <span className="text-[var(--color-text-primary)] font-medium capitalize">{entity.type || entity.class}</span>
                 </div>
                 {entity.occupation?.length > 0 && (
-                  <div className="flex justify-between border-b border-[var(--color-border)] pb-2">
+                  <div className="flex min-w-0 flex-wrap justify-between gap-x-3 gap-y-1 [overflow-wrap:anywhere] border-b border-[var(--color-border)] pb-2">
                     <span className="text-[var(--color-text-secondary)]">Occupation</span>
                     <span className="text-[var(--color-text-primary)] font-medium capitalize">{entity.occupation.join(', ')}</span>
                   </div>
                 )}
                 {entity.nationality && (
-                  <div className="flex justify-between border-b border-[var(--color-border)] pb-2">
+                  <div className="flex min-w-0 flex-wrap justify-between gap-x-3 gap-y-1 [overflow-wrap:anywhere] border-b border-[var(--color-border)] pb-2">
                     <span className="text-[var(--color-text-secondary)]">Nationality</span>
                     <span className="text-[var(--color-text-primary)] font-medium">{entity.nationality}</span>
                   </div>
                 )}
                 {(entity.birthDate || entity.deathDate) && (
-                  <div className="flex justify-between border-b border-[var(--color-border)] pb-2">
+                  <div className="flex min-w-0 flex-wrap justify-between gap-x-3 gap-y-1 [overflow-wrap:anywhere] border-b border-[var(--color-border)] pb-2">
                     <span className="text-[var(--color-text-secondary)]">Lifespan</span>
                     <span className="text-[var(--color-text-primary)] font-medium">{entity.birthDate ? entity.birthDate.substring(0,4) : '?'} – {entity.deathDate ? entity.deathDate.substring(0,4) : 'Present'}</span>
                   </div>
                 )}
                 {entity.regionLinks?.length > 0 && (
-                  <div className="flex justify-between border-b border-[var(--color-border)] pb-2">
+                  <div className="flex min-w-0 flex-wrap justify-between gap-x-3 gap-y-1 [overflow-wrap:anywhere] border-b border-[var(--color-border)] pb-2">
                     <span className="text-[var(--color-text-secondary)]">Regions</span>
                     <span className="text-[var(--color-text-primary)] font-medium uppercase">{entity.regionLinks.join(', ')}</span>
                   </div>
                 )}
                 {entity.languageLinks?.length > 0 && (
-                  <div className="flex justify-between border-b border-[var(--color-border)] pb-2">
+                  <div className="flex min-w-0 flex-wrap justify-between gap-x-3 gap-y-1 [overflow-wrap:anywhere] border-b border-[var(--color-border)] pb-2">
                     <span className="text-[var(--color-text-secondary)]">Languages</span>
                     <span className="text-[var(--color-text-primary)] font-medium uppercase">{entity.languageLinks.join(', ')}</span>
                   </div>
                 )}
-                <div className="flex justify-between border-b border-[var(--color-border)] pb-2">
+                <div className="flex min-w-0 flex-wrap justify-between gap-x-3 gap-y-1 [overflow-wrap:anywhere] border-b border-[var(--color-border)] pb-2">
                   <span className="text-[var(--color-text-secondary)]">Related Concepts</span>
                   <span className="text-[var(--color-text-primary)] font-medium">{entity.relatedConcepts?.length || 0}</span>
                 </div>
-                <div className="flex justify-between border-b border-[var(--color-border)] pb-2">
+                <div className="flex min-w-0 flex-wrap justify-between gap-x-3 gap-y-1 [overflow-wrap:anywhere] border-b border-[var(--color-border)] pb-2">
                   <span className="text-[var(--color-text-secondary)]">Related Releases</span>
                   <span className="text-[var(--color-text-primary)] font-medium">{entity.relatedReleases?.length || 0}</span>
                 </div>
@@ -244,7 +244,7 @@ export default async function KnowledgeEntityPage({ params }: { params: Promise<
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 lg:gap-16">
             {/* Main Content Column */}
-            <div className="lg:col-span-2 space-y-16">
+            <div className="min-w-0 lg:col-span-2 space-y-16">
 
               {/* Biography / Definition */}
               <section>

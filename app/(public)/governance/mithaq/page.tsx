@@ -253,7 +253,7 @@ export default function Mithaq() {
                     <div className="max-w-6xl mx-auto">
                         <StudioSectionHeader 
                             title="Foundational Authority"
-                            subtitle="Mithaq defines foundational principles and governance hierarchy. It does not operate daily workflows; it defines who has the authority to operate them."
+                            subtitle="Mithaq defines foundational principles and governance hierarchy. It does not operate daily workflows; it defines who has the authority to operate them. The same institutional authority applies to SufiTube, SufiWave and the planned Sufi FM broadcast service."
                         />
 
                         <div className="elite-card p-10 md:p-12 mb-12">

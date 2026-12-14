@@ -133,10 +133,25 @@ export function resolveFlagshipRelease(releases: any[]): any {
 
 /**
  * Determines if a release is in the active Premiere/Forthcoming stage.
- * Used to strictly partition homepage sections.
+ * Automatically excludes expired upcoming/scheduled premieres whose premiere date
+ * has already passed so published works transition cleanly into the main catalog.
  */
 export function isPremiereRoomRelease(r: any): boolean {
   if (!r || r.status !== 'published' || r.visibility === 'private' || r.visibility === 'internal' || r.visibility === 'unlisted') return false;
+
+  if (!r.premiereDateTba) {
+    const rawSchedule = r.officialReleaseAt || r.premiereDate;
+    if (rawSchedule) {
+      const scheduledMs = new Date(rawSchedule).getTime();
+      if (Number.isFinite(scheduledMs) && scheduledMs <= Date.now()) {
+        const LIVE_WINDOW_MS = 6 * 60 * 60 * 1000;
+        const isCurrentlyLive = r.premiereStatus === 'live' && Date.now() - scheduledMs <= LIVE_WINDOW_MS;
+        if (!isCurrentlyLive) {
+          return false;
+        }
+      }
+    }
+  }
 
   if (r.premiereEnabled && ['coming_soon', 'scheduled', 'live'].includes(r.premiereStatus)) {
     return true;

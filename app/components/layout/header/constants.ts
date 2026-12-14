@@ -20,6 +20,12 @@ export const CONTRIBUTORS_ITEMS = [
     ariaLabel: 'Producers'
   },
   {
+    public: 'Radio Jockeys (RJs)',
+    mystical: roleDisplayMap.radio_host.mystical,
+    href: '/radio-hosts',
+    ariaLabel: 'Radio Jockeys (RJs)'
+  },
+  {
     public: 'Literary Contributors',
     mystical: 'Ahl-e-Tahreer',
     href: '/literary-contributors',

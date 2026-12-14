@@ -1,6 +1,7 @@
 import { getReleaseStorageBackend, getReleaseReadStore } from '@/server/storage/release-read-backend';
 import { toCanonicalCMSRelease, toPublicPremiereRelease, toPublicRelease } from '@/server/storage/release-dto';
 import { NextRequest, NextResponse } from 'next/server';
+import { onVideoPremierePublication } from '@/server/services/premiere-publication-alerts';
 import { revalidatePath } from 'next/cache';
 import { type CMSRelease } from '@/lib/cms-storage';
 import { cmsServerStorage } from '@/lib/cms-storage-server';
@@ -499,6 +500,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    onVideoPremierePublication(saved, null, String(authResult.id));
     return NextResponse.json(saved, { status: 201 });
   } catch (err: any) {
     console.error('[API /api/releases] POST ERROR:', err);

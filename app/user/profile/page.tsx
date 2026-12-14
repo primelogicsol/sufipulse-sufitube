@@ -138,6 +138,8 @@ export default function MyAccountPage() {
             <span className="text-[var(--color-gold)] text-xs">→</span>
           </Link>
 
+          <Link href="/user/premiere-alerts" className="flex items-center justify-between w-full px-5 py-4 rounded-xl border border-white/10 bg-white/[0.03] hover:border-[var(--color-gold)]/40 transition-colors mb-3"><span className="text-sm font-medium text-[var(--color-text-primary)]">My Premiere Alerts</span><span className="text-[var(--color-gold)] text-xs">View</span></Link>
+
           {/* My Lyrics Requests — all logged-in users */}
           <Link
             href="/user/lyrics-requests"

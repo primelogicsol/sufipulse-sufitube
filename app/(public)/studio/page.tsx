@@ -62,6 +62,12 @@ export default function Studio() {
       title: 'Video Distribution',
       description: 'Platform Operations',
       link: '/official-channels/operations'
+    },
+    {
+      icon: Radio,
+      title: 'Sufi FM Radio Broadcasting',
+      description: 'Shared studio framework for digital radio programming and broadcast readiness',
+      link: '/sufi-fm#broadcast-readiness'
     }
   ];
 
@@ -114,7 +120,7 @@ export default function Studio() {
               </h1>
 
               <p className="text-base sm:text-lg md:text-xl text-[var(--color-text-secondary)] leading-[var(--leading-relaxed)] font-light max-w-3xl mx-auto mb-10 drop-shadow">
-                The Studio operates after editorial clearance and before registry authorization. It is responsible for master-grade audio capture, technical sound engineering, and final master validation across the global SufiPulse network.
+                The Studio operates after editorial clearance and before registry authorization. It is responsible for master-grade audio capture, technical sound engineering, and final master validation across the global SufiPulse network. The shared studio framework supports SufiTube, SufiWave and the planned Sufi FM broadcast service.
               </p>
 
               <div className="mb-14">

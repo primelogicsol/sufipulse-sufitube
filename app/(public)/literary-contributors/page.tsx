@@ -221,8 +221,8 @@ export default function LiteraryContributors() {
               Operational Framework
             </h2>
 
-            <div className="grid md:grid-cols-2 gap-12 mb-12">
-              <div className="bg-[var(--color-midnight)]/30 border border-[var(--color-text-tertiary)]/10 rounded-xl p-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-12 mb-12">
+              <div className="min-w-0 bg-[var(--color-midnight)]/30 border border-[var(--color-text-tertiary)]/10 rounded-xl p-4 sm:p-8">
                 <h3 className="text-xl font-bold text-[var(--color-text-primary)] mb-6 flex items-center gap-3">
                   <Library className="w-5 h-5 text-[var(--color-gold)]" /> Structural Discipline
                 </h3>
@@ -240,7 +240,7 @@ export default function LiteraryContributors() {
                 </ul>
               </div>
 
-              <div className="bg-[var(--color-midnight)]/30 border border-[var(--color-text-tertiary)]/10 rounded-xl p-8">
+              <div className="min-w-0 bg-[var(--color-midnight)]/30 border border-[var(--color-text-tertiary)]/10 rounded-xl p-4 sm:p-8">
                 <h3 className="text-xl font-bold text-[var(--color-text-primary)] mb-6 flex items-center gap-3">
                   <Users className="w-5 h-5 text-[var(--color-gold)]" /> Collaborative Position
                 </h3>
@@ -251,7 +251,7 @@ export default function LiteraryContributors() {
                     { label: 'Literary Journal', desc: 'Publishes Approved Work' },
                     { label: 'Institutional Archive', desc: 'Preserves Documentation' }
                   ].map((step, i) => (
-                    <div key={i} className="flex items-center justify-between border-b border-white/5 pb-2">
+                    <div key={i} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-white/5 pb-2">
                       <span className="text-[var(--text-sm)] text-[var(--color-text-primary)] font-medium">{step.label}</span>
                       <span className="text-[var(--text-xs)] text-[var(--color-gold)] opacity-70 uppercase tracking-widest">{step.desc}</span>
                     </div>

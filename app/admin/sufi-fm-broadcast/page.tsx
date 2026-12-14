@@ -1,0 +1,27 @@
+'use client';
+import {useEffect,useRef,useState} from 'react';
+import DashboardLayout from '@/app/components/layout/DashboardLayout';
+import type {BroadcastControl} from '@/lib/sufi-fm-playout';
+type Status={control:BroadcastControl;publicBroadcastEnabled:false;ffmpeg:boolean;sourceConfigured:boolean;currentSlot:{title:string;startAt:string;endAt:string}|null;programmes:{id:string;title:string;startAt:string;territory:string;gapMs:number;slots:number}[]};
+const endpoint='/api/admin/sufi-fm/broadcast-control';
+const stream='/api/admin/sufi-fm/private-stream';
+export default function FMBroadcast(){
+ const [data,setData]=useState<Status|null>(null),[selected,setSelected]=useState(''),[confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[playing,setPlaying]=useState(false);
+ const player=useRef<HTMLAudioElement>(null);
+ const stopPlayer=()=>{const a=player.current;if(a){a.pause();a.removeAttribute('src');a.load();}setPlaying(false);};
+ const load=async()=>{try{const r=await fetch(endpoint,{cache:'no-store'});if(!r.ok)throw Error('Unable to read control status');const d:Status=await r.json();setData(d);if(d.control.mode==='stopped')stopPlayer();}catch(e){setMessage(e instanceof Error?e.message:'Status unavailable');setData(null);stopPlayer();}};
+ useEffect(()=>{void load();const timer=setInterval(()=>{void load()},15000);return()=>clearInterval(timer)},[]);
+ const action=async(kind:'arm'|'stop')=>{if(!data)return;setBusy(true);setMessage('');if(kind==='stop')stopPlayer();try{const r=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:kind,revision:data.control.revision,programmeId:selected,confirmPrivate:confirm})});const d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');setConfirm(false);setMessage(kind==='arm'?'Private rehearsal armed. Public broadcasting remains locked.':'Private rehearsal stopped.');await load();}catch(e){setMessage(e instanceof Error?e.message:'Request failed');await load()}finally{setBusy(false)}};
+ const play=async()=>{if(!player.current||!data?.currentSlot)return;try{player.current.src=stream;await player.current.play();setPlaying(true)}catch{setMessage('Private stream unavailable or playback blocked');stopPlayer();}};
+ const btn='rounded-lg border border-[var(--dash-border)] px-4 py-2 text-sm font-semibold disabled:opacity-40';
+ return <DashboardLayout><div className="max-w-5xl mx-auto p-4 md:p-8 space-y-5">
+ <h1 className="text-2xl font-bold">Sufi FM | Private Broadcast Control</h1><p className="text-sm">Scheduled private rehearsal only. No public broadcast endpoint. One concurrent listener per server process; sessions capped at ten minutes.</p>
+ <div className="grid gap-3 sm:grid-cols-3">{[['Station control',data?.control.mode.replaceAll('_',' ')],['Audio connection',data?(data.sourceConfigured?'Configured (not verified)':'Not configured'):null],['FFmpeg',data?(data.ffmpeg?'Available':'Unavailable'):null]].map(([label,value])=><div key={label} className="border border-[var(--dash-border)] rounded-lg p-4"><p className="text-xs">{label}</p><p className="font-bold mt-2">{value??'Unavailable'}</p></div>)}</div>
+ <section className="rounded-xl border border-[var(--dash-border)] p-4 space-y-4"><h2 className="font-bold">Private rehearsal control</h2><p className="text-sm">Public broadcasting: locked. Only worldwide-cleared audio can be rehearsed here. Unfilled airtime stops playout; no automatic fallback is inserted.</p>
+ <label className="block text-sm">Programme draft<select value={selected} onChange={e=>{setSelected(e.target.value);setConfirm(false)}} className="block w-full rounded-lg border border-[var(--dash-border)] bg-[var(--dash-bg)] p-2 mt-2"><option value="">Select a programme</option>{data?.programmes.map(p=><option key={p.id} value={p.id} disabled={p.territory!=='WORLDWIDE'}>{p.title} | {p.startAt} | {p.slots} tracks | {Math.round(p.gapMs/1000)}s gap</option>)}</select></label>
+ <label className="flex gap-2 items-start text-sm"><input type="checkbox" checked={confirm} onChange={e=>setConfirm(e.target.checked)}/>I authorize a private technical rehearsal only.</label>
+ <div className="flex flex-wrap gap-2"><button className={btn} disabled={busy||!data||!selected||!confirm||!data.ffmpeg||!data.sourceConfigured} onClick={()=>void action('arm')}>Arm private rehearsal</button><button className={btn+' !text-red-400'} disabled={busy||!data} onClick={()=>void action('stop')}>Emergency stop</button><button className={btn} onClick={()=>void load()}>Refresh</button></div>
+ <div className="rounded-lg border border-[var(--dash-border)] p-3"><p className="font-semibold">Current scheduled audio</p><p className="text-sm">{data?.currentSlot?.title||'No active slot'}</p><p className="text-xs">{data?.currentSlot?.startAt||''}</p><audio ref={player} controls={playing} preload="none" onEnded={stopPlayer} onError={()=>{if(playing){setMessage('Stream ended or source unavailable');stopPlayer()}}} className="max-w-full w-full mt-3"/><div className="flex gap-2"><button className={btn} disabled={playing||!data?.currentSlot} onClick={()=>void play()}>Listen privately</button><button className={btn} disabled={!playing} onClick={stopPlayer}>Disconnect</button></div></div>
+ </section>{message&&<p role="status" className="text-sm break-words">{message}</p>}
+ </div></DashboardLayout>;
+}

@@ -72,6 +72,7 @@ const adminNavigation = [
     links: [
       { path: '/admin/applications/writers',   label: 'Writers (Ahl-e-Qalam)',      icon: FileText },
       { path: '/admin/applications/vocalists', label: 'Vocalists (Ahl-e-Sada)',     icon: Mic },
+      { path: '/admin/applications/radio-hosts', label: 'Radio Jockeys (Ahl-e-Sada-e-Aalam)', icon: Mic },
       { path: '/admin/applications/producers', label: 'Producers (Ahl-e-Naghma)',   icon: Music },
       { path: '/admin/applications/literary',  label: 'Literary (Ahl-e-Tahreer)',  icon: BookOpen },
       { path: '/admin/applications/studio',    label: 'Studios (Karkhana-e-Sada)', icon: Building2 },
@@ -104,6 +105,9 @@ const adminNavigation = [
       { path: '/admin/release-workflow',    label: 'Release Workflow',        icon: Globe },
       { path: '/admin/cms',                 label: 'CMS Dashboard',           icon: Globe },
       { path: '/admin/cms-releases',        label: 'CMS Releases',            icon: FileText },
+        { path: '/admin/sufi-fm-programmes', label: 'Sufi FM Programme Scheduling', icon: Calendar },
+        { path: '/admin/sufi-fm-broadcast', label: 'Sufi FM Broadcast Control', icon: Activity },
+        { path: '/admin/sufi-fm-clearance', label: 'Sufi FM Licensing & Clearance', icon: ShieldCheck },
       { path: '/admin/youtube-release-candidates', label: 'YouTube Release Approvals', icon: Youtube },
       { path: '/admin/registries',          label: 'Master Registries',       icon: Settings },
       { path: '/admin/discovery-graph',     label: 'Discovery Graph',         icon: Network },
@@ -117,10 +121,12 @@ const adminNavigation = [
     links: [
       { path: '/admin/song-adoptions',        label: 'Song Adoptions',         icon: Handshake },
       { path: '/admin/youtube-analytics',    label: 'YouTube Impressions',    icon: Youtube },
+      { path: '/admin/sufiwave-analytics', label: 'SufiWave Listening Intelligence', icon: BarChart2 },
       { path: '/admin/google-ads',           label: 'Google Ads Campaigns',   icon: BarChart2 },
       { path: '/admin/partnerships',       label: 'Partnerships',            icon: Handshake },
       { path: '/admin/infrastructure',     label: 'Infrastructure Proposals', icon: Server },
       { path: '/admin/inquiries',          label: 'Inquiries & Messages',     icon: Mail },
+      { path: '/admin/premiere-alerts', label: 'Premiere Alerts', icon: Bell },
       { path: '/admin/royalties',          label: 'Royalty Management',       icon: DollarSign },
     ],
   },
@@ -274,7 +280,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const hamburgerBtnRef = useRef<HTMLButtonElement>(null);
   const drawerCloseBtnRef = useRef<HTMLButtonElement>(null);
 
-  const navigationSections = getNavigationForRole(user?.role || '');
+  const navigationSections = [...getNavigationForRole(user?.role || ''), ...(user && !ADMIN_ROLES.includes(user.role) ? [{ title: 'Sufi FM', links: [{ path: '/user/radio-host/dashboard', label: 'RJ Applications & Dashboard', icon: Mic }] }] : [])];
+  if(user && !ADMIN_ROLES.includes(user.role)) navigationSections.push({ title: 'Premiere Room', links: [{ path: '/user/premiere-alerts', label: 'My Premiere Alerts', icon: Bell }] });
   const navigationLinks = navigationSections.flatMap((section) => section.links);
 
   // Hydrate persisted desktop sidebar preference & track viewport tier without remounting children

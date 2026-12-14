@@ -706,6 +706,15 @@ tbody tr:last-child td {
   }
 }
 
+@layer base {
+  @media (max-width: 640px) {
+    button {
+      font-size: var(--text-xs);
+      padding: var(--dash-space-xs) var(--dash-space-sm);
+    }
+  }
+}
+
 @media (max-width: 640px) {
   .modal-content {
     padding: var(--dash-space-lg);
@@ -716,7 +725,6 @@ tbody tr:last-child td {
     font-size: var(--text-xl);
   }
 
-  button,
   .btn {
     font-size: var(--text-xs);
     padding: var(--dash-space-xs) var(--dash-space-sm);

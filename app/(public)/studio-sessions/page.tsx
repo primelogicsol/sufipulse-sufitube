@@ -52,7 +52,8 @@ export default function StudioSessions() {
     const schedulingPrinciples = [
         { restriction: 'Coordinated, not booked instantly', clarification: 'Sessions are coordinated through institutional review and production authorization, not instant public booking.' },
         { restriction: 'Aligned with production workflow', clarification: 'Scheduling follows the finalized production framework and contributor availability.' },
-        { restriction: 'Subject to availability and governance review', clarification: 'Registry authorization is mandatory for all network studio sessions.' }
+        { restriction: 'Subject to availability and governance review', clarification: 'Registry authorization is mandatory for all network studio sessions.' },
+        { restriction: 'Sufi FM radio sessions', clarification: 'Planned access for authorized RJs, interviews, programme recording, rehearsals and pre-broadcast checks. RJ applications and private programme assignments are handled through the contributor workspace; actual studio session access remains subject to separate authorization.' }
     ];
 
     const structuralBoundaries = [

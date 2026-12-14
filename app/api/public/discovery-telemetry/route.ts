@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
+import { recordPortalVisitor } from '@/server/services/portal-visitors';
 import { crawlerRegistry } from '@/lib/crawler-registry';
 import {
   classifyReferrerChannel,
@@ -80,7 +81,15 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const res = NextResponse.json({ ok: true, recorded: true, id: recorded.id, channel });
+    // Reuse the existing organic entrance signal, with separate long-lived browser deduplication.
+    let portalRecorded = false;
+    if (eventType === 'organic_entrance' && !request.cookies.has('sp_portal_seen') && !isReturningVisitor && ua && !/bot|crawler|spider|headless|curl|wget|python|preview/i.test(ua) && request.headers.get('sec-fetch-site') === 'same-origin' && rawPath.startsWith('/') && !rawPath.startsWith('//') && !/^\/(admin|user|partners|api|auth|login|register)(\/|$)/.test(rawPath)) {
+      try { recordPortalVisitor(sessionHash); portalRecorded = true; } catch { /* Never interrupt existing analytics. */ }
+    }
+    const res = NextResponse.json({ ok: true, recorded: true, id: recorded.id, channel, portalRecorded });
+    if (portalRecorded || (eventType === 'organic_entrance' && isReturningVisitor)) {
+      res.cookies.set('sp_portal_seen', '1', { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 60*60*24*400 });
+    }
     if (!isReturningVisitor && eventType === 'organic_entrance') {
       res.cookies.set('sp_rl_v1', '1', {
         httpOnly: true,

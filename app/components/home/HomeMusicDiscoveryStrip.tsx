@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   Search,
   Play,
+  AudioLines,
   Music,
   Compass,
   ArrowRight,
@@ -17,6 +18,7 @@ import { PageContainer } from '../layout/PageContainer';
 import { buildYouTubeThumbnailCandidates, advanceThumbnailFallback } from '@/lib/youtube-thumbnails';
 
 export interface DiscoveryReleaseItem {
+  waveAvailable?: boolean;
   id: string;
   slug: string;
   title: string;
@@ -67,7 +69,7 @@ const PILLS: PillConfig[] = [
     label: 'Classical Urdu Poetry',
     icon: '📜',
     badgeLabel: 'Urdu Kalam',
-    badgeColor: 'bg-amber-950/60 text-amber-300 border-amber-500/30',
+    badgeColor: 'bg-red-950/90 text-white border-red-500/50',
   },
   {
     id: 'qawwali',
@@ -88,7 +90,7 @@ const PILLS: PillConfig[] = [
     label: 'Flagship Releases',
     icon: '⭐',
     badgeLabel: 'Flagship Masterpiece',
-    badgeColor: 'bg-amber-400/20 text-amber-200 border-amber-400/40',
+    badgeColor: 'bg-red-900/90 text-white border-red-400/60',
   },
 ];
 
@@ -99,10 +101,9 @@ function scoreRelease(r: DiscoveryReleaseItem) {
   // Read only the first 350 characters of description to isolate the song synopsis from boilerplate acknowledgments
   const descHead = (r.description || '').slice(0, 350).toLowerCase();
   const writer = (r.writer || '').toLowerCase();
-  const vocalist = (r.vocalist || '').toLowerCase();
   const tags = (r.tags || []).join(' ').toLowerCase();
 
-  const combined = `${title} ${sub} ${descHead} ${writer} ${vocalist} ${tags}`;
+  const combined = `${title} ${sub} ${descHead} ${writer} ${tags}`;
 
   const scores: Record<CategoryPill, number> = {
     all: 1,
@@ -298,10 +299,9 @@ export function HomeMusicDiscoveryStrip({ releases }: HomeMusicDiscoveryStripPro
       result = result.filter(({ release }) => {
         const titleMatch = (release.canonicalTitle || release.title).toLowerCase().includes(q);
         const writerMatch = (release.writer || '').toLowerCase().includes(q);
-        const vocalistMatch = (release.vocalist || '').toLowerCase().includes(q);
         const tagsMatch = (release.tags || []).some((t) => t.toLowerCase().includes(q));
         const descMatch = (release.description || '').toLowerCase().includes(q);
-        return titleMatch || writerMatch || vocalistMatch || tagsMatch || descMatch;
+        return titleMatch || writerMatch || tagsMatch || descMatch;
       });
     }
 
@@ -326,26 +326,28 @@ export function HomeMusicDiscoveryStrip({ releases }: HomeMusicDiscoveryStripPro
         <div className="max-w-6xl mx-auto space-y-6">
           {/* Section Header */}
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-400 text-[11px] font-bold uppercase tracking-widest mb-2">
+            <div className="min-w-0 flex-1" style={{containerType:"inline-size"}}>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FF0000]/15 border border-red-500/40 text-red-200 text-[11px] font-bold uppercase tracking-widest mb-2">
                 <Compass className="w-3.5 h-3.5" />
-                <span>SufiPulse Instant Music Discovery</span>
+                <span>The Sound of Consciousness</span>
               </div>
-              <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-                Discover Original Sufi Music &amp; Mystical Kalam
+              <h2 className="whitespace-nowrap font-black text-white tracking-tight !text-[clamp(10px,4.2cqi,30px)]">
+                Discover Sufi Music That Speaks to the Soul
               </h2>
               <p className="text-xs sm:text-sm text-neutral-400 mt-1 max-w-2xl">
-                Explore full-length releases across Kashmiri sacred poetry, classical Urdu treatises, devotional qawwali, and contemplative soundscapes.
+                Explore original Sufi music, mystical Kalam and sacred poetry through cinematic experiences on <Link className="text-red-300 underline" href="/releases">SufiTube</Link>, immersive listening on <Link className="text-amber-300 underline" href="/sufiwave">SufiWave</Link>, exclusive first listens through <Link className="text-amber-300 underline" href="/release-premieres">SufiPulse Premieres</Link>, and the forthcoming global broadcasts of <Link className="text-blue-300 underline" href="/sufi-fm">Sufi FM</Link>.
               </p>
             </div>
 
-            <Link
-              href="/releases"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 transition-colors self-start md:self-end"
-            >
-              <span>View All 99+ Releases</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+            <div className="flex flex-wrap items-center gap-4 self-start md:self-end">
+              <Link
+                href="/releases"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400 hover:text-amber-300 transition-colors"
+              >
+                <span>View All {releases.length} Releases</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
           </div>
 
           {/* Search & Category Bar */}
@@ -378,7 +380,7 @@ export function HomeMusicDiscoveryStrip({ releases }: HomeMusicDiscoveryStripPro
             </div>
 
             {/* Cultural Taxonomy Pills with Distinct Counters */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1" style={{scrollbarColor:"#FF0000 #101827"}}>
               {PILLS.map((pill) => {
                 const isActive = selectedPill === pill.id;
                 const count = pillCounts[pill.id];
@@ -388,7 +390,7 @@ export function HomeMusicDiscoveryStrip({ releases }: HomeMusicDiscoveryStripPro
                     onClick={() => handlePillChange(pill.id)}
                     className={`whitespace-nowrap flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
                       isActive
-                        ? 'bg-amber-400 text-neutral-950 font-bold shadow-md shadow-amber-400/20'
+                        ? 'bg-[#FF0000] text-white font-bold shadow-md shadow-red-600/20'
                         : 'bg-neutral-900/80 hover:bg-neutral-800 text-neutral-300 border border-neutral-800'
                     }`}
                   >
@@ -397,7 +399,7 @@ export function HomeMusicDiscoveryStrip({ releases }: HomeMusicDiscoveryStripPro
                     <span
                       className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
                         isActive
-                          ? 'bg-neutral-950/20 text-neutral-950 font-black'
+                          ? 'bg-neutral-950/20 text-white font-black'
                           : 'bg-neutral-800 text-neutral-400'
                       }`}
                     >
@@ -438,7 +440,7 @@ export function HomeMusicDiscoveryStrip({ releases }: HomeMusicDiscoveryStripPro
               {displayedReleases.map((release) => {
                 const videoId = release.youtubeId || release.id;
                 const releaseSlug = release.slug || videoId;
-                const title = release.canonicalTitle || release.title;
+                const title = (release.canonicalTitle || release.title).replace(/\s*\|\s*Sufi\s*Pulse\s+USA\s*$/i, '').trim();
                 const thumbCandidates = buildYouTubeThumbnailCandidates(videoId, [
                   release.canonicalThumbnail,
                   release.thumbnailUrl,
@@ -467,8 +469,8 @@ export function HomeMusicDiscoveryStrip({ releases }: HomeMusicDiscoveryStripPro
                           onError={(e) => advanceThumbnailFallback(e.currentTarget, thumbCandidates)}
                         />
                         <div className="absolute inset-0 bg-black/25 group-hover:bg-black/40 transition-colors flex items-center justify-center">
-                          <div className="w-11 h-11 rounded-full bg-amber-400/90 text-neutral-950 flex items-center justify-center shadow-xl group-hover:scale-110 transition-transform">
-                            <Play className="w-5 h-5 fill-neutral-950 ml-0.5" />
+                          <div className="w-11 h-11 rounded-full bg-[#FF0000] text-white flex items-center justify-center shadow-xl group-hover:scale-110 transition-transform">
+                            <Play className="w-5 h-5 fill-white ml-0.5" />
                           </div>
                         </div>
 
@@ -495,25 +497,13 @@ export function HomeMusicDiscoveryStrip({ releases }: HomeMusicDiscoveryStripPro
                           </h3>
                         </Link>
 
-                        <div className="flex flex-col gap-0.5 text-[11px] text-neutral-400">
-                          {release.vocalist && (
-                            <div>
-                              <span className="text-neutral-500">Vocalist: </span>
-                              <span className="text-neutral-300 font-medium">{release.vocalist}</span>
-                            </div>
-                          )}
-                          {release.writer && (
+                        {release.writer && (
+                          <div className="flex flex-col gap-0.5 text-[11px] text-neutral-400">
                             <div>
                               <span className="text-neutral-500">Kalam / Poetry: </span>
                               <span className="text-neutral-300 font-medium">{release.writer}</span>
                             </div>
-                          )}
-                        </div>
-
-                        {release.description && (
-                          <p className="text-[11px] text-neutral-400 line-clamp-2 leading-relaxed pt-1">
-                            {release.description.split(/━━━━━━━━━━━━━━━━━━━━━━|◆/)[0].trim()}
-                          </p>
+                          </div>
                         )}
                       </div>
                     </div>
@@ -522,14 +512,22 @@ export function HomeMusicDiscoveryStrip({ releases }: HomeMusicDiscoveryStripPro
                     <div className="px-4 pb-4 pt-2 border-t border-neutral-800/60 flex items-center justify-between gap-2">
                       <Link
                         href={`/release-detail/${releaseSlug}`}
-                        className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-amber-400/10 hover:bg-amber-400/20 text-amber-400 border border-amber-400/30 text-xs font-bold transition-colors"
+                        className="flex-1 flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-[#FF0000]/15 hover:bg-[#CC0000] text-white border border-red-500/50 text-xs font-bold transition-colors"
                       >
-                        <Play className="w-3 h-3 fill-amber-400" />
-                        <span>Listen Now</span>
+                        <Play className="w-3 h-3 fill-white" />
+                        <span>Watch</span>
+                      </Link>
+                      <Link
+                        href={release.waveAvailable ? `/sufiwave?track=${encodeURIComponent(releaseSlug)}` : '/sufiwave'}
+                        className="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#B89958]/15 hover:bg-[#B89958] text-[#E8C77D] hover:text-[#101010] border border-[#B89958]/40 text-xs font-bold transition-colors"
+                        title={release.waveAvailable ? 'Listen on SufiWave' : 'Explore SufiWave Audio'}
+                      >
+                        <AudioLines className="w-3 h-3 shrink-0" />
+                        <span>SufiWave</span>
                       </Link>
                       <Link
                         href={`/release-detail/${releaseSlug}`}
-                        className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-medium transition-colors"
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs font-medium transition-colors"
                         title="View Lyrics & Translation"
                       >
                         <FileText className="w-3 h-3 text-neutral-400" />
@@ -553,7 +551,7 @@ export function HomeMusicDiscoveryStrip({ releases }: HomeMusicDiscoveryStripPro
                   setSelectedPill('all');
                   setVisibleCount(6);
                 }}
-                className="px-4 py-2 rounded-lg bg-amber-400 text-neutral-950 font-bold text-xs hover:bg-amber-300 transition-colors"
+                className="px-4 py-2 rounded-lg bg-[#CC0000] text-white font-bold text-xs hover:bg-red-800 transition-colors"
               >
                 Clear Search &amp; Show All
               </button>

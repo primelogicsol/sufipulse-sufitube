@@ -2428,11 +2428,11 @@ function Release() {
                               "_blank",
                             );
                           }}
-                          className="w-20 h-20 flex items-center justify-center bg-white hover:bg-white/95 rounded-full shadow-[0_0_30px_rgba(220,38,38,0.3)] transform group-hover:scale-110 transition-all"
+                          className="w-20 h-20 flex items-center justify-center bg-[#FF0000] hover:bg-[#CC0000] rounded-full shadow-[0_0_30px_rgba(220,38,38,0.3)] transform group-hover:scale-110 transition-all"
                           aria-label="Play video"
                         >
                           <Play
-                            className="w-10 h-10 text-red-600 ml-1.5"
+                            className="w-10 h-10 text-white ml-1.5"
                             fill="currentColor"
                           />
                         </button>
@@ -3016,8 +3016,8 @@ function Release() {
                             <div className="relative aspect-video bg-neutral-950">
                               <Image src={asset.thumbnailUrl || release.thumbnailUrl || '/empty-artwork.png'} alt={asset.title} fill className="object-cover group-hover:scale-105 transition duration-500" />
                               <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                                <a href={`https://www.youtube.com/watch?v=${asset.youtubeId}`} target="_blank" rel="noopener noreferrer" className="w-12 h-12 rounded-full bg-[var(--color-gold)] flex items-center justify-center hover:scale-110 transition-transform shadow-[0_0_20px_rgba(245,158,11,0.5)]">
-                                  <Play className="w-5 h-5 text-black ml-1" />
+                                <a href={`https://www.youtube.com/watch?v=${asset.youtubeId}`} target="_blank" rel="noopener noreferrer" className="w-12 h-12 rounded-full bg-[#FF0000] hover:bg-[#CC0000] flex items-center justify-center hover:scale-110 transition-transform shadow-[0_0_20px_rgba(255,0,0,0.35)]">
+                                  <Play className="w-5 h-5 text-white ml-1" />
                                 </a>
                               </div>
                             </div>
@@ -4489,7 +4489,7 @@ function Release() {
                                           );
                                         }
                                       }}
-                                      className="ml-2 p-1.5 bg-black rounded-lg border border-neutral-700 hover:border-blue-500 hover:text-blue-400 text-neutral-400 transition-colors shadow-inner"
+                                      className="ml-2 p-1.5 bg-[#FF0000] rounded-lg border border-red-500 hover:bg-[#CC0000] text-white transition-colors shadow-inner"
                                       title="Play from start time"
                                     >
                                       <Play className="w-4 h-4 pl-0.5" />

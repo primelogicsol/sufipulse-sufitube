@@ -38,6 +38,11 @@ export default function PlatformDistributionOperations() {
             title: 'Delivery Synchronization & Verification',
             icon: CheckCircle2,
             description: 'Verifying successful ingestion and aligning external platform states with internal canonical records.'
+        },
+        {
+            title: 'Sufi FM Radio Distribution',
+            icon: ListMusic,
+            description: 'Planned continuous radio distribution using approved canonical audio, programme scheduling, broadcast rights controls, stream monitoring and delivery verification. Public transmission remains subject to separate authorization.'
         }
     ];
 
@@ -75,7 +80,7 @@ export default function PlatformDistributionOperations() {
                             </h1>
 
                             <p className="text-base sm:text-lg md:text-xl text-[var(--color-text-secondary)] leading-[var(--leading-relaxed)] font-light max-w-3xl mx-auto mb-10 drop-shadow">
-                                Managing the complex interface between the canonical studio release and global distribution platforms, specifically YouTube and official channels.
+                                Managing the complex interface between the canonical studio release and global distribution platforms, including SufiTube, SufiWave, authorized external channels and the planned Sufi FM radio service.
                             </p>
                         </div>
                     </PageContainer>
@@ -103,7 +108,7 @@ export default function PlatformDistributionOperations() {
                                 <div className="text-amber-400">→</div>
                                 <div className="flex-1 bg-black/40 p-6 rounded-xl border border-white/5">
                                     <h3 className="text-amber-400 font-bold uppercase tracking-widest text-sm mb-2">Endpoint</h3>
-                                    <p className="text-neutral-400 text-xs">YouTube &<br/>Authorized Channels</p>
+                                    <p className="text-neutral-400 text-xs">SufiTube, SufiWave &<br/>Authorized Channels (Sufi FM planned)</p>
                                 </div>
                             </div>
                             <p className="text-neutral-500 text-xs mt-6 text-center uppercase tracking-widest">

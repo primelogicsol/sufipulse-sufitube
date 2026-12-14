@@ -23,7 +23,7 @@ export default function StudioOperations() {
         {
             title: 'Lyrics, Translation & Caption Operations',
             icon: FileDigit,
-            description: 'Managing multilingual accessibility, SRT/VTT/ASS asset creation, and strict translational accuracy.'
+            description: 'Managing multilingual accessibility, SRT/VTT/ASS asset creation, and strict translational accuracy, with planned extension to multilingual radio scripts and programme metadata.'
         },
         {
             title: 'Media Asset & Version Control',
@@ -44,6 +44,11 @@ export default function StudioOperations() {
             title: 'Analytics & Delivery Assurance',
             icon: Activity,
             description: 'Tracking synchronization states, platform ingestion success, and post-release performance.'
+        },
+        {
+            title: 'Sufi FM Broadcast Operations',
+            icon: Activity,
+            description: 'Planned programme scheduling, authorized playlist rotation, automation, stream monitoring and recovery. Broadcast eligibility, territorial music rights and final authorization remain distinct from ordinary release approval.'
         }
     ];
 
@@ -133,7 +138,8 @@ export default function StudioOperations() {
                                     'Credits & Metadata',
                                     'Release Status & Media Versions',
                                     'YouTube Video ID & Public Identity',
-                                    'Publication & Delivery Status'
+                                    'Publication & Delivery Status',
+                                    'Sufi FM Eligibility & Broadcast Rights (Planned)'
                                 ].map((item, idx) => (
                                     <div key={idx} className="flex items-center gap-3">
                                         <div className="w-1.5 h-1.5 rounded-full bg-amber-400" />

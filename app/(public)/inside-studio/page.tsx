@@ -292,6 +292,7 @@ export default function InsideStudio() {
                             subtitle="State-of-the-art recording and production equipment ensuring the highest quality capture and reproduction of sacred performances"
                         />
 
+                        <div className="mb-8"><StudioLinkCard icon={Radio} title="Sufi FM Radio Studio Infrastructure" subtitle="Broadcast configuration requirements" description="The planned FM configuration reuses the existing recording and monitoring framework. Required capabilities include RJ microphones, mixing and headphone monitoring, remote guest audio, programme playout, broadcast control and backup audio. Equipment availability and operational readiness must be verified before launch." href="/sufi-fm#broadcast-readiness" /></div>
                         <StudioCardGrid cols={3}>
                             {professionalEquipment.map((section, idx) => (
                                 <StudioLinkCard 

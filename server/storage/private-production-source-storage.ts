@@ -3,6 +3,8 @@ import 'server-only';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import type { RadioRightsRecord } from '@/lib/sufi-fm-rights';
+import type { SufiWaveDistributionDraft } from '@/lib/sufiwave-distribution';
 import { DATA_DIR } from '@/lib/server-data-dir';
 import type { NormalizedPrivateAudioAlignment } from '@/server/integrations/private-audio-alignment';
 import type { PrivateAudioAssemblyDefinition } from '@/server/integrations/private-audio-assembly';
@@ -44,12 +46,17 @@ export type PrivateProductionSourceRecord = {
   assemblyHistory?: PrivateAudioAssemblyDefinition[];
   rollbackSnapshot?: SubtitleRollbackSnapshot;
   publicAudioPreviewEnabled?: boolean;
+  // Independent audio publication; never inferred from a video or temporary preview.
+  sufiwavePublication?: { enabled: boolean; publicStreamingAuthorized: boolean; sourceAssetId: string; publishedAt: string; shareEnabled?: boolean; downloadEnabled?: boolean; downloadDistributionAuthorized?: boolean };
   publicAudioPreviewUpdatedAt?: string;
 };
 
 type PrivateProductionSourceFile = {
   version: 2;
   releases: Record<string, PrivateProductionSourceRecord>;
+  radioRights?: Record<string, RadioRightsRecord>;
+  radioRightsHistory?: Record<string, RadioRightsRecord[]>;
+  sufiwaveDistributionDrafts?: Record<string,SufiWaveDistributionDraft>;
 };
 
 type LegacyPrivateProductionSourceFile = {
@@ -96,20 +103,23 @@ const migrateLegacyStore = (legacy: LegacyPrivateProductionSourceFile): PrivateP
   ),
 });
 
-const load = (): PrivateProductionSourceFile => {
+const load = (strict = false): PrivateProductionSourceFile => {
   try {
     if (!fs.existsSync(DATA_FILE)) return emptyStore();
     const parsed = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8') || '{}');
-    if (!parsed || typeof parsed.releases !== 'object') return emptyStore();
+    if (!parsed || !parsed.releases || typeof parsed.releases !== 'object' || Array.isArray(parsed.releases)) throw new Error('Invalid private registry');
 
     if (parsed.version === 1) {
       return migrateLegacyStore(parsed as LegacyPrivateProductionSourceFile);
     }
-    if (parsed.version !== 2) return emptyStore();
+    if (parsed.version !== 2) throw new Error('Unsupported private registry version');
 
     const store = parsed as PrivateProductionSourceFile;
     return {
       version: 2,
+      radioRights: store.radioRights || {},
+      radioRightsHistory: store.radioRightsHistory || {},
+      sufiwaveDistributionDrafts: store.sufiwaveDistributionDrafts || {},
       releases: Object.fromEntries(
         Object.entries(store.releases || {}).map(([releaseId, record]) => [
           releaseId,
@@ -119,6 +129,7 @@ const load = (): PrivateProductionSourceFile => {
     };
   } catch (error) {
     console.error('[PRIVATE-PRODUCTION] Failed to load private source store:', error);
+    if (strict) throw error;
     return emptyStore();
   }
 };
@@ -136,6 +147,29 @@ const persist = (store: PrivateProductionSourceFile) => {
 };
 
 export const privateProductionSourceStorage = {
+  listSufiWaveDrafts():SufiWaveDistributionDraft[]{return Object.values(load(true).sufiwaveDistributionDrafts||{});},
+  getSufiWaveDraft(releaseId:string):SufiWaveDistributionDraft|null{
+    return load(true).sufiwaveDistributionDrafts?.[releaseId]||null;
+  },
+  saveSufiWaveDraft(releaseId:string,record:SufiWaveDistributionDraft,expectedRevision:number):SufiWaveDistributionDraft|null{
+    const store=load(true),current=store.sufiwaveDistributionDrafts?.[releaseId];
+    if((current?.revision||0)!==expectedRevision||record.revision!==expectedRevision+1||record.releaseId!==releaseId)return null;
+    store.sufiwaveDistributionDrafts={...store.sufiwaveDistributionDrafts,[releaseId]:record};
+    persist(store);return record;
+  },
+
+  getRadioRights(releaseId: string): RadioRightsRecord | null {
+    return load(true).radioRights?.[releaseId] || null;
+  },
+  setRadioRights(releaseId: string, record: RadioRightsRecord, expectedRevision: number): RadioRightsRecord | null {
+    const store = load(true);
+    const current = store.radioRights?.[releaseId];
+    if ((current?.revision || 0) !== expectedRevision) return null;
+    store.radioRights = { ...store.radioRights, [releaseId]: record };
+    if (current) store.radioRightsHistory = { ...store.radioRightsHistory, [releaseId]: [...(store.radioRightsHistory?.[releaseId] || []), current] };
+    persist(store);
+    return record;
+  },
   listAll(): PrivateProductionSourceRecord[] {
     const store = load();
     return Object.values(store.releases);
@@ -164,7 +198,7 @@ export const privateProductionSourceStorage = {
   },
 
   save(record: PrivateProductionSourceRecord): PrivateProductionSourceRecord {
-    const store = load();
+    const store = load(true);
     const existing = store.releases[record.releaseId];
     const now = new Date().toISOString();
     const primaryAsset: PrivateProductionSourceAsset = {
@@ -194,7 +228,7 @@ export const privateProductionSourceStorage = {
   },
 
   upsertSource(releaseId: string, source: PrivateProductionSourceAsset): PrivateProductionSourceRecord | null {
-    const store = load();
+    const store = load(true);
     const existing = store.releases[releaseId];
     if (!existing) return null;
 
@@ -225,7 +259,7 @@ export const privateProductionSourceStorage = {
   },
 
   setAssembly(releaseId: string, assembly: PrivateAudioAssemblyDefinition): PrivateProductionSourceRecord | null {
-    const store = load();
+    const store = load(true);
     const existing = store.releases[releaseId];
     if (!existing) return null;
 
@@ -260,7 +294,7 @@ export const privateProductionSourceStorage = {
   },
 
   setRollbackSnapshot(releaseId: string, rollbackSnapshot: SubtitleRollbackSnapshot): PrivateProductionSourceRecord | null {
-    const store = load();
+    const store = load(true);
     const existing = store.releases[releaseId];
     if (!existing) return null;
 
@@ -275,7 +309,7 @@ export const privateProductionSourceStorage = {
   },
 
   setPublicAudioPreviewEnabled(releaseId: string, enabled: boolean): PrivateProductionSourceRecord | null {
-    const store = load();
+    const store = load(true);
     const existing = store.releases[releaseId];
     if (!existing) return null;
 
@@ -292,7 +326,7 @@ export const privateProductionSourceStorage = {
   },
 
   delete(releaseId: string): boolean {
-    const store = load();
+    const store = load(true);
     if (!store.releases[releaseId]) return false;
     delete store.releases[releaseId];
     persist(store);

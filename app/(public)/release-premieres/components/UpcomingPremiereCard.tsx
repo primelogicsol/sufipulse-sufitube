@@ -73,7 +73,7 @@ export function UpcomingPremiereCard({ release }: { release: any }) {
                 e.preventDefault();
                 setShowShare(true);
               }}
-              className="text-neutral-500 hover:text-white transition-colors"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center text-neutral-500 hover:text-white transition-colors rounded-md focus-visible:ring-2 focus-visible:ring-white"
               aria-label="Share"
             >
               <Share2 className="w-4 h-4" />
@@ -88,7 +88,7 @@ export function UpcomingPremiereCard({ release }: { release: any }) {
           )}
 
           <div className="mt-auto">
-            <span className="text-xs font-semibold text-[var(--color-gold)]/80 group-hover:text-[var(--color-gold)] transition-colors">
+            <span className={`text-xs font-semibold transition-colors ${isReleased ? "!text-[#FF6464] group-hover:!text-[#FF8080]" : "text-[var(--color-gold)]/80 group-hover:text-[var(--color-gold)]"}`}>
               {isReleased ? 'WATCH OFFICIAL RELEASE' : 'VIEW DETAILS'} &rarr;
             </span>
           </div>

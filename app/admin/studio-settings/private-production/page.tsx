@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from 'react';
+import SunoRenewableConnection from './SunoRenewableConnection';
 import { useAuth } from '../../../contexts/AuthContext';
 import DashboardLayout from '../../../components/layout/DashboardLayout';
 
@@ -149,6 +150,7 @@ export default function PrivateProductionConnectionSettings() {
           <h1 className="text-2xl font-bold">Private Production</h1>
           <p className="mt-2 text-sm text-white/70">Paste each Suno song link in its release draft. SufiPulse can use your Chrome Suno sign-in or a saved audio provider.</p>
         </header>
+        <SunoRenewableConnection/>
         <section className="space-y-4 rounded-xl border border-white/10 bg-[#111] p-5">
           <h2 className="font-semibold">Suno link import</h2>
           <p role="status" className="text-sm text-white/80">

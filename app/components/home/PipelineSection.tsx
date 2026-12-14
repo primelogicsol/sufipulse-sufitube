@@ -4,24 +4,24 @@ import { PageContainer } from '../layout/PageContainer';
 
 export function PipelineSection() {
   const steps = [
-    { 
-      step: '01', 
-      title: 'Submission & Review', 
-      desc: 'Writers submit kalam through formal application system for committee review.',
-      meta: 'Review Period: 14-21 days'
+    {
+      step: '01',
+      title: 'Intake & Editorial Review',
+      desc: 'Writers, literary contributors, and prospective Radio Jockeys submit original work and credentials for Majlis-e-Nazr committee review.',
+      meta: 'Review Period: 14–21 days',
     },
-    { 
-      step: '02', 
-      title: 'Production', 
-      desc: 'Approved content assigned to vocalists and producers under oversight protocols.',
-      meta: 'Phase: 4-8 weeks'
+    {
+      step: '02',
+      title: 'Studio & Programme Production',
+      desc: 'Approved kalam is paired with accredited vocalists, producers, and engineers at SufiPulse Studio USA for audiovisual, audio, and radio mastering.',
+      meta: 'Phase: 4–8 weeks',
     },
-    { 
-      step: '03', 
-      title: 'Registry Lock', 
-      desc: 'Final approval from governance body before public distribution across platforms.',
-      meta: 'Reporting: Quarterly'
-    }
+    {
+      step: '03',
+      title: 'Registry Lock & Platform Release',
+      desc: 'Diwan-e-Amanat locks authorship and rights before Premieres and active release across SufiTube and SufiWave, with separate broadcast clearance for forthcoming Sufi FM.',
+      meta: 'Reporting: Quarterly',
+    },
   ];
 
   return (
@@ -33,10 +33,10 @@ export function PipelineSection() {
               Institutional Workflow
             </div>
             <h2 className="text-[var(--text-section)] font-bold text-[var(--color-text-primary)] mb-4 leading-[1.2]">
-              SufiPulse / SufiTube Production Pipeline
+              SufiPulse Multi-Platform Production Pipeline
             </h2>
             <p className="text-[var(--text-base)] md:text-[var(--text-lg)] text-[var(--color-text-secondary)] max-w-3xl md:mx-auto leading-[var(--leading-relaxed)]">
-              A standardized, multi-stage approval process governs all content from initial submission through public release.
+              A standardized governance workflow guides every work from creative submission through studio production, Premiere Room previews, active publication on SufiTube and SufiWave, and future Sufi FM broadcast clearance.
             </p>
           </div>
 

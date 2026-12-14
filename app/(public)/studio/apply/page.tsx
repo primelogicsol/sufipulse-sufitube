@@ -46,10 +46,10 @@ function StudioApplyContent() {
   }
 
   return (
-    <div className="w-full">
-      <div className="max-w-4xl mx-auto text-center mb-16">
-        <Badge variant="gold" className="mb-6 px-4 py-1.5 text-[10px] font-black tracking-[0.3em]">Karkhana-e-Sada Intake</Badge>
-        <h1 className="text-4xl md:text-6xl font-bold text-white mb-4 tracking-tighter">
+    <div className="w-full min-w-0">
+      <div className="max-w-4xl mx-auto text-center mb-12 sm:mb-16">
+        <Badge variant="gold" className="mb-6 px-4 py-1.5 text-[10px] font-black tracking-[0.2em] sm:tracking-[0.3em]">Karkhana-e-Sada Intake</Badge>
+        <h1 className="!text-[1.6rem] sm:!text-4xl md:!text-6xl font-bold text-white mb-4 tracking-tight leading-tight">
           Studio Network Pathway
         </h1>
         <p className="text-neutral-500 text-sm md:text-base max-w-2xl mx-auto leading-relaxed">
@@ -89,7 +89,7 @@ export default function StudioApply() {
                 <p className="text-[9px] text-neutral-600 uppercase tracking-widest mt-1">Technical alignment is mandatory for all network studios</p>
               </div>
             </div>
-            <Link href="/governance" className="text-[10px] font-black text-amber-400 hover:text-white transition-colors uppercase tracking-[0.2em] border-b border-amber-400/20 pb-1">
+            <Link href="/governance" className="inline-flex min-h-11 items-center text-[10px] font-black text-amber-400 hover:text-white transition-colors uppercase tracking-[0.2em] border-b border-amber-400/20 pb-1">
               View Governance Framework →
             </Link>
           </div>

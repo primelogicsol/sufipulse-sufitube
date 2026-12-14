@@ -183,7 +183,7 @@ export default async function UniversalEntityPage({ params }: Props) {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
           {/* LEFT: KNOWLEDGE & GRAPH */}
-          <div className="lg:col-span-2 space-y-12">
+          <div className="min-w-0 lg:col-span-2 space-y-12">
             <section className="prose prose-invert prose-emerald max-w-none">
               <h2 className="text-2xl font-bold text-white border-b border-slate-800 pb-4 mb-6 flex items-center">
                 <Compass className="w-6 h-6 mr-3 text-emerald-500" /> Historical & Spiritual Context
@@ -262,7 +262,7 @@ export default async function UniversalEntityPage({ params }: Props) {
           </div>
 
           {/* RIGHT: VERIFIED GRAPH STATS & FULL-SONG CONVERSION PATHWAY */}
-          <div className="space-y-6">
+          <div className="min-w-0 space-y-6">
             <div className="bg-slate-900/60 border border-slate-800 rounded-2xl p-6">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">

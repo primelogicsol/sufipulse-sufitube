@@ -1,8 +1,12 @@
 import { GlobalConsumptionSection } from '@/app/components/releases/VerifiedConsumption';
 import type { Metadata } from 'next';
+import { loadCatalogue } from '@/server/home-wave';
+import { getPremieres, buildPublicPremiereGallery, getPublicRadioPremieres } from '@/server/public-premieres';
+import { ListeningRoom } from './components/home/ListeningRoom';
+import { RadioFeature } from './components/home/RadioFeature';
 import { Layout } from './components/layout/Layout';
 import { literaryArticles } from './data/literary-articles';
-import { getBestReleaseDate, resolveFlagshipRelease, resolvePremiereReleases, resolveRegistryHighlights, resolveRecentRegistryEntries, isPremiereRoomRelease } from '@/lib/release-utils';
+import { getBestReleaseDate, resolveFlagshipRelease, resolveRegistryHighlights, resolveRecentRegistryEntries } from '@/lib/release-utils';
 import { cmsServerStorage } from '@/lib/cms-storage-server';
 import { entityGetAll, resolveContributorPublicName } from '@/lib/entity-storage-server';
 
@@ -17,6 +21,7 @@ import { NetworkSection } from './components/home/NetworkSection';
 import { KnowledgeSection } from './components/home/KnowledgeSection';
 import { FlagshipSpotlight } from './components/releases/FlagshipSpotlight';
 import { PremiereRoomHomeSection } from './components/home/PremiereRoomHomeSection';
+import { PlatformDiscovery } from './components/home/PlatformDiscovery';
 import { HomeMusicDiscoveryStrip } from './components/home/HomeMusicDiscoveryStrip';
 import { HomeGlobalReachSection } from './components/home/HomeGlobalReachSection';
 import { globalReachGrowthEngine } from '@/lib/global-reach-growth-engine';
@@ -47,6 +52,14 @@ function slimText(value: unknown, maxChars = 240): string {
   if (typeof value !== 'string' || !value) return '';
   const clean = value.replace(/\s+/g, ' ').trim();
   return clean.length > maxChars ? `${clean.slice(0, maxChars).trimEnd()}…` : clean;
+}
+
+function homeDisplayTitle(value: unknown): string {
+  if (typeof value !== 'string' || !value) return '';
+  return value.replace(
+    /\bPANI GAWAH HAI\s*\|\s*KASHMIR WATER BEARS WITNESS(?:\s*\|\s*Sufi\s*Pulse\s+USA)?/i,
+    'PANI GAWAH HAI'
+  );
 }
 
 export const metadata: Metadata = {
@@ -177,8 +190,8 @@ export default async function Home() {
   const flagshipRelease = rawFlagship ? {
     id: rawFlagship.id,
     slug: rawFlagship.slug || rawFlagship.youtubeId || rawFlagship.id,
-    title: rawFlagship.title,
-    canonicalTitle: rawFlagship.canonicalTitle || rawFlagship.title,
+    title: homeDisplayTitle(rawFlagship.title),
+    canonicalTitle: homeDisplayTitle(rawFlagship.canonicalTitle || rawFlagship.title),
     youtubeId: rawFlagship.youtubeId || rawFlagship.youtube_video_id || rawFlagship.videoId || '',
     canonicalThumbnail: rawFlagship.canonicalThumbnail,
     thumbnailUrl: rawFlagship.thumbnailUrl || rawFlagship.thumbnail,
@@ -189,56 +202,9 @@ export default async function Home() {
     format: rawFlagship.format,
     description: slimText(rawFlagship.description, 260),
     writer: resolveContributorPublicName(rawFlagship.writer, rawFlagship.writer),
-    vocalist: resolveContributorPublicName(rawFlagship.vocalist, rawFlagship.vocalist),
     viewCount: finalViewCount
   } : null;
 
-  const premiereReleases = resolvePremiereReleases(safeRawReleases).map((p: any) => ({
-    id: p.id,
-    slug: p.slug,
-    title: p.title,
-    canonicalTitle: p.canonicalTitle || p.title,
-    youtubeId: p.youtubeId || '',
-    youtubeUrl: p.youtubeUrl || '',
-    premiereOrder: p.premiereOrder,
-    premiereStatus: p.premiereStatus,
-    releaseLifecycle: p.releaseLifecycle,
-    premiereVisibility: p.premiereVisibility,
-    premiereDateTba: p.premiereDateTba,
-    premiereDate: p.premiereDate,
-    officialReleaseAt: p.officialReleaseAt,
-    premiereThumbnail: p.premiereThumbnail,
-    premiereMobileThumbnail: p.premiereMobileThumbnail,
-    canonicalThumbnail: p.canonicalThumbnail,
-    thumbnailUrl: p.thumbnailUrl,
-    premiereDescription: slimText(p.premiereDescription || p.description, 320),
-    description: slimText(p.description, 260),
-    premiereCtaLabel: p.premiereCtaLabel,
-    notifyEnabled: p.notifyEnabled,
-    premiumTeaserAvailable: p.premiumTeaserAvailable,
-    preReleaseAssets: Array.isArray(p.preReleaseAssets) ? p.preReleaseAssets : undefined,
-    studioProduction: p.studioProduction?.videoMasterPath ? { videoMasterPath: true } : undefined,
-    commentaryAvailable: p.commentaryAvailable,
-    commentary: Boolean(
-      p.commentary ||
-      p.editorial_note ||
-      p.editorialNote ||
-      (Array.isArray(p.publicCommentary) && p.publicCommentary.some((c: any) => c.isPublished !== false && typeof c.content === 'string' && c.content.trim().length > 0))
-    ) ? 'available' : '',
-    lyricsTranslationsAvailable: p.lyricsTranslationsAvailable,
-    canonicalLyrics: (
-      (p.lyrics && Object.keys(p.lyrics).length > 0) ||
-      (p.lyricsStructures && p.lyricsStructures.length > 0) ||
-      (p.canonicalLyrics && typeof p.canonicalLyrics.text === 'string' && p.canonicalLyrics.text.trim().length > 0)
-    ) ? { text: 'available' } : undefined,
-    creditsNotesAvailable: p.creditsNotesAvailable,
-    credits: Boolean(
-      p.credits ||
-      (p.publicCredits && Object.values(p.publicCredits).some((sec: any) => sec && typeof sec === 'object' && Object.values(sec).some((val) => typeof val === 'string' && val.trim().length > 0)))
-    ) ? 'available' : '',
-    writer: typeof p.writer === 'string' ? resolveContributorPublicName(p.writer, p.writer) : (p.writer?.name || p.writer?.public_name || ''),
-    vocalist: typeof p.vocalist === 'string' ? resolveContributorPublicName(p.vocalist, p.vocalist) : (p.vocalist?.name || p.vocalist?.public_name || ''),
-  }));
   const registryHighlights = resolveRegistryHighlights(safeRawReleases, 5);
   const recentRegistryEntries = resolveRecentRegistryEntries(safeRawReleases, 8);
 
@@ -257,7 +223,7 @@ export default async function Home() {
     return {
       id: r.id || videoId,
       type: 'music' as const,
-      title: r.title,
+      title: homeDisplayTitle(r.title),
       slug: r.slug || videoId,
       published_at: getBestReleaseDate(r),
       description: slimText(r.description, 220),
@@ -269,17 +235,41 @@ export default async function Home() {
   const featuredReleases = registryHighlights.map(toPublication);
   const recentReleases = recentRegistryEntries.map(toPublication);
 
+  const [catalogue, premiereResult, radioPremieres] = await Promise.all([
+    loadCatalogue().catch(() => null),
+    getPremieres().catch(() => null),
+    getPublicRadioPremieres(),
+  ]);
+  const premiereGallery = buildPublicPremiereGallery(premiereResult, catalogue, radioPremieres);
+  const waveTracks = (catalogue || []).sort((a,b)=>Date.parse(b.published)-Date.parse(a.published)).slice(0,6)
+    .map(({slug,title,duration})=>({slug,title:homeDisplayTitle(title),duration}));
+  const featured: Record<string,string> = {};
+  const publicCredits = new Set(discoveryCredits());
+  function discoveryCredits() {
+    return safeRawReleases.flatMap((r:any)=>[r.writer,r.producer])
+      .map((v:any)=>typeof v==='string'?resolveContributorPublicName(v,v):v?.public_name)
+      .filter((name:any)=>typeof name==='string' && name.length>1);
+  }
+  for (const [href,entity,role] of [['/writers','writers','writer'],['/producers','producers','producer'],['/radio-hosts','radio_hosts','radio_host']]) {
+    const profile = entityGetAll<{id:string;public_name?:string;profile_status?:string;contributor_status?:string;visibility?:string}>(entity)
+      .find(p=>p.profile_status==='approved_as_'+role && p.contributor_status==='ACTIVE' && !!p.public_name &&
+        (p.visibility==='public' || (!p.visibility && publicCredits.has(p.public_name))));
+    if (profile?.public_name) featured[href]=profile.public_name;
+  }
+  const author = featuredArticles.find(a=>a.author_name && a.author_name!=='Ahl-e-Tahreer Archive');
+  if (author) featured['/literary-contributors']=author.author_name;
+
   const discoveryReleases = safeRawReleases.map((r: any) => ({
+    waveAvailable: waveTracks.some(track=>track.slug===r.slug),
     id: r.id,
     slug: r.slug || r.youtubeId || r.id,
-    title: r.title,
-    canonicalTitle: r.canonicalTitle || r.title,
+    title: homeDisplayTitle(r.title),
+    canonicalTitle: homeDisplayTitle(r.canonicalTitle || r.title),
     youtubeId: r.youtubeId || r.youtube_video_id || r.videoId || '',
     thumbnailUrl: r.thumbnailUrl || r.thumbnail,
     canonicalThumbnail: r.canonicalThumbnail,
     durationFormatted: r.durationFormatted,
     writer: typeof r.writer === 'string' ? resolveContributorPublicName(r.writer, r.writer) : (r.writer?.name || r.writer?.public_name || ''),
-    vocalist: typeof r.vocalist === 'string' ? resolveContributorPublicName(r.vocalist, r.vocalist) : (r.vocalist?.name || r.vocalist?.public_name || ''),
     tags: Array.isArray(r.tags) ? r.tags : [],
     themes: Array.isArray(r.themes) ? r.themes : [],
     description: slimText(r.description, 180),
@@ -289,11 +279,15 @@ export default async function Home() {
     <Layout>
       <HeroSection kpiStats={kpiStats} />
       
+      <PlatformDiscovery />
       <HomeMusicDiscoveryStrip releases={discoveryReleases} />
 
-      <FlagshipSpotlight featuredRelease={flagshipRelease} />
+      <FlagshipSpotlight homeRed hideVocalist featuredRelease={flagshipRelease} />
 
-      <PremiereRoomHomeSection premieres={premiereReleases} />
+      <ListeningRoom tracks={waveTracks} failed={catalogue===null} />
+      <PremiereRoomHomeSection gallery={premiereGallery} />
+      <RadioFeature />
+      <NetworkSection featured={featured} />
       
       <RegistrySection 
         featuredReleases={featuredReleases} 
@@ -316,8 +310,6 @@ export default async function Home() {
         featuredArticles={featuredArticles as any} 
         loading={false} 
       />
-      
-      <NetworkSection />
     </Layout>
   );
 }

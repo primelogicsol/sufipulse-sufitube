@@ -47,7 +47,8 @@ export default function ReleaseProtocol() {
         { title: 'Editorial Gate', desc: 'No release occurs without formal theological and thematic approval.' },
         { title: 'Production Gate', desc: 'No release occurs without traversing the structured production workflow.' },
         { title: 'Registry Gate', desc: 'No release occurs without immutable confirmation of all registry data.' },
-        { title: 'Economic Gate', desc: 'No release occurs without documented and agreed royalty allocation.' }
+        { title: 'Economic Gate', desc: 'No release occurs without documented and agreed royalty allocation.' },
+        { title: 'Sufi FM Broadcast Gate', desc: 'Ordinary release approval does not authorize radio transmission. Sufi FM requires applicable music rights, territorial permissions, programme clearance, technical readiness and separate documented launch authorization.' }
     ];
 
     const irreversibilityPrinciples = [

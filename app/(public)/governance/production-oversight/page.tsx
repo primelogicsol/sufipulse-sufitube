@@ -19,12 +19,12 @@ export default function ProductionOversight() {
         {
             icon: Settings,
             title: 'Workflow Sequencing',
-            description: 'Maintaining strict adherence to the documented studio and production sequence.'
+            description: 'Maintaining strict adherence to the documented studio and production sequence, including planned Sufi FM presenter assignment, programme preparation and rehearsal.'
         },
         {
             icon: ShieldCheck,
             title: 'Technical Standards',
-            description: 'Consistent application of high-fidelity audio standards across the global network.'
+            description: 'Consistent application of high-fidelity audio standards across the global network. Sufi FM requires documented broadcast audio, stream continuity and recovery tests before transmission.'
         },
         {
             icon: Database,

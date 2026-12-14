@@ -5,7 +5,7 @@ import { FlagshipSpotlight } from '@/app/components/releases/FlagshipSpotlight';
 import { Section } from '../../components/layout/Section';
 import { PrimaryButton } from '../../components/primitives/PrimaryButton';
 import { 
-    Music, Filter, Search, Play, Calendar, Eye, Youtube, Clock, ChevronLeft, 
+    Music, Filter, Search, Play, Calendar, CalendarDays, AudioLines, Film, Clapperboard, BookOpen, CirclePlay, Globe, Eye, Youtube, Clock, ChevronLeft, 
     ChevronRight, RefreshCw, X, CheckCircle, AlertTriangle, Info, ExternalLink,
     Sparkles, Shield, Radio, ArrowRight, Mic, Feather, Disc3, Layers
 } from 'lucide-react';
@@ -19,6 +19,16 @@ import GlobalReachStrip from '@/app/components/releases/GlobalReachStrip';
 import { getBestReleaseDate, sortReleases, cleanDisplayTitle, getCanonicalTitle, getYoutubeTitle } from '@/lib/release-utils';
 import { canAccessAdmin } from '@/app/lib/role-access';
 import { StudioGovernancePanel } from '../../components/studio/StudioLayoutComponents';
+import { CountUp } from '../../components/ui/CountUp';
+import { PlatformCalligraphicSignature, PlatformHeartbeatStyles } from '../../components/ui/PlatformCalligraphicSignature';
+import { HeroContributorInvite } from '../../components/home/HeroContributorInvite';
+
+export interface SufiTubeHeroStats {
+    publishedVideos: number;
+    languagesFeatured: number;
+    contributingArtists: number;
+    countriesReached: number;
+}
 
 type FilterType = 'all' | 'native_governed' | 'legacy_registry';
 type FormatFilter = 'all' | 'video' | 'audio' | 'short' | 'live' | 'playlist';
@@ -363,7 +373,13 @@ function formatReleaseMonthYear(dateStr?: string): string {
     return match[1];
 }
 
-export default function Releases({ initialReleases }: { initialReleases?: InitialRelease[] }) {
+export default function Releases({
+    initialReleases,
+    heroStats,
+}: {
+    initialReleases?: InitialRelease[];
+    heroStats?: SufiTubeHeroStats;
+}) {
     const { user } = useAuth();
     const {report: consumption} = useVerifiedConsumption();
     const router = useRouter();
@@ -648,73 +664,202 @@ export default function Releases({ initialReleases }: { initialReleases?: Initia
         }
     ];
 
+    const stats: SufiTubeHeroStats = {
+        publishedVideos: heroStats?.publishedVideos ?? (initialReleases?.length || 98),
+        languagesFeatured: heroStats?.languagesFeatured ?? 8,
+        contributingArtists: heroStats?.contributingArtists ?? 25,
+        countriesReached: heroStats?.countriesReached ?? 56,
+    };
+
+    const latestWatchHref = useMemo(() => {
+        const source = initialReleases && initialReleases.length > 0 ? initialReleases : releases;
+        if (!source || source.length === 0) return '#browse-releases';
+        const sortedByDate = [...source].sort(
+            (a, b) => (Date.parse(b.publishedDate || '') || 0) - (Date.parse(a.publishedDate || '') || 0)
+        );
+        const latest = sortedByDate[0];
+        const slug = latest?.slug || latest?.youtubeId || latest?.id;
+        return slug ? `/release-detail/${slug}` : '#browse-releases';
+    }, [initialReleases, releases]);
+
     return (
         <>
-            {/* ── 01. Dedicated ReleaseArchiveHero with banner28.png ── */}
+            {/* ── 01. SufiTube Cinematic Hero with banner28.png ── */}
             <section className="relative w-full min-h-[85vh] md:min-h-[90vh] flex flex-col justify-center overflow-hidden bg-[var(--color-midnight)] pb-16 md:pb-24 border-b border-[var(--color-border)] hero-bleed">
-                {/* Cinematic Background Banner */}
-                <div className="absolute inset-0 z-0 pointer-events-none">
+                <PlatformHeartbeatStyles glowRgb="255, 0, 0" />
+                {/* Cinematic Background Banner — matched to SufiWave visibility & depth */}
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
                     <Image
                         src="/banner28.png"
                         alt="SufiPulse Master Release Room and Completed Audio Catalogue"
                         fill
                         priority
+                        sizes="100vw"
                         quality={95}
                         className="object-cover object-center scale-105 transform motion-safe:animate-fade-in"
                     />
-                    {/* Layered brand gradient overlays */}
-                    <div className="absolute inset-0 bg-gradient-to-b from-[var(--color-midnight)]/90 via-[var(--color-midnight)]/75 to-[var(--color-midnight)]" />
-                    <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-transparent via-[var(--color-midnight)]/70 to-[var(--color-midnight)]" />
+                    {/* Primary vertical studio gradient aligned with SufiWave */}
+                    <div
+                        className="absolute inset-0"
+                        style={{
+                            background:
+                                'linear-gradient(180deg, rgba(11,17,30,.80) 0%, rgba(11,17,30,.64) 48%, rgba(15,23,42,.95) 100%)',
+                        }}
+                    />
+                    {/* Light peripheral vignette aligned with SufiWave */}
+                    <div
+                        className="absolute inset-0"
+                        style={{
+                            background:
+                                'radial-gradient(ellipse at center, rgba(11,17,30,.10) 0%, rgba(11,17,30,.14) 56%, rgba(15,23,42,.66) 100%)',
+                        }}
+                    />
+                    {/* Localized soft center text scrim for accessible foreground contrast over bright video screens */}
+                    <div
+                        className="absolute inset-0"
+                        style={{
+                            background:
+                                'radial-gradient(ellipse 46% 30% at 50% 44%, rgba(6,10,19,.52) 0%, rgba(6,10,19,.26) 66%, transparent 100%)',
+                        }}
+                    />
+                    {/* Bottom section transition matching SufiWave */}
+                    <div
+                        className="absolute inset-x-0 bottom-0 h-1/4"
+                        style={{ background: 'linear-gradient(transparent, #0F172A)' }}
+                    />
                 </div>
 
                 {/* Hero Content */}
                 <div className="relative z-10 pt-20 md:pt-32">
                     <PageContainer>
                         <div className="max-w-5xl mx-auto text-center">
-                            <div className="mb-6 inline-flex items-center gap-2 px-4 py-1 border border-[var(--color-gold)]/30 rounded-full bg-[var(--color-midnight)]/80 backdrop-blur-md shadow-lg shadow-[var(--color-gold)]/5">
-                                <span className="w-2 h-2 rounded-full bg-[var(--color-gold)] animate-pulse" />
-                                <span className="text-[11px] md:text-xs text-[var(--color-gold)] uppercase tracking-widest font-semibold">
-                                    SufiPulse USA — Official Release Archive
+                            <div className="mb-6 inline-flex items-center gap-2 px-4 py-1 border border-[#FF0000]/40 rounded-full bg-[#050811]/92 backdrop-blur-md shadow-lg shadow-[#FF0000]/10">
+                                <span className="w-2 h-2 rounded-full bg-[#FF0000] animate-pulse shrink-0" />
+                                <span className="text-[11px] md:text-xs text-[#FF0000] uppercase tracking-widest font-semibold">
+                                    Official Video Platform · A SufiPulse USA Experience
                                 </span>
                             </div>
 
-                            <h1 className="font-serif text-[var(--text-hero)] font-bold text-[var(--color-text-primary)] mb-6 leading-[1.1] tracking-tight drop-shadow-md">
-                                Master Releases & Catalogue<br className="hidden md:block" />{" "}
-                                <span className="bg-gradient-to-r from-[#FDE68A] via-[var(--color-gold)] to-[#FDE68A] bg-clip-text text-transparent">
-                                    Diwan-e-Saut (Sacred Audio Archive)
+                            <h1 className="mb-2.5">
+                                <span className="flex flex-col md:flex-row items-center md:items-baseline justify-center gap-1.5 md:gap-4 lg:gap-5">
+                                    <span className="font-serif text-5xl sm:text-6xl md:text-6xl lg:text-7xl font-bold text-[var(--color-text-primary)] leading-tight tracking-tight drop-shadow-md">
+                                        SufiTube
+                                    </span>
+                                    <PlatformCalligraphicSignature
+                                        variant="nazar-se-dil-tak"
+                                        heartbeatColor="#FF0000"
+                                    />
+                                </span>
+                                <span className="block mt-3 md:mt-3.5 font-sans text-2xl sm:text-3xl md:text-4xl font-medium text-[#FF0000] leading-snug tracking-normal drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
+                                    Where Sacred Poetry Comes Alive on Screen
                                 </span>
                             </h1>
 
-                            <p className="text-base sm:text-lg md:text-xl text-[var(--color-text-secondary)] leading-[var(--leading-relaxed)] font-light max-w-3xl mx-auto mb-10 drop-shadow">
-                                Sacred words transformed into sound, preserved through governed production, validated by institutional registry, and released to the global audience.
+                            <p className="font-serif italic text-lg sm:text-xl text-[#E8C77D] mb-3 tracking-wide drop-shadow">
+                                Diwan-e-Saut-o-Tasveer
                             </p>
 
-                            <div className="flex flex-col sm:flex-row items-center justify-center gap-5 mb-14">
-                                <a 
-                                    href="#browse-releases"
-                                    className="px-8 py-3.5 bg-[var(--color-gold)] hover:bg-[#FDE68A] text-[var(--color-midnight)] font-bold rounded-[var(--radius-sm)] shadow-xl transition-all uppercase tracking-wider text-sm flex items-center gap-2"
+                            <p className="text-base sm:text-lg md:text-xl text-[var(--color-text-secondary)] leading-[var(--leading-relaxed)] font-light max-w-3xl mx-auto mb-3.5 drop-shadow">
+                                Discover original Sufi music videos, cinematic interpretations of sacred Kalam, mystical poetry and exclusive visual premieres from SufiPulse USA.
+                            </p>
+
+                            <p className="text-xs sm:text-sm text-[var(--color-text-tertiary)] max-w-3xl mx-auto mb-7 leading-relaxed tracking-wide">
+                                <Link href="/official-identity" className="hover:text-[var(--color-gold)] transition-colors">
+                                    SufiPulse USA
+                                </Link>{' '}
+                                ·{' '}
+                                <Link href="/studio" className="hover:text-[var(--color-gold)] transition-colors">
+                                    SufiPulse Studio USA
+                                </Link>{' '}
+                                · Managed by Dr. Kumar Foundation USA
+                            </p>
+
+                            {/* Five Compact Platform & Video CTAs */}
+                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3 max-w-sm sm:max-w-3xl mx-auto mb-3.5">
+                                <Link
+                                    href={latestWatchHref}
+                                    className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-transparent px-3.5 py-2.5 text-sm font-semibold shadow-md transition-colors bg-[#FF0000] hover:bg-[#CC0000] !text-white hover:!text-white focus-visible:!text-white visited:!text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F172A]"
                                 >
-                                    <Disc3 className="w-4 h-4" /> Explore Catalogue
+                                    <Play size={16} aria-hidden="true" className="shrink-0" />
+                                    Watch Latest
+                                </Link>
+                                <a
+                                    href="#browse-releases"
+                                    className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-transparent px-3.5 py-2.5 text-sm font-semibold shadow-md transition-colors bg-[#FF0000] hover:bg-[#CC0000] !text-white hover:!text-white focus-visible:!text-white visited:!text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F172A]"
+                                >
+                                    <Film size={16} aria-hidden="true" className="shrink-0" />
+                                    Explore Videos
                                 </a>
-                                <Link href="/official-channels">
-                                    <PrimaryButton variant="outline" size="medium" className="px-8 py-3.5 backdrop-blur-md">
-                                        <Radio className="w-4 h-4 inline mr-2 text-[var(--color-gold)]" /> Official Channels & Radio
-                                    </PrimaryButton>
+                                <Link
+                                    href="/sufiwave"
+                                    className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-transparent px-3.5 py-2.5 text-sm font-semibold shadow-md transition-colors bg-[#B89958] hover:bg-[#CEB477] !text-[#101010] hover:!text-[#101010] focus-visible:!text-[#101010] visited:!text-[#101010] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F172A]"
+                                >
+                                    <AudioLines size={16} aria-hidden="true" className="shrink-0" />
+                                    SufiWave
+                                </Link>
+                                <Link
+                                    href="/sufi-fm"
+                                    className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-transparent px-3.5 py-2.5 text-sm font-semibold shadow-md transition-colors bg-[#1D4ED8] hover:bg-[#1E40AF] !text-white hover:!text-white focus-visible:!text-white visited:!text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F172A]"
+                                >
+                                    <Radio size={16} aria-hidden="true" className="shrink-0" />
+                                    Sufi FM
+                                </Link>
+                                <Link
+                                    href="/release-premieres"
+                                    className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-white/10 px-3.5 py-2.5 text-sm font-semibold shadow-md transition-colors bg-[#25354D] hover:bg-[#344963] !text-white hover:!text-white focus-visible:!text-white visited:!text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F172A]"
+                                >
+                                    <CalendarDays size={16} aria-hidden="true" className="shrink-0" />
+                                    Premieres
                                 </Link>
                             </div>
 
-                            {/* Catalogue Pillars Strip */}
-                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 pt-10 border-t border-[var(--color-border-strong)] bg-[var(--color-midnight)]/60 rounded-2xl p-6 backdrop-blur-md shadow-2xl border border-white/5">
-                                {cataloguePrinciples.map((item, idx) => (
-                                    <div key={idx} className="text-center p-2">
-                                        <item.icon className="w-7 h-7 text-[var(--color-gold)] mx-auto mb-2 opacity-90" />
-                                        <div className="text-sm md:text-base font-bold text-[var(--color-text-primary)] mb-1">
-                                            {item.title}
-                                        </div>
-                                        <div className="text-[11px] text-[var(--color-text-tertiary)] leading-snug line-clamp-2">
-                                            {item.description}
-                                        </div>
-                                    </div>
+                            {/* Secondary Contributor Invitation CTA */}
+                            <div className="mb-12 md:mb-14 flex justify-center">
+                                <HeroContributorInvite />
+                            </div>
+
+                            {/* Four SufiTube Feature Cards (matched to SufiWave reference architecture) */}
+                            <div className="grid grid-cols-2 gap-4 rounded-2xl border border-white/5 border-t-[var(--color-border-strong)] bg-[var(--color-midnight)]/60 p-6 shadow-2xl backdrop-blur-md md:grid-cols-4 md:gap-6">
+                                {[
+                                    {
+                                        icon: Clapperboard,
+                                        title: 'Original Productions',
+                                        description: 'Discover original Sufi music videos and cinematic storytelling.',
+                                        href: '#browse-releases',
+                                    },
+                                    {
+                                        icon: BookOpen,
+                                        title: 'Multilingual Lyrics',
+                                        description: 'Explore Urdu, Roman Urdu, Devanagari and English lyrics.',
+                                        href: '#browse-releases',
+                                    },
+                                    {
+                                        icon: CirclePlay,
+                                        title: 'On-Demand Viewing',
+                                        description: 'Watch your favourite Sufi music videos anytime, anywhere.',
+                                        href: '#browse-releases',
+                                    },
+                                    {
+                                        icon: Globe,
+                                        title: 'Global Viewing',
+                                        description: 'Experience mystical poetry and music across borders and cultures.',
+                                        href: '#sufitube-global-reach',
+                                    },
+                                ].map(({ icon: Icon, title, description, href }) => (
+                                    <a
+                                        key={title}
+                                        href={href}
+                                        className="group block rounded-xl p-2 text-center transition-colors hover:bg-white/[0.03]"
+                                    >
+                                        <Icon
+                                            aria-hidden="true"
+                                            className="mx-auto mb-2 h-6 w-6 text-[#FF0000] transition-transform group-hover:scale-105"
+                                        />
+                                        <h2 className="mb-1 font-sans text-sm font-bold text-slate-100 md:text-base">
+                                            {title}
+                                        </h2>
+                                        <p className="text-xs leading-snug text-slate-400">{description}</p>
+                                    </a>
                                 ))}
                             </div>
                         </div>
@@ -724,7 +869,7 @@ export default function Releases({ initialReleases }: { initialReleases?: Initia
 
             {/* ── 02. Featured Release Spotlight ── */}
             {featuredRelease && (
-                <FlagshipSpotlight featuredRelease={featuredRelease} />
+                <FlagshipSpotlight featuredRelease={featuredRelease} compactGovernanceBadge />
             )}
 
             {/* ── 04. Browse the Archive (Search + Filters Toolbar) ── */}
@@ -939,8 +1084,8 @@ export default function Releases({ initialReleases }: { initialReleases?: Initia
                                                         onError={(e) => advanceThumbnailFallback(e.currentTarget, thumbCandidates)}
                                                     />
                                                     <div className="absolute inset-0 bg-black/10 group-hover:bg-black/30 transition-colors flex items-center justify-center">
-                                                        <div className="w-12 h-12 rounded-full bg-[var(--color-gold)]/90 flex items-center justify-center opacity-0 group-hover:opacity-100 transform scale-90 group-hover:scale-100 transition-all duration-300 shadow-xl">
-                                                            <Play className="w-6 h-6 text-[#101a33] ml-0.5" fill="currentColor" />
+                                                        <div className="w-12 h-12 rounded-full bg-[#FF0000] group-hover:bg-[#CC0000] flex items-center justify-center opacity-0 group-hover:opacity-100 transform scale-90 group-hover:scale-100 transition-all duration-300 shadow-xl">
+                                                            <Play className="w-6 h-6 text-white ml-0.5" fill="currentColor" />
                                                         </div>
                                                     </div>
                                                     <div className="absolute bottom-2 right-2 bg-black/80 px-2 py-0.5 rounded text-[10px] font-bold text-white backdrop-blur-sm">
@@ -1009,7 +1154,7 @@ export default function Releases({ initialReleases }: { initialReleases?: Initia
                                                     onClick={() => setCurrentPage(page)}
                                                     className={`w-10 h-10 rounded-full text-sm font-bold transition-all ${
                                                         currentPage === page 
-                                                            ? 'bg-[var(--color-gold)] text-[var(--color-midnight)]' 
+                                                            ? 'bg-[#FF0000] text-white'
                                                             : 'text-[var(--color-text-secondary)] hover:text-[var(--color-gold)]'
                                                     }`}
                                                 >
@@ -1033,10 +1178,23 @@ export default function Releases({ initialReleases }: { initialReleases?: Initia
                 </Section>
             </div>
 
-            {/* ── 06. Archive & Governance Explanation ── */}
+            {/* ── 06. Archive & Governance Explanation (Relocated Lower on Page) ── */}
             <Section background="slate" spacing="normal">
                 <PageContainer>
-                    <div className="max-w-6xl mx-auto">
+                    <div className="max-w-6xl mx-auto space-y-8">
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 bg-[var(--color-midnight)]/50 rounded-2xl p-6 border border-white/5">
+                            {cataloguePrinciples.map((item, idx) => (
+                                <div key={idx} className="text-center p-2">
+                                    <item.icon className="w-6 h-6 text-[var(--color-gold)] mx-auto mb-2 opacity-90" />
+                                    <div className="text-sm md:text-base font-bold text-[var(--color-text-primary)] mb-1">
+                                        {item.title}
+                                    </div>
+                                    <div className="text-xs text-[var(--color-text-tertiary)] leading-snug">
+                                        {item.description}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
                         <div className="grid md:grid-cols-2 gap-8">
                             <div className="elite-card p-10 space-y-4">
                                 <div className="flex items-center gap-3">
@@ -1063,7 +1221,7 @@ export default function Releases({ initialReleases }: { initialReleases?: Initia
             </Section>
 
             {/* ── 07. SufiPulse Global Reach Intelligence Strip ── */}
-            <div className="bg-[var(--color-midnight)] border-t border-b border-white/5 py-12">
+            <div id="sufitube-global-reach" className="scroll-mt-24 bg-[var(--color-midnight)] border-t border-b border-white/5 py-12">
                 <PageContainer>
                     <GlobalReachStrip />
                 </PageContainer>
@@ -1074,7 +1232,8 @@ export default function Releases({ initialReleases }: { initialReleases?: Initia
                 title="Official Broadcast Endpoints"
                 description="Stream authentic SufiPulse master releases 24/7 across our verified streaming platforms, continuous radio service, and official YouTube channel."
                 primaryCTA={{ label: "Access SufiPulse Radio", href: "/official-channels" }}
-                secondaryCTA={{ label: "YouTube Channel", href: "https://www.youtube.com/@SufiPulse-USA" }}
+                secondaryCTA={{ label: "YouTube Channel", href: "https://www.youtube.com/@SufiPulse-USA", variant: "red" }}
+                tertiaryCTA={{ label: "Explore SufiWave", href: "/sufiwave" }}
                 shieldText="Governed Broadcast Framework"
                 background="midnight"
             />
