@@ -2,17 +2,18 @@ import React, { Suspense } from 'react';
 import fs from 'fs';
 import path from 'path';
 import KnowledgeClient from './KnowledgeClient';
+import LiteraryRecovery from './LiteraryRecovery';
 import { Metadata } from 'next';
 import { Layout } from '../components/layout/Layout';
 
 const BASE_URL = 'https://sufipulse.com';
 
 export const metadata: Metadata = {
-  title: "Sufi Poetry & Kalam | Knowledge Archive",
-  description: "Explore classical Sufi poetry, Kashmiri mystic kalam, saint-poet biographies, spiritual concepts, translations, and historical literary archives at SufiPulse USA.",
+  title: "SufiPulse GKSLRI | Global Kashmiri Sufi Literary Recovery Initiative",
+  description: "Recovering and preserving Kashmiri Sufi poetry through the Global Kashmiri Sufi Literary Recovery Initiative, an initiative of SufiPulse USA and Ahl-e-Tahreer.",
   openGraph: {
-    title: "Sufi Poetry & Kalam | Knowledge Archive | SufiPulse USA",
-    description: "Explore classical Sufi poetry, Kashmiri mystic kalam, saint-poet biographies, spiritual concepts, translations, and historical literary archives at SufiPulse USA.",
+    title: "SufiPulse GKSLRI | Global Kashmiri Sufi Literary Recovery Initiative | SufiPulse USA",
+    description: "Recovering and preserving Kashmiri Sufi poetry through the Global Kashmiri Sufi Literary Recovery Initiative, an initiative of SufiPulse USA and Ahl-e-Tahreer.",
     type: "website",
   },
   alternates: {
@@ -20,7 +21,7 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function KnowledgeHome() {
+export default async function KnowledgeHome({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const dataPath = path.join(process.cwd(), '.data', 'knowledge-registry.json');
   let entities: any[] = [];
   try {
@@ -35,6 +36,16 @@ export default async function KnowledgeHome() {
       }
     }
   } catch (e) {}
+
+  const query = await searchParams;
+  const legacy = query.view === 'archive' || query.class !== undefined || query.q !== undefined || query.page !== undefined;
+  if (!legacy) {
+    return (
+      <Layout>
+        <LiteraryRecovery entities={Array.isArray(entities) ? entities : []} />
+      </Layout>
+    );
+  }
 
   // If the registry file is missing or empty, log an operational warning.
   // Do NOT substitute hardcoded numbers — showing invented statistics is worse

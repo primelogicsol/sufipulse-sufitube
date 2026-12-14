@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 /**
  * KnowledgeClient.tsx
@@ -263,6 +263,7 @@ export default function KnowledgeClient({
   const navigateTo = useCallback(
     (updates: { class?: string; q?: string; page?: number }) => {
       const sp = new URLSearchParams();
+      if (pathname === '/knowledge') sp.set('view', 'archive');
       const cls =
         updates.class !== undefined ? updates.class : activeClass;
       const q =
@@ -431,7 +432,7 @@ export default function KnowledgeClient({
                   </span>
                 </div>
                 <h1 className="text-[var(--text-hero)] font-bold text-[var(--color-text-primary)] mb-6 leading-[1.1] tracking-tight">
-                  SufiPulse Knowledge
+                  Sufi Knowledge Archive
                 </h1>
                 <p className="text-[var(--text-lg)] md:text-[var(--text-xl)] text-[var(--color-text-secondary)] max-w-3xl mx-auto leading-[var(--leading-relaxed)] font-light">
                   Explore the wisdom, voices, traditions, and sacred heritage

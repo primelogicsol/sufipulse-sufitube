@@ -162,6 +162,16 @@ export default function LiteraryJournal() {
                     </PageContainer>
                 </div>
             </section>
+            <section className="border-y border-[#D7B777]/25 bg-[#20382D] px-5 py-8 text-[#F5E9CF] sm:px-10">
+                <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5">
+                    <div className="min-w-0 flex-1">
+                        <p className="mb-2 text-xs font-semibold uppercase tracking-widest !text-[#D7B777]">SufiPulse GKSLRI</p>
+                        <h2 className="font-serif text-2xl !text-[#F5E9CF] md:text-3xl">The Kashmir Corpus</h2>
+                        <p className="mt-2 text-sm !text-[#E1E4D7]">Kashmiri mystical poetry in Urdu, English, Roman Urdu and mystical commentary.</p>
+                    </div>
+                    <Link href="/literary-journal/kashmir-corpus" className="inline-flex min-h-11 items-center gap-2 border border-[#D7B777] px-4 py-3 text-sm font-medium !text-[#F5E9CF] hover:bg-[#304C3D] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#D7B777]">Explore the corpus <ArrowRight size={16} aria-hidden="true" /></Link>
+                </div>
+            </section>
 
             <Section background="midnight" spacing="normal">
                 <PageContainer>

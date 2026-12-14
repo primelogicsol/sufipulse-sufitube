@@ -2,6 +2,7 @@
 import { useState, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { BookOpen, ArrowRight } from 'lucide-react';
 import { UpgradeModal } from '@/app/components/ui/UpgradeModal';
 
 // Verified social channels — source: canonical Official Channels registry.
@@ -201,6 +202,22 @@ export function Footer() {
           </a>
         </div>
 
+        {/* GKSLRI INITIATIVE PANEL */}
+        <div className="mt-4">
+          <Link data-footer-gkslri href="/knowledge" title="Global Kashmiri Sufi Literary Recovery Initiative" aria-label="Explore SufiPulse GKSLRI: Global Kashmiri Sufi Literary Recovery Initiative" className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 px-7 py-5 rounded-xl bg-[#20382D]/35 border border-[#D7B777]/25 hover:border-[#D7B777]/60 hover:bg-[#20382D]/60 transition-colors group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D7B777]">
+            <div className="flex min-w-0 items-start sm:items-center gap-5">
+              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-[#20382D] border border-[#D7B777]/40 flex items-center justify-center text-[#D7B777]">
+                <BookOpen className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold !text-[#F5E9CF] leading-tight">SufiPulse GKSLRI | Global Kashmiri Sufi Literary Recovery Initiative</p>
+                <p className="text-xs text-[var(--color-text-secondary)] mt-0.5 leading-relaxed">Recovering and preserving Kashmiri Sufi poetry and literary heritage for future generations.</p>
+              </div>
+            </div>
+            <span className="flex-shrink-0 inline-flex items-center gap-2 px-5 py-2 rounded-full border border-[#D7B777]/50 text-xs !text-[#F5E9CF] font-semibold tracking-wide group-hover:bg-[#304C3D] group-hover:border-[#D7B777] transition-colors">Explore Initiative <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" /></span>
+          </Link>
+        </div>
+
         {/* 3. LEGAL POLICY ROW */}
         <div className="mt-8 pt-6 border-t border-[var(--color-gold)]/10">
           <nav
@@ -215,7 +232,7 @@ export function Footer() {
               { label: 'Contributor Policy', href: '/contributor-policy' },
               { label: 'Royalty Policy', href: '/royalty-policy' },
               { label: 'Release Policy', href: '/release-policy' },
-              { label: 'Knowledge Base', href: '/knowledge' },
+              { label: 'Sufi Knowledge Archive', href: '/knowledge?view=archive' },
             ] as const).map((item, i, arr) => (
               <span key={item.href} className="flex items-center gap-2">
                 <Link href={item.href} scroll={true} className="hover:text-[var(--color-gold)] transition-colors py-1 px-0.5">

@@ -4,6 +4,8 @@ import path from 'path';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { Metadata } from 'next';
+import PoetLiterary from '../../PoetLiterary';
+import { isGkslriPoet } from '@/lib/gkslri-poets';
 import { Layout } from '../../../components/layout/Layout';
 import { Section } from '../../../components/layout/Section';
 import { PageContainer } from '../../../components/layout/PageContainer';
@@ -92,6 +94,10 @@ export default async function KnowledgeEntityPage({ params }: { params: Promise<
   const canonicalSlug = entity.slug || slug;
   if (urlClass !== expectedClass || slug !== canonicalSlug) {
     permanentRedirect(`/knowledge/${expectedClass}/${canonicalSlug}`);
+  }
+
+  if (isGkslriPoet(entity)) {
+    return <Layout><PoetLiterary entity={entity} /></Layout>;
   }
 
   // Find relationships mapped dynamically

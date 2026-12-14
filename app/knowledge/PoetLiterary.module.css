@@ -1,0 +1,94 @@
+.root{--ink:#25382f;--muted:#565d50;--paper:#f6f1e5;color:var(--ink);background:var(--paper);overflow-wrap:anywhere}.root h1,.root h2,.root h3{font-family:Georgia,'Times New Roman',serif;font-weight:400;letter-spacing:-.02em;line-height:1.15;margin:0;color:var(--ink)}.root a:focus-visible,.root button:focus-visible,.root input:focus-visible,.root select:focus-visible{outline:3px solid #99723a;outline-offset:4px}.wrap{max-width:960px;margin:auto;padding-inline:clamp(1.25rem,5vw,3rem)}.hero{padding:clamp(2.8rem,7vw,6rem) 0 0;color:#f8f1df;background:radial-gradient(ellipse at 75% 20%,#405843,#20382d 70%)}.root .hero h1{color:#f8f1df;font-size:clamp(2.5rem,6vw,4.7rem)}.back,.hero .kicker,.hero .alias{color:#d7b777}.back{display:inline-block;font-size:.85rem;margin-bottom:2.8rem}.kicker{color:#765727;text-transform:uppercase;font-size:.72rem;letter-spacing:.13em;font-weight:600;margin:0 0 1rem}.urduName{font-family:'Noto Nastaliq Urdu','Noto Naskh Arabic',Georgia,serif;font-size:clamp(2rem,5vw,3.5rem);line-height:1.8;text-align:left;color:#d7b777;margin:.25rem 0}.alias{color:#765727;margin:.9rem 0;font-size:1rem}.heroIntro{max-width:750px;line-height:1.8;color:#e1e4d7;margin:1.5rem 0 2.5rem}.nav{display:flex;flex-wrap:wrap;gap:.4rem 1.7rem;border-top:1px solid #d7b77755;padding:1rem 0}.nav a{color:#f5e9cf;padding:.45rem 0;font-size:.9rem;border-bottom:1px solid transparent}.nav a:hover{border-color:#d7b777}.section,.sectionAlt{padding:clamp(2.5rem,6vw,5rem) 0;scroll-margin-top:155px}.sectionAlt{background:#eae3d3;border-block:1px solid #cfc3aa}.root h2{font-size:clamp(2rem,4vw,3rem)}.root h3{font-size:clamp(1.3rem,2.5vw,1.7rem)}.muted{color:var(--muted);line-height:1.7;margin:1rem 0}.empty{border-block:1px solid #cfc3aa;padding:2rem 0;margin-top:2rem}.empty p:not(.kicker),.prose p,.poemRow p{color:var(--muted);line-height:1.8;margin:1rem 0}.prose{max-width:750px;margin-top:1.5rem}.prose p{font-size:1.07rem}.link{color:#284b38;display:inline-flex;align-items:center;gap:.5rem;font-weight:600;font-size:.9rem;border-bottom:1px solid #b6a17a;padding:.3rem 0;margin-top:1rem}.sources{list-style:disc;padding-left:1.2rem;line-height:1.8}.sources a{color:#284b38;text-decoration:underline}.filters{display:grid;grid-template-columns:2fr 1fr;gap:1rem;margin:1.5rem 0}.filters label{display:flex;flex-direction:column;gap:.5rem;font-size:.85rem;color:var(--ink)}.search{display:flex;align-items:center;gap:.6rem;background:#fffdf5;border:1px solid #b9aa8d;padding:0 .75rem}.search input,.filters select{min-width:0;min-height:44px;color:var(--ink);background:#fffdf5;font:inherit}.search input{border:0;flex:1;width:100%}.filters select{border:1px solid #b9aa8d;padding:0 .5rem}.poemRow{display:flex;justify-content:space-between;align-items:center;gap:1rem;color:var(--ink);padding:1.25rem 0;border-top:1px solid #cfc3aa}.poemRow svg{flex-shrink:0}.poemRow:hover h3{color:#876125}.poemRow p{margin:.4rem 0}.poemRow small{color:#765727}.pagination{display:flex;align-items:center;gap:1rem;justify-content:center;margin-top:2rem;flex-wrap:wrap}.pagination button{border:1px solid #b9aa8d;padding:.6rem 1rem;color:var(--ink)}.pagination button:disabled{opacity:.5}.verse{white-space:pre-wrap;line-height:2.05;font-family:Georgia,serif;font-size:clamp(1.15rem,2.4vw,1.55rem);margin:1.2rem 0}.verseUrdu{font-family:'Noto Nastaliq Urdu','Noto Naskh Arabic',serif;line-height:2.6;text-align:right;font-size:clamp(1.45rem,3vw,2rem)}.readingSection{padding:2rem 0;border-bottom:1px solid #cfc3aa;scroll-margin-top:155px}.readingSection:last-child{border:0}.readingSection .prose{white-space:pre-wrap}.root details{margin:1rem 0}.root summary{cursor:pointer;color:var(--ink);font-weight:600;padding:.6rem 0}@media(max-width:640px){.filters{grid-template-columns:1fr}.back{margin-bottom:1.8rem}.nav{gap:.4rem 1rem}.nav a{font-size:.84rem}}
+
+/* Literary chronology and spiritual context: shared by every GKSLRI poet. */
+.history,.spiritualContext{margin-top:clamp(2.5rem,5vw,4rem);max-width:750px;border-top:1px solid #c7b99b;padding-top:2rem}
+.root .history h3,.root .spiritualContext h3{font-size:clamp(1.65rem,3vw,2.2rem);color:var(--ink)}
+.timeline{list-style:none;margin:1.8rem 0 0;padding:0 0 0 1.35rem;border-left:1px solid #a18b64}
+.timeline>li{position:relative;padding:0 0 1.6rem 1rem}
+.timeline>li:last-child{padding-bottom:0}
+.timeline>li::before{content:'';position:absolute;left:calc(-1.35rem - 5px);top:.45rem;width:9px;height:9px;border:1px solid #80663b;background:#eae3d3;border-radius:50%}
+.timelineEntry{display:grid;grid-template-columns: minmax(0,1fr);gap:.3rem}
+.timelineDate{font-size:.86rem;font-weight:600;letter-spacing:.025em;color:#765727}
+.timelineEntry p,.spiritualContext p:not(.kicker){margin:0;color:var(--muted);font-size:1.02rem;line-height:1.75}
+.spiritualContext p:not(.kicker){margin:1rem 0}
+@media(max-width:640px){.timeline{padding-left:1rem}.timeline>li{padding-left:.65rem}.timeline>li::before{left:calc(-1rem - 5px)}}
+
+/* Personal reading history and sequential navigation. */
+.collectionIndex{scroll-margin-top:150px}
+.collectionSummary{display:flex;justify-content:space-between;align-items:baseline;gap:.75rem;flex-wrap:wrap}
+.readCount{color:#355f43;font-size:.85rem;font-weight:600}
+.poemEnd{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:.55rem;flex-shrink:0}
+.openedPoem{background:#e7ecdf}
+.openedLabel{display:inline-flex;align-items:center;gap:.25rem;color:#355f43;font-size:.75rem;font-weight:600;white-space:nowrap}
+.collectionIndex .poemRow{scroll-margin-top:150px}
+.collectionIndex .pagination button{display:inline-flex;gap:.4rem;align-items:center}
+.readerNavigation{margin:3rem 0 0;padding:2rem 0;border-top:1px solid #b9aa8d}
+.readerNeighbors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem;margin:1rem 0}
+.readerNeighbors a{display:flex;flex-direction:column;gap:.65rem;padding:1rem;border:1px solid #b9aa8d;color:#25382f;text-decoration:none}
+.readerNeighbors a:hover{border-color:#765727;background:#eae3d3}
+.readerNeighbors a span{display:flex;align-items:center;gap:.45rem;color:#765727;font-size:.78rem;font-weight:600}
+.readerNeighbors a strong{font-family:Georgia,serif;font-size:1.2rem;font-weight:400}
+@media(max-width:640px){.poemEnd{flex-direction:column;gap:.4rem;align-items:flex-end}.openedLabel{font-size:.7rem}.readerNeighbors{grid-template-columns:1fr}}
+/* Literary spacing: keep verse, title, status and controls visually separated. */
+.root .collectionIndex .poemRow{padding:1.5rem clamp(.85rem,2vw,1.4rem);gap:clamp(.9rem,2vw,1.6rem);align-items:center}
+.root .collectionIndex .poemRow>div{min-width:0;flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:.55rem}
+.root .collectionIndex .poemRow h3{margin:0;line-height:1.35;overflow-wrap:anywhere}
+.root .collectionIndex .poemRow p{margin:0;line-height:1.85;max-width:100%;overflow-wrap:anywhere}
+.root .collectionIndex .poemRow p[lang="ur"]{line-height:2.25;text-align:right;font-size:clamp(1.15rem,2.4vw,1.65rem)}
+.root .collectionIndex .poemRow small{display:block;line-height:1.55;margin:0}
+.root .collectionIndex .poemEnd{gap:.8rem;max-width:42%}
+.root .collectionIndex .openedLabel{padding:.25rem .5rem;border:1px solid #a8b89c;border-radius:4px;line-height:1.4}
+.root .collectionIndex .collectionSummary{padding:.25rem 0 1rem}
+.root .collectionIndex .pagination{gap:1rem;padding:1rem .25rem .5rem}
+.root .collectionIndex .pagination button{min-height:44px;padding:.7rem 1.1rem;line-height:1.4}
+.root .readerNeighbors a{padding:1.2rem;gap:.8rem}
+.root .readerNeighbors a strong{line-height:1.4}
+@media(max-width:640px){.root .collectionIndex .poemRow{padding:1.25rem .75rem;gap:.7rem}.root .collectionIndex .poemEnd{max-width:36%;gap:.6rem}.root .collectionIndex .openedLabel{font-size:.68rem;white-space:normal}.root .collectionIndex .poemRow p[lang="ur"]{line-height:2.25}.root .collectionIndex .pagination{gap:.65rem}.root .collectionIndex .pagination button{padding:.65rem .8rem}}
+
+/* Shared literary preservation invitation, immediately after the collection. */
+.root .preservationInvitation{margin-top:clamp(2rem,5vw,4rem);padding:clamp(1.5rem,4vw,3rem);border:1px solid #b9aa8d;background:#eae3d3;border-left:4px solid #765727}
+.root .preservationInvitation .kicker{margin:0 0 .85rem;color:#765727}
+.root .preservationInvitation h2{font-size:clamp(1.65rem,3.8vw,2.6rem);line-height:1.2;margin:0 0 1rem}
+.root .preservationInvitation p:not(.kicker){max-width:68ch;line-height:1.75;margin:0 0 1.5rem;color:#485248}
+.root .preservationContact{display:inline-flex;align-items:center;justify-content:center;gap:.65rem;min-height:44px;padding:.7rem 1.2rem;background:#25382f;color:#f6f1e5;font-weight:600;text-decoration:none}
+.root .preservationContact:hover{background:#354f3f}
+@media(max-width:640px){.root .preservationInvitation{padding:1.25rem;margin-top:2rem}.root .preservationContact{width:100%}}
+/* Poet-aware recovery and contribution intake */
+.root .forthcomingLayers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin:1rem 0 0}
+.root .forthcomingLayers>div{display:flex;align-items:center;gap:.65rem;padding:.85rem;border:1px solid #c7b99b;color:#25382f;flex-wrap:wrap}
+.root .forthcomingLayers svg{color:#765727;flex-shrink:0}
+.root .forthcomingLayers small{margin-left:auto;color:#655638}
+.root .contributionForm{margin:1.5rem 0 0;padding:clamp(1.25rem,4vw,2.5rem);border:1px solid #b9aa8d;background:#f8f4ea;scroll-margin-top:120px}
+.root .contributionForm h3{font:400 clamp(1.45rem,3vw,2.1rem)/1.25 Georgia,serif;color:#25382f;margin:.5rem 0 1rem}
+.root .contributionForm>p{line-height:1.7;color:#485248;max-width:75ch}
+.root .contributionFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem 1.25rem;margin-top:1.5rem}
+.root .contributionFields label:not([hidden]){display:flex;flex-direction:column;gap:.5rem;font-size:.9rem;color:#25382f;font-weight:600;min-width:0}
+.root .contributionFields input:not([type=checkbox]),.root .contributionFields select,.root .contributionFields textarea{width:100%;min-width:0;box-sizing:border-box;min-height:44px;border:1px solid #a99b82;background:#fffdf7;color:#25382f;padding:.75rem;font:inherit;font-weight:400;border-radius:2px}
+.root .contributionFields input[readonly]{background:#eae3d3}
+.root .contributionFields textarea{resize:vertical}
+.root .contributionFields .contributionWide,.root .contributionFields .contributionConsent{grid-column:1/-1}
+.root .contributionFields label.contributionConsent{flex-direction:row;align-items:flex-start;line-height:1.5;font-weight:400}
+.root .contributionConsent input{width:1.15rem;height:1.15rem;flex-shrink:0;accent-color:#25382f}
+.root .contributionFields button{width:max-content;max-width:100%;border:0;cursor:pointer}
+.root .contributionFields button:disabled{opacity:.65;cursor:wait}
+.root .contributionFields [role=alert]{color:#9b2828}
+@media(max-width:640px){.root .forthcomingLayers,.root .contributionFields{grid-template-columns:1fr}.root .contributionFields button{width:100%}}
+/* Complete literary edition sharing */
+.root .literaryShare{margin:2rem 0;padding:clamp(1.25rem,4vw,2.5rem);border:1px solid #b9aa8d;background:#eae3d3;border-left:4px solid #765727}
+.root .literaryShare h2{margin:.65rem 0 1rem;font-size:clamp(1.5rem,3vw,2.2rem);line-height:1.25}
+.root .literaryShare p{line-height:1.65}
+.root .literaryShareActions{display:flex;flex-wrap:wrap;gap:.75rem;margin:1.2rem 0}
+.root .literaryShareActions button{cursor:pointer;min-height:44px}
+.root .literaryShareActions .preservationContact{border:0}
+.root .literarySharePreview{background:#fffdf7;border:1px solid #a99b82;padding:.7rem 1rem;color:#25382f;font-weight:600}
+.root .literaryShare textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:14rem;padding:1rem;background:#fffdf7;color:#25382f;border:1px solid #b9aa8d;line-height:1.7;font:inherit}
+@media(max-width:640px){.root .literaryShareActions>*{width:100%}}
+/* Frozen GKSLRI share-card renderer v1: navy, ivory, gold. */
+.root .literaryLanguageChoices{display:flex;flex-wrap:wrap;gap:.5rem;margin:1.25rem 0}
+.root .literaryLanguageChoices button{border:1px solid #a99b82;background:#fffdf7;color:#25382f;padding:.65rem 1.1rem;min-height:44px;cursor:pointer;font-weight:600}
+.root .literaryLanguageChoices button[aria-pressed=true]{background:#071b3e;color:#fff8e9;border-color:#071b3e}
+.root .literaryCardWrap{display:flex;flex-direction:column;align-items:flex-start;gap:1rem;max-width:760px;margin:1rem auto 1.5rem}
+.root .literaryCardCanvas{width:100%;height:auto;max-width:100%;background:#071b3e}
+.root .literaryCardWrap button{border:0;cursor:pointer}
+.root .literaryCardWrap button:disabled{opacity:.65;cursor:wait}
+@media(max-width:640px){.root .literaryLanguageChoices button{flex:1 1 auto}.root .literaryCardWrap button{width:100%}}
