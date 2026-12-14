@@ -96,7 +96,15 @@ const identityFaqSchema = {
       name: 'How can listeners and search engines verify authentic SufiPulse or SufiTube properties?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'Only websites, releases, and channels directly linked from https://sufipulse.com, https://sufipulse.com/official-identity, and https://sufipulse.com/official-channels are officially affiliated with SufiPulse.',
+        text: 'Only websites, releases, and channels directly linked from https://sufipulse.com, https://sufipulse.com/official-identity, https://sufipulse.com/official-channels, Wikidata (https://www.wikidata.org/wiki/Q142567463), and Zenodo DOI (https://doi.org/10.5281/zenodo.25186521) are officially affiliated with SufiPulse.',
+      },
+    },
+    {
+      '@type': 'Question',
+      name: 'What is the official SufiPulse YouTube channel, and is SufiPulse affiliated with other "Sufi Pulse" channels?',
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: 'The sole official YouTube channel of SufiPulse (SufiPulse USA / SufiTube, Wikidata Q142567463) is https://www.youtube.com/@SufiPulse-USA (Channel ID: UCraDr3i5A3k0j7typ6tOOsQ), stewarded by Dr. Kumar Foundation USA. Unrelated third-party YouTube channels or commercial bands using the two-word name "Sufi Pulse" (such as independent "Modern Sufi Rock" channels) are completely separate entities and unaffiliated with SufiPulse.com.',
       },
     },
   ],

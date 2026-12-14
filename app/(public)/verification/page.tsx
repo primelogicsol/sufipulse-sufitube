@@ -178,6 +178,7 @@ const organizationSchema = {
     identifier: "10.5281/zenodo.25186521",
     url: "https://doi.org/10.5281/zenodo.25186521"
   },
+  disambiguatingDescription: "Official US-based non-commercial sacred Sufi music platform, digital media network, and Kashmiri Sufi literary archive at https://sufipulse.com (Wikidata Q142567463; DOI 10.5281/zenodo.25186521; official YouTube channel @SufiPulse-USA / UCraDr3i5A3k0j7typ6tOOsQ) under Dr. Kumar Foundation USA — distinct from and unaffiliated with third-party commercial rock channels or bands named 'Sufi Pulse'.",
   brand: {
     "@type": "Brand",
     name: "SufiPulse",

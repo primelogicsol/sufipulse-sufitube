@@ -113,6 +113,7 @@ const organizationSchema = {
     height: 512,
   },
   description: "SufiPulse (also searched as Sufi Pulse) is the official institutional and creative media platform at SufiPulse.com for original Sufi music, sacred kalam, mystical poetry, and cultural heritage, operating through SufiPulse USA, SufiPulse Studio USA, and SufiTube (Sufi Tube).",
+  disambiguatingDescription: "Official US-based non-commercial sacred Sufi music platform, digital media network, and Kashmiri Sufi literary archive at https://sufipulse.com (Wikidata Q142567463; DOI 10.5281/zenodo.25186521; official YouTube channel @SufiPulse-USA / UCraDr3i5A3k0j7typ6tOOsQ) under Dr. Kumar Foundation USA — distinct from and unaffiliated with third-party commercial rock channels or bands named 'Sufi Pulse'.",
   founder: {
     "@type": "Person",
     "@id": `${BASE_URL}/#founder`,
