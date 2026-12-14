@@ -40,6 +40,9 @@ const knowledgeGraphSchema = {
         }
       ],
       "sameAs": [
+        "https://www.wikidata.org/wiki/Q142567463",
+        "https://doi.org/10.5281/zenodo.25186521",
+        "https://doi.org/10.5281/zenodo.25186519",
         "https://www.youtube.com/@SufiPulse-USA"
       ]
     }
