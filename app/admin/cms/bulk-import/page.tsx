@@ -12,6 +12,13 @@ import {
 } from '@/lib/cms-api';
 import type { BulkImport, ReleaseCredit, ReleaseLyrics } from '@/lib/cms-types';
 import { Upload, Download, CheckCircle, AlertCircle, Clock, Trash2 } from 'lucide-react';
+import {
+  YOUTUBE_CANONICAL_PUBLIC_URL,
+  YOUTUBE_CHANNEL_ID,
+  YOUTUBE_PERMANENT_TECHNICAL_URL,
+  normalizeYouTubeChannelUrl,
+  resolveConfiguredYouTubeChannelId,
+} from '@/lib/youtube-identity';
 
 export default function BulkImportPage() {
   const [imports, setImports] = useState<BulkImport[]>([]);
@@ -22,8 +29,8 @@ export default function BulkImportPage() {
 
   const templates = {
     releases: `title,slug,youtube_id,youtube_channel_id,youtube_channel_url,category,duration_formatted,status
-"Qawwali Journey","qawwali-journey","lJIrF4E69e8","UCraDr3i5A3k0j7typ6tOOsQ","https://www.youtube.com/channel/UCraDr3i5A3k0j7typ6tOOsQ","Qawwali","8:45","draft"
-"Divine Love","divine-love","LS8qPHGjQZU","","https://www.youtube.com/@SufiPulse","Sufi Poetry","12:30","draft"`,
+"Qawwali Journey","qawwali-journey","lJIrF4E69e8","${YOUTUBE_CHANNEL_ID}","${YOUTUBE_PERMANENT_TECHNICAL_URL}","Qawwali","8:45","draft"
+"Divine Love","divine-love","LS8qPHGjQZU","${YOUTUBE_CHANNEL_ID}","${YOUTUBE_CANONICAL_PUBLIC_URL}","Sufi Poetry","12:30","draft"`,
     credits: `release_id,category,credit_type,names
 "abc-123","artistic","Lead Vocalist","Nusrat Fateh Ali Khan"
 "abc-123","production","Producer","Ahmed Hassan|Hamza Malik"`,
@@ -141,8 +148,8 @@ export default function BulkImportPage() {
         title,
         slug,
         youtubeId,
-        youtubeChannelId: row.youtube_channel_id || '',
-        youtubeChannelUrl: row.youtube_channel_url || '',
+        youtubeChannelId: row.youtube_channel_id ? resolveConfiguredYouTubeChannelId(row.youtube_channel_id) : '',
+        youtubeChannelUrl: row.youtube_channel_url ? normalizeYouTubeChannelUrl(row.youtube_channel_url) : '',
         category: row.category || '',
         durationFormatted,
         durationSeconds: parseDurationToSeconds(durationFormatted),

@@ -16,8 +16,9 @@ import {
   type GeographySnapshotVersionRecord,
   type YouTubeGeographySnapshot,
 } from './youtube-geography';
+import { YOUTUBE_CHANNEL_ID } from './youtube-identity';
 
-const DEFAULT_CHANNEL_ID = 'UCraDr3i5A3k0j7typ6tOOsQ';
+const DEFAULT_CHANNEL_ID = YOUTUBE_CHANNEL_ID;
 const DEFAULT_BASELINE_COUNTRIES_REACHED = 53;
 const MAX_ZIP_BYTES = 15 * 1024 * 1024; // 15 MB guard
 const MAX_EXTRACTED_CSV_BYTES = 5 * 1024 * 1024; // 5 MB per CSV guard

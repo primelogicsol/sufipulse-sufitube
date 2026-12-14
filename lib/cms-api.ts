@@ -3,6 +3,11 @@
 "use client";
 
 import * as cms from './cms-types';
+import {
+  normalizeYouTubeChannelUrl,
+  resolveConfiguredYouTubeChannelId,
+  stripUnnecessaryYouTubeShareParams,
+} from './youtube-identity';
 
 const LEGACY_RELEASES_KEY = 'cms_releases';
 const CANONICAL_RELEASES_KEY = 'sufipulse_cms_releases';
@@ -85,9 +90,15 @@ const mapAnyToRelease = (value: any): cms.Release => {
     release_date: value?.release_date || value?.releaseDate,
     description: value?.description,
     youtube_id: value?.youtube_id || value?.youtubeId,
-    youtube_url: value?.youtube_url || value?.youtubeUrl,
-    youtube_channel_id: value?.youtube_channel_id || value?.youtubeChannelId,
-    youtube_channel_url: value?.youtube_channel_url || value?.youtubeChannelUrl,
+    youtube_url: (value?.youtube_url || value?.youtubeUrl)
+      ? stripUnnecessaryYouTubeShareParams(value?.youtube_url || value?.youtubeUrl)
+      : undefined,
+    youtube_channel_id: (value?.youtube_channel_id || value?.youtubeChannelId)
+      ? resolveConfiguredYouTubeChannelId(value?.youtube_channel_id || value?.youtubeChannelId)
+      : undefined,
+    youtube_channel_url: (value?.youtube_channel_url || value?.youtubeChannelUrl)
+      ? normalizeYouTubeChannelUrl(value?.youtube_channel_url || value?.youtubeChannelUrl)
+      : undefined,
     thumbnail_url: value?.thumbnail_url || value?.thumbnailUrl,
     poster_url: value?.poster_url || value?.posterUrl,
     chorus_vocalists: value?.chorus_vocalists || value?.chorusVocalists || [],
@@ -182,9 +193,19 @@ const mapReleaseToApiPayload = (release: Partial<cms.Release>): Record<string, a
   if (release.release_date !== undefined) payload.releaseDate = release.release_date;
   if (release.description !== undefined) payload.description = release.description;
   if (release.youtube_id !== undefined) payload.youtubeId = release.youtube_id;
-  if (release.youtube_url !== undefined) payload.youtubeUrl = release.youtube_url;
-  if (release.youtube_channel_id !== undefined) payload.youtubeChannelId = release.youtube_channel_id;
-  if (release.youtube_channel_url !== undefined) payload.youtubeChannelUrl = release.youtube_channel_url;
+  if (release.youtube_url !== undefined) {
+    payload.youtubeUrl = release.youtube_url ? stripUnnecessaryYouTubeShareParams(release.youtube_url) : release.youtube_url;
+  }
+  if (release.youtube_channel_id !== undefined) {
+    payload.youtubeChannelId = release.youtube_channel_id
+      ? resolveConfiguredYouTubeChannelId(release.youtube_channel_id)
+      : release.youtube_channel_id;
+  }
+  if (release.youtube_channel_url !== undefined) {
+    payload.youtubeChannelUrl = release.youtube_channel_url
+      ? normalizeYouTubeChannelUrl(release.youtube_channel_url)
+      : release.youtube_channel_url;
+  }
   if (release.thumbnail_url !== undefined) payload.thumbnailUrl = release.thumbnail_url;
   if (release.poster_url !== undefined) payload.posterUrl = release.poster_url;
   if (release.chorus_vocalists !== undefined) payload.chorusVocalists = release.chorus_vocalists;

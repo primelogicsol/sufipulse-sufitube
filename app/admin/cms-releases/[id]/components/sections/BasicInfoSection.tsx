@@ -1,6 +1,7 @@
 import React from 'react';
 import { Loader2 } from 'lucide-react';
 import type { CMSRelease } from '@/lib/cms-storage';
+import { YOUTUBE_CANONICAL_PUBLIC_URL, YOUTUBE_CHANNEL_ID } from '@/lib/youtube-identity';
 
 interface BasicInfoSectionProps {
   form: Partial<CMSRelease>;
@@ -134,7 +135,7 @@ export function BasicInfoSection({
               value={form.youtubeChannelId || ''}
               onChange={handleInputChange}
               className="form-input w-full"
-              placeholder="e.g., UCraDr3i5A3k0j7typ6tOOsQ"
+              placeholder={`e.g., ${YOUTUBE_CHANNEL_ID}`}
             />
             <p className="text-xs mt-1" style={{color: 'var(--dash-text-muted)'}}>
               Default comes from fetched YouTube video metadata. You can override it per release for multi-channel publishing.
@@ -156,7 +157,7 @@ export function BasicInfoSection({
               value={form.youtubeChannelUrl || ''}
               onChange={handleInputChange}
               className="form-input w-full"
-              placeholder="https://www.youtube.com/channel/..."
+              placeholder={YOUTUBE_CANONICAL_PUBLIC_URL}
             />
             <p className="text-xs mt-1" style={{color: 'var(--dash-text-muted)'}}>
               If set, this URL is used by subscribe actions on the public release page. Keep this as override when release belongs to a different channel.

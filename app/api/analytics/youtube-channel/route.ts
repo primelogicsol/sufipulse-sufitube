@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
+import { resolveConfiguredYouTubeChannelId } from '@/lib/youtube-identity';
 
-const CHANNEL_ID = process.env.YOUTUBE_CHANNEL_ID || 'UCraDr3i5A3k0j7typ6tOOsQ';
+const CHANNEL_ID = resolveConfiguredYouTubeChannelId(process.env.YOUTUBE_CHANNEL_ID);
 const CACHE_TTL = 4 * 60 * 60 * 1000; // 4 hours
 
 let _cache: { data: ChannelStats; at: number } | null = null;

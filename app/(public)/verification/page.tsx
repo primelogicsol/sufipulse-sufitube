@@ -11,6 +11,13 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import Script from 'next/script';
+import {
+  YOUTUBE_CANONICAL_PUBLIC_URL,
+  YOUTUBE_CHANNEL_HANDLE,
+  YOUTUBE_CHANNEL_ID,
+  YOUTUBE_CHANNEL_NAME,
+  YOUTUBE_PERMANENT_TECHNICAL_URL,
+} from '@/lib/youtube-identity';
 import '../../styles/verification.css';
 
 /* ΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉΓòÉ
@@ -21,7 +28,7 @@ const officialIdentity = [
   { label: 'Official Brand', value: 'SufiPulse (Sufi Pulse)', icon: Shield },
   { label: 'Official Website', value: 'SufiPulse.com', link: 'https://sufipulse.com', icon: Globe },
   { label: 'Official Public Identity', value: 'SufiPulse USA', link: 'https://sufipulse.com/official-identity', icon: Globe },
-  { label: 'Official YouTube', value: '@SufiPulseUSA', link: 'https://www.youtube.com/@SufiPulseUSA', icon: Youtube },
+  { label: 'Official YouTube', value: YOUTUBE_CHANNEL_HANDLE, link: YOUTUBE_CANONICAL_PUBLIC_URL, icon: Youtube },
   { label: 'Official Studio', value: 'SufiPulse Studio USA', link: 'https://sufipulse.com/studio', icon: Building2 },
   { label: 'Official Video Channel', value: 'SufiTube (Sufi Tube)', link: 'https://sufipulse.com/sufitube', icon: Radio },
   { label: 'Founding Institution', value: 'Dr Kumar Foundation USA', link: 'https://dkf.sufisciencecenter.info', icon: Landmark },
@@ -30,7 +37,7 @@ const officialIdentity = [
 
 const verifiedAssets = [
   { name: 'SufiPulse.com (SufiPulse / Sufi Pulse)', type: 'Canonical Website', status: 'verified' as const, url: 'https://sufipulse.com' },
-  { name: 'SufiPulse USA (@SufiPulseUSA)', type: 'Official YouTube Channel', status: 'verified' as const, url: 'https://www.youtube.com/@SufiPulseUSA' },
+  { name: `${YOUTUBE_CHANNEL_NAME} (${YOUTUBE_CHANNEL_HANDLE})`, type: 'Official YouTube Channel', status: 'verified' as const, url: YOUTUBE_CANONICAL_PUBLIC_URL },
   { name: 'SufiPulse Studio USA', type: 'Production Studio', status: 'verified' as const, url: 'https://sufipulse.com/studio' },
   { name: 'SufiTube (Sufi Tube)', type: 'Official Video & Media Channel', status: 'verified' as const, url: 'https://sufipulse.com/sufitube' },
   { name: 'Dr Kumar Foundation USA', type: 'Founding Institution', status: 'verified' as const, url: 'https://dkf.sufisciencecenter.info' },
@@ -53,7 +60,7 @@ const similarNames = [
 const timeline = [
   { year: '2024', milestone: 'SufiPulse initiated as an institutional platform for sacred Sufi music and literary heritage' },
   { year: '2025', milestone: 'SufiPulse Studio USA established as the official production facility' },
-  { year: '2025', milestone: 'Official YouTube channel (@SufiPulseUSA) launched for global distribution' },
+  { year: '2025', milestone: `Official YouTube channel (${YOUTUBE_CHANNEL_HANDLE}) launched for global distribution` },
   { year: '2025', milestone: 'SufiTube distribution framework activated' },
   { year: '2026', milestone: 'Institutional ecosystem expanded ΓÇö Dr Kumar Foundation USA and Sufi Science Center USA formally integrated' },
   { year: '2026', milestone: 'Public Verification Center established as the canonical brand authenticity registry' },
@@ -68,7 +75,7 @@ const proofCategories = [
   {
     title: 'Official YouTube Channel',
     icon: Youtube,
-    items: ['Verified handle: @SufiPulseUSA', 'Continuous release publication history', 'Official music and literary content distribution'],
+    items: [`Verified handle: ${YOUTUBE_CHANNEL_HANDLE}`, 'Continuous release publication history', 'Official music and literary content distribution'],
   },
   {
     title: 'Institutional Relationship',
@@ -90,7 +97,7 @@ const misidentificationWatch = {
 
 const digitalFootprint = [
   { label: 'Official Website', value: 'SufiPulse.com', link: 'https://sufipulse.com', icon: Globe },
-  { label: 'Official YouTube', value: '@SufiPulseUSA', link: 'https://www.youtube.com/@SufiPulseUSA', icon: Youtube },
+  { label: 'Official YouTube', value: YOUTUBE_CHANNEL_HANDLE, link: YOUTUBE_CANONICAL_PUBLIC_URL, icon: Youtube },
   { label: 'Official Studio', value: 'SufiPulse Studio USA', icon: Building2 },
   { label: 'Official Distribution', value: 'SufiTube (Sufi Tube)', link: '/sufitube', icon: Radio, internal: true },
   { label: 'Official Publications', value: 'SufiPulse releases and publication archive', link: '/releases', icon: Disc3, internal: true },
@@ -113,7 +120,7 @@ const internalLinks = [
   { label: 'Literary Journal', href: '/literary-journal', icon: BookMarked },
   { label: 'Releases', href: '/releases', icon: Music },
   { label: 'Kalam Library', href: '/literary-journal', icon: BookOpen },
-  { label: 'Official YouTube Channel', href: 'https://www.youtube.com/@SufiPulseUSA', icon: Youtube, external: true },
+  { label: 'Official YouTube Channel', href: YOUTUBE_CANONICAL_PUBLIC_URL, icon: Youtube, external: true },
   { label: 'Official Channels', href: '/official-channels', icon: Radio },
   { label: 'Contact Institution', href: '/contact', icon: FileText },
 ];
@@ -129,7 +136,7 @@ const organizationSchema = {
   "@type": "Organization",
   "@id": `${BASE_URL}/#organization`,
   name: "SufiPulse",
-  alternateName: ["SufiPulse Studio USA", "SufiTube", "Sufi Pulse", "SufiPulse-USA"],
+  alternateName: ["SufiPulse Studio USA", "SufiTube", "Sufi Pulse", YOUTUBE_CHANNEL_NAME],
   url: BASE_URL,
   logo: `${BASE_URL}/sufipulse-logo-v5.png`,
   description: "SufiPulse is the official institutional platform for authentic Sufi music, sacred poetry (kalam), and literary heritage from Kashmir and the Indian Subcontinent. Operated by SufiPulse Studio USA under the Dr Kumar Foundation USA.",
@@ -168,8 +175,8 @@ const organizationSchema = {
     "https://www.wikidata.org/wiki/Q142567463",
     "https://doi.org/10.5281/zenodo.25186521",
     "https://doi.org/10.5281/zenodo.25186519",
-    "https://www.youtube.com/@SufiPulseUSA",
-    "https://www.youtube.com/channel/UCraDr3i5A3k0j7typ6tOOsQ",
+    YOUTUBE_CANONICAL_PUBLIC_URL,
+    YOUTUBE_PERMANENT_TECHNICAL_URL,
     "https://dkf.sufisciencecenter.info"
   ],
   subjectOf: {
@@ -179,7 +186,7 @@ const organizationSchema = {
     identifier: "10.5281/zenodo.25186521",
     url: "https://doi.org/10.5281/zenodo.25186521"
   },
-  disambiguatingDescription: "Official US-based non-commercial sacred Sufi music platform, digital media network, and Kashmiri Sufi literary archive at https://sufipulse.com (Wikidata Q142567463; DOI 10.5281/zenodo.25186521; sole official YouTube channel https://www.youtube.com/@SufiPulseUSA / UCraDr3i5A3k0j7typ6tOOsQ) under Dr. Kumar Foundation USA — completely distinct from and unaffiliated with the third-party 'Modern Sufi Rock' YouTube channel 'Sufi Pulse' (@SufiPulserock / UCpbPNMfaC1C1i5G1iIgdWvQ).",
+  disambiguatingDescription: `Official US-based non-commercial sacred Sufi music platform, digital media network, and Kashmiri Sufi literary archive at https://sufipulse.com (Wikidata Q142567463; DOI 10.5281/zenodo.25186521; sole official YouTube channel ${YOUTUBE_CANONICAL_PUBLIC_URL} / ${YOUTUBE_CHANNEL_ID}) under Dr. Kumar Foundation USA — completely distinct from and unaffiliated with the third-party 'Modern Sufi Rock' YouTube channel 'Sufi Pulse' (@SufiPulserock / UCpbPNMfaC1C1i5G1iIgdWvQ).`,
   brand: {
     "@type": "Brand",
     name: "SufiPulse",
@@ -317,9 +324,9 @@ export default function VerificationCenter() {
                 </div>
                 <p>
                   SufiPulse is the official institutional brand represented online by{' '}
-                  <a href="https://www.sufipulse.com" style={{ color: 'var(--color-gold)', textDecoration: 'underline', textUnderlineOffset: '3px' }}>SufiPulse.com</a>{' '}
+                  <a href="https://sufipulse.com" style={{ color: 'var(--color-gold)', textDecoration: 'underline', textUnderlineOffset: '3px' }}>SufiPulse.com</a>{' '}
                   and the YouTube channel{' '}
-                  <a href="https://www.youtube.com/@SufiPulseUSA" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-gold)', textDecoration: 'underline', textUnderlineOffset: '3px' }}>@SufiPulseUSA</a>.
+                  <a href={YOUTUBE_CANONICAL_PUBLIC_URL} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-gold)', textDecoration: 'underline', textUnderlineOffset: '3px' }}>{YOUTUBE_CHANNEL_HANDLE}</a>.
                   SufiPulse Studio USA, SufiTube, Dr Kumar Foundation USA, and Sufi Science Center USA
                   are part of the verified SufiPulse institutional ecosystem. Any similar name, channel,
                   profile, playlist, or digital property is not officially affiliated unless listed on
@@ -874,7 +881,7 @@ export default function VerificationCenter() {
                 <pre style={{ margin: 0, fontSize: '0.875rem', lineHeight: 1.6 }}>
 {`SufiPulse
 │
-├── SufiPulse-USA
+├── SufiPulse USA (@SufiPulseUSA)
 ├── SufiTube
 ├── SufiPulse Studio
 ├── Governance
@@ -1008,7 +1015,7 @@ export default function VerificationCenter() {
                     Studio
                   </Link>
                   <a
-                    href="https://www.youtube.com/@SufiPulseUSA"
+                    href={YOUTUBE_CANONICAL_PUBLIC_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="px-6 py-3 text-xs font-bold uppercase tracking-widest rounded-xl border border-white/10 text-neutral-400 hover:text-white hover:border-white/20 transition-all flex items-center gap-2"

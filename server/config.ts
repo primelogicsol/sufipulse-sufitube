@@ -7,6 +7,8 @@
  * Add new env vars here, not scattered throughout the codebase.
  */
 
+import { YOUTUBE_CHANNEL_ID } from '../lib/youtube-identity';
+
 const opt = (key: string, fallback = ''): string =>
   process.env[key]?.trim() || fallback;
 
@@ -92,7 +94,7 @@ export const config = {
   // ─── YouTube ──────────────────────────────────────────────────────────────
   youtube: {
     apiKey: opt('YOUTUBE_API_KEY'),
-    defaultChannelId: opt('YOUTUBE_CHANNEL_ID', 'UCraDr3i5A3k0j7typ6tOOsQ'),
+    defaultChannelId: opt('YOUTUBE_CHANNEL_ID', YOUTUBE_CHANNEL_ID),
     cacheExpiryMs: optInt('YOUTUBE_CACHE_EXPIRY_MS', 4 * 60 * 60 * 1000), // 4 h
   },
 

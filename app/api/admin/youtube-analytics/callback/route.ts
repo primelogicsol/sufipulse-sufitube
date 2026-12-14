@@ -1,10 +1,11 @@
 import { timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { saveYTAnalyticsToken, normalizeYTAnalyticsCredential } from '@/app/lib/server/youtube-analytics-oauth-store';
+import { YOUTUBE_CHANNEL_ID } from '@/lib/youtube-identity';
 
 const OAUTH_STATE_COOKIE = 'sufipulse_yt_oauth_state';
 const OAUTH_RETURN_COOKIE = 'sufipulse_yt_oauth_return';
-const CANONICAL_CHANNEL_ID = 'UCraDr3i5A3k0j7typ6tOOsQ';
+const CANONICAL_CHANNEL_ID = YOUTUBE_CHANNEL_ID;
 
 function statesMatch(expected: string | undefined, received: string | null): boolean {
   if (!expected || !received) return false;

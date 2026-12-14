@@ -7,6 +7,7 @@ import { graphResolver } from '@/lib/graph-resolver';
 import { registriesStorage } from '@/lib/registries-storage';
 import { crawlerRegistry } from '@/lib/crawler-registry';
 import { brandRegistry } from '@/lib/brand-registry';
+import { YOUTUBE_CHANNEL_ID } from '@/lib/youtube-identity';
 import { organicDiscoveryTelemetry } from '@/lib/organic-discovery-telemetry';
 import {
   getGoogleSearchConsoleReport,
@@ -253,7 +254,7 @@ export async function GET(request: NextRequest) {
         lastSync: youtubeDiscovery.fetchedAt,
         detail:
           youtubeDiscovery.channelIdentity.totalVideos !== null
-            ? `Channel UCraDr3i5A3k0j7typ6tOOsQ verified (${youtubeDiscovery.channelIdentity.totalVideos} videos, ${youtubeDiscovery.channelIdentity.subscribers?.toLocaleString()} subscribers)`
+            ? `Channel ${YOUTUBE_CHANNEL_ID} verified (${youtubeDiscovery.channelIdentity.totalVideos} videos, ${youtubeDiscovery.channelIdentity.subscribers?.toLocaleString()} subscribers)`
             : 'Unable to fetch channel statistics.',
       },
       {

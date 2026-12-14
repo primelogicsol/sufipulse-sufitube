@@ -5,6 +5,11 @@ import { AuthProvider } from "./contexts/AuthContext";
 import Atmosphere from "./components/media/Atmosphere";
 import { ScrollToTop } from "@/app/components/navigation/ScrollToTop";
 import { OrganicDiscoveryTracker } from "@/app/components/seo/OrganicDiscoveryTracker";
+import {
+  YOUTUBE_CANONICAL_PUBLIC_URL,
+  YOUTUBE_CHANNEL_ID,
+  YOUTUBE_PERMANENT_TECHNICAL_URL,
+} from "@/lib/youtube-identity";
 
 // Canonical authority always resolves to https://sufipulse.com (non-www).
 const BASE_URL = 'https://sufipulse.com';
@@ -113,7 +118,7 @@ const organizationSchema = {
     height: 512,
   },
   description: "SufiPulse (also searched as Sufi Pulse) is the official institutional and creative media platform at SufiPulse.com for original Sufi music, sacred kalam, mystical poetry, and cultural heritage, operating through SufiPulse USA, SufiPulse Studio USA, and SufiTube (Sufi Tube).",
-  disambiguatingDescription: "Official US-based non-commercial sacred Sufi music platform, digital media network, and Kashmiri Sufi literary archive at https://sufipulse.com (Wikidata Q142567463; DOI 10.5281/zenodo.25186521; sole official YouTube channel https://www.youtube.com/@SufiPulseUSA / UCraDr3i5A3k0j7typ6tOOsQ) under Dr. Kumar Foundation USA — completely distinct from and unaffiliated with the third-party 'Modern Sufi Rock' YouTube channel 'Sufi Pulse' (@SufiPulserock / UCpbPNMfaC1C1i5G1iIgdWvQ).",
+  disambiguatingDescription: `Official US-based non-commercial sacred Sufi music platform, digital media network, and Kashmiri Sufi literary archive at https://sufipulse.com (Wikidata Q142567463; DOI 10.5281/zenodo.25186521; sole official YouTube channel ${YOUTUBE_CANONICAL_PUBLIC_URL} / ${YOUTUBE_CHANNEL_ID}) under Dr. Kumar Foundation USA — completely distinct from and unaffiliated with the third-party 'Modern Sufi Rock' YouTube channel 'Sufi Pulse' (@SufiPulserock / UCpbPNMfaC1C1i5G1iIgdWvQ).`,
   founder: {
     "@type": "Person",
     "@id": `${BASE_URL}/#founder`,
@@ -186,8 +191,8 @@ const organizationSchema = {
     "https://sufipulse.com/official-identity",
     "https://sufipulse.com/verification",
     "https://sufipulse.com/sufitube",
-    "https://www.youtube.com/@SufiPulseUSA",
-    "https://www.youtube.com/channel/UCraDr3i5A3k0j7typ6tOOsQ",
+    YOUTUBE_CANONICAL_PUBLIC_URL,
+    YOUTUBE_PERMANENT_TECHNICAL_URL,
     "https://www.instagram.com/sufipulseusa/",
     "https://www.facebook.com/profile.php?id=61591758150138",
     "https://www.facebook.com/groups/1100263345262190",

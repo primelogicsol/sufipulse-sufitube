@@ -1,5 +1,6 @@
 import { getTable, type YouTubeAnalyticsSnapshot } from './database-schema';
 import type { YouTubeGeographySnapshot } from './youtube-geography';
+import { YOUTUBE_CHANNEL_ID } from './youtube-identity';
 
 export type GlobalReachPayload = PublicGlobalReachPayload;
 export type AnalyticsSnapshot = YouTubeAnalyticsSnapshot;
@@ -63,7 +64,7 @@ export interface PublicGlobalReachPayload {
 // Initial default data: Verified Institutional Baseline
 export const DEFAULT_PAYLOAD: AnalyticsSnapshot = {
   id: "lifetime",
-  channelId: 'UCraDr3i5A3k0j7typ6tOOsQ',
+  channelId: YOUTUBE_CHANNEL_ID,
   scope: 'lifetime',
   status: 'active',
   title: "SufiPulse Global Reach",

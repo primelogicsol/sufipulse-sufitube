@@ -6,13 +6,14 @@ import { BookOpen, ArrowRight } from 'lucide-react';
 import { PortalVisitorCounter } from './PortalVisitorCounter';
 import { PlatformWordmark } from './header/PlatformWordmark';
 import { UpgradeModal } from '@/app/components/ui/UpgradeModal';
+import { YOUTUBE_CANONICAL_PUBLIC_URL, YOUTUBE_SUBSCRIBE_URL } from '@/lib/youtube-identity';
 
 // Verified social channels — source: canonical Official Channels registry.
 // Only verified=true AND non-null url entries are rendered.
 const VERIFIED_SOCIAL = [
   {
     platform: 'YouTube',
-    url: 'https://www.youtube.com/@SufiPulseUSA',
+    url: YOUTUBE_CANONICAL_PUBLIC_URL,
     label: 'SufiPulse on YouTube',
     tooltip: 'YouTube',
     hoverClass: 'hover:border-red-600/60 hover:text-red-400',
@@ -183,7 +184,7 @@ export function Footer() {
         {/* 2. YOUTUBE SUBSCRIBE PANEL */}
         <div className="mt-14 pt-8 border-t border-[var(--color-gold)]/10">
           <a
-            href="https://www.youtube.com/channel/UCraDr3i5A3k0j7typ6tOOsQ?sub_confirmation=1"
+            href={YOUTUBE_SUBSCRIBE_URL}
             target="_blank"
             rel="noopener noreferrer"
             className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5 px-7 py-5 rounded-xl bg-[rgba(200,167,94,0.04)] border border-[rgba(200,167,94,0.15)] hover:border-[rgba(200,167,94,0.35)] hover:bg-[rgba(200,167,94,0.08)] transition-all duration-300 group"

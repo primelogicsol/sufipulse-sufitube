@@ -1,6 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { CANONICAL_ORIGIN } from './canonical-seo';
+import {
+  YOUTUBE_CANONICAL_PUBLIC_URL,
+  YOUTUBE_CHANNEL_HANDLE,
+  YOUTUBE_CHANNEL_NAME,
+  normalizeYouTubeChannelUrl,
+} from './youtube-identity';
 
 // 1. Official Brand Asset Interface
 export interface BrandAssetRecord {
@@ -93,9 +99,16 @@ class BrandRegistryManager {
         let dirty = false;
 
         this.assets = (parsed.assets || []).map((a: BrandAssetRecord) => {
-          const normalizedUrl = a.url ? a.url.replace('https://www.sufipulse.com', CANONICAL_ORIGIN) : a.url;
-          if (normalizedUrl !== a.url) dirty = true;
-          return { ...a, url: normalizedUrl };
+          let normalizedUrl = a.url ? a.url.replace('https://www.sufipulse.com', CANONICAL_ORIGIN) : a.url;
+          let normalizedName = a.name;
+          if (a.type === 'youtube_channel' || a.id === 'sufipulse-usa') {
+            normalizedUrl = normalizeYouTubeChannelUrl(normalizedUrl, { preferTechnical: false });
+            if (normalizedName === 'SufiPulse-USA') {
+              normalizedName = YOUTUBE_CHANNEL_NAME;
+            }
+          }
+          if (normalizedUrl !== a.url || normalizedName !== a.name) dirty = true;
+          return { ...a, name: normalizedName, url: normalizedUrl };
         });
 
         // Quarantine historical synthetic June 2026 SERP/AI citation counts
@@ -172,10 +185,10 @@ class BrandRegistryManager {
       case 'sufipulse-usa':
         return {
           id: 'sufipulse-usa',
-          name: 'SufiPulse USA',
+          name: YOUTUBE_CHANNEL_NAME,
           type: 'youtube_channel',
-          url: 'https://www.youtube.com/channel/UCraDr3i5A3k0j7typ6tOOsQ',
-          description: 'Official public music & distribution identity and primary YouTube channel (@SufiPulseUSA).',
+          url: YOUTUBE_CANONICAL_PUBLIC_URL,
+          description: `Official public music & distribution identity and primary YouTube channel (${YOUTUBE_CHANNEL_HANDLE}).`,
           status: 'verified',
         };
       case 'sufipulse-studio':

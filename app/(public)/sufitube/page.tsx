@@ -3,6 +3,11 @@ import Image from 'next/image';
 import { Metadata } from 'next';
 import { PageContainer } from '../../components/layout/PageContainer';
 import { HeroCTAGroup } from '../../components/ui/HeroCTAGroup';
+import {
+  YOUTUBE_CANONICAL_PUBLIC_URL,
+  YOUTUBE_CHANNEL_HANDLE,
+  YOUTUBE_SUBSCRIBE_URL,
+} from '@/lib/youtube-identity';
 
 export const metadata: Metadata = {
   title: 'SufiTube (Sufi Tube) — Official Video & Sacred-Media Channel',
@@ -44,7 +49,7 @@ const sufitubeSchema = {
     name: 'SufiTube',
     alternateName: ['Sufi Tube', 'SufiPulse YouTube', 'SufiPulse USA Channel'],
     url: 'https://sufipulse.com/sufitube',
-    broadcastChannelId: '@SufiPulseUSA',
+    broadcastChannelId: YOUTUBE_CHANNEL_HANDLE,
     broadcastServiceTier: 'Premium',
     inBroadcastLineup: {
       '@type': 'CableOrSatelliteService',
@@ -139,7 +144,7 @@ export default function SufiTubePage() {
 
               <div className="mb-14">
                 <HeroCTAGroup 
-                  primary={{ label: "Visit Official YouTube Channel", href: "https://www.youtube.com/channel/UCraDr3i5A3k0j7typ6tOOsQ" }}
+                  primary={{ label: "Visit Official YouTube Channel", href: YOUTUBE_CANONICAL_PUBLIC_URL }}
                   secondary={{ label: "View Official Channels", href: "/official-channels" }}
                 />
               </div>
@@ -250,7 +255,7 @@ export default function SufiTubePage() {
 
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
-                  <p className="font-semibold text-[var(--color-text-primary)] text-base">@SufiPulseUSA</p>
+                  <p className="font-semibold text-[var(--color-text-primary)] text-base">{YOUTUBE_CHANNEL_HANDLE}</p>
                   <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-bold uppercase tracking-wider bg-emerald-400/10 border border-emerald-400/20 rounded-full px-2 py-0.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0" />
                     Verified
@@ -261,7 +266,7 @@ export default function SufiTubePage() {
                 </p>
                 <div className="flex flex-wrap items-center gap-3">
                   <a
-                    href="https://www.youtube.com/channel/UCraDr3i5A3k0j7typ6tOOsQ?sub_confirmation=1"
+                    href={YOUTUBE_SUBSCRIBE_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-red-700 text-white font-bold text-xs uppercase tracking-wide hover:bg-red-600 transition-colors"

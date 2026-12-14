@@ -1,5 +1,6 @@
 import type { CMSRelease } from './cms-storage';
 import { getWriterDisplayName, getVocalistDisplayName } from './cms-storage';
+import { YOUTUBE_CANONICAL_PUBLIC_URL, stripUnnecessaryYouTubeShareParams } from './youtube-identity';
 
 interface SocialShareKit {
   generatedAt: string;
@@ -14,9 +15,10 @@ interface SocialShareKit {
 
 export function generateSocialShareKit(release: CMSRelease): SocialShareKit {
   const title = release.title || 'New Kalam';
-  const ytUrl = release.youtubePlaylistId
+  const rawYtUrl = release.youtubePlaylistId
     ? `https://www.youtube.com/watch?v=${release.youtubeId}&list=${release.youtubePlaylistId}`
     : `https://www.youtube.com/watch?v=${release.youtubeId}`;
+  const ytUrl = stripUnnecessaryYouTubeShareParams(rawYtUrl);
 
   const isFootprints =
     release.id?.includes('1794752884539') ||
@@ -177,7 +179,7 @@ export function generateSocialShareKit(release: CMSRelease): SocialShareKit {
     ``,
     `▶️ ${ytUrl}`,
     ``,
-    `Subscribe: https://www.youtube.com/@sufipulse/`,
+    `Subscribe: ${YOUTUBE_CANONICAL_PUBLIC_URL}`,
     ``,
     `${coreHashtags}`,
   ].filter(l => l !== null).join('\n');

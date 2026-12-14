@@ -1,5 +1,10 @@
 import Link from 'next/link';
 import Image from 'next/image';
+import {
+  YOUTUBE_CANONICAL_PUBLIC_URL,
+  YOUTUBE_CHANNEL_HANDLE,
+  YOUTUBE_CHANNEL_ID,
+} from '@/lib/youtube-identity';
 import { Metadata } from 'next';
 import { PageContainer } from '../../components/layout/PageContainer';
 import { Section } from '../../components/layout/Section';
@@ -88,7 +93,7 @@ const identityFaqSchema = {
       name: 'How are SufiPulse, Sufi Pulse, SufiPulse USA, SufiPulse Studio USA, and SufiTube (Sufi Tube) related?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'SufiPulse (and its recognized two-word search form Sufi Pulse) is the root institutional and creative identity anchored at SufiPulse.com. It produces works through SufiPulse Studio USA, publishes music as SufiPulse USA, and presents official videos and premieres through SufiTube (Sufi Tube) at sufipulse.com/sufitube and YouTube (@SufiPulseUSA).',
+        text: `SufiPulse (and its recognized two-word search form Sufi Pulse) is the root institutional and creative identity anchored at SufiPulse.com. It produces works through SufiPulse Studio USA, publishes music as SufiPulse USA, and presents official videos and premieres through SufiTube (Sufi Tube) at sufipulse.com/sufitube and YouTube (${YOUTUBE_CHANNEL_HANDLE}).`,
       },
     },
     {
@@ -104,7 +109,7 @@ const identityFaqSchema = {
       name: 'What is the official SufiPulse YouTube channel, and is SufiPulse affiliated with other "Sufi Pulse" channels?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'The sole official YouTube channel of SufiPulse (SufiPulse USA / SufiTube, Wikidata Q142567463) is https://www.youtube.com/@SufiPulseUSA (Channel ID: UCraDr3i5A3k0j7typ6tOOsQ), stewarded by Dr. Kumar Foundation USA. Unrelated third-party YouTube channels or commercial bands using the two-word name "Sufi Pulse" — including the independent "Modern Sufi Rock" YouTube channel @SufiPulserock (UCpbPNMfaC1C1i5G1iIgdWvQ) — are completely separate entities and unaffiliated with SufiPulse.com.',
+        text: `The sole official YouTube channel of SufiPulse (SufiPulse USA / SufiTube, Wikidata Q142567463) is ${YOUTUBE_CANONICAL_PUBLIC_URL} (Channel ID: ${YOUTUBE_CHANNEL_ID}), stewarded by Dr. Kumar Foundation USA. Unrelated third-party YouTube channels or commercial bands using the two-word name "Sufi Pulse" — including the independent "Modern Sufi Rock" YouTube channel @SufiPulserock (UCpbPNMfaC1C1i5G1iIgdWvQ) — are completely separate entities and unaffiliated with SufiPulse.com.`,
       },
     },
   ],

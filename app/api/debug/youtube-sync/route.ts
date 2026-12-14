@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { youtubeService } from '@/lib/youtube-service';
 import { cmsServerStorage } from '@/lib/cms-storage-server';
 import { requireAdmin } from '@/server/middleware/authenticate';
+import { resolveConfiguredYouTubeChannelId } from '@/lib/youtube-identity';
 import fs from 'fs';
 import path from 'path';
 
@@ -11,7 +12,9 @@ export async function GET(request: NextRequest) {
 
   try {
     const configuredApiKey = process.env.YOUTUBE_API_KEY || process.env.NEXT_PUBLIC_YOUTUBE_API_KEY || '';
-    const channelId = process.env.YOUTUBE_CHANNEL_ID || process.env.NEXT_PUBLIC_YOUTUBE_CHANNEL_ID || 'UCraDr3i5A3k0j7typ6tOOsQ';
+    const channelId = resolveConfiguredYouTubeChannelId(
+      process.env.YOUTUBE_CHANNEL_ID || process.env.NEXT_PUBLIC_YOUTUBE_CHANNEL_ID
+    );
     const envLoaded = Boolean(configuredApiKey);
     const uploadsPlaylistId = channelId.startsWith('UC') ? `UU${channelId.slice(2)}` : '';
     const apiKeyPresent = Boolean(configuredApiKey && !configuredApiKey.includes('YOUR_'));

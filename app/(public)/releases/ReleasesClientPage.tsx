@@ -1,5 +1,6 @@
 "use client";
 import { ConsumptionCounter, useVerifiedConsumption } from '@/app/components/releases/VerifiedConsumption';
+import { YOUTUBE_CANONICAL_PUBLIC_URL } from '@/lib/youtube-identity';
 import { PageContainer } from '../../components/layout/PageContainer';
 import { FlagshipSpotlight } from '@/app/components/releases/FlagshipSpotlight';
 import { Section } from '../../components/layout/Section';
@@ -1232,7 +1233,7 @@ export default function Releases({
                 title="Official Broadcast Endpoints"
                 description="Stream authentic SufiPulse master releases 24/7 across our verified streaming platforms, continuous radio service, and official YouTube channel."
                 primaryCTA={{ label: "Access SufiPulse Radio", href: "/official-channels" }}
-                secondaryCTA={{ label: "YouTube Channel", href: "https://www.youtube.com/@SufiPulseUSA", variant: "red" }}
+                secondaryCTA={{ label: "YouTube Channel", href: YOUTUBE_CANONICAL_PUBLIC_URL, variant: "red" }}
                 tertiaryCTA={{ label: "Explore SufiWave", href: "/sufiwave" }}
                 shieldText="Governed Broadcast Framework"
                 background="midnight"

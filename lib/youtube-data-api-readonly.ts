@@ -3,6 +3,7 @@ import {
   getValidYTAnalyticsAccessToken,
   hasYTAnalyticsRefreshCredential,
 } from '@/app/lib/server/youtube-analytics-oauth-store';
+import { YOUTUBE_CHANNEL_ID, resolveConfiguredYouTubeChannelId } from './youtube-identity';
 
 export type YouTubeReadCredentialMode = 'youtube-oauth-client' | 'server-api-key';
 
@@ -133,9 +134,11 @@ function normalizeSecret(raw: unknown, keyName = ''): string {
 }
 
 function expectedChannelId(): string {
-  return normalizeSecret(
-    process.env.YOUTUBE_CHANNEL_ID || process.env.NEXT_PUBLIC_YOUTUBE_CHANNEL_ID || 'UCraDr3i5A3k0j7typ6tOOsQ',
-    'YOUTUBE_CHANNEL_ID'
+  return resolveConfiguredYouTubeChannelId(
+    normalizeSecret(
+      process.env.YOUTUBE_CHANNEL_ID || process.env.NEXT_PUBLIC_YOUTUBE_CHANNEL_ID || YOUTUBE_CHANNEL_ID,
+      'YOUTUBE_CHANNEL_ID'
+    )
   );
 }
 
@@ -299,7 +302,7 @@ function normalizeVideo(video: YouTubeApiItem): ReadOnlyYouTubeVideo {
     regionRestriction: video.contentDetails?.regionRestriction,
     channelId: video.snippet?.channelId,
     channelTitle: video.snippet?.channelTitle,
-    channelUrl: video.snippet?.channelId ? `https://youtube.com/channel/${video.snippet.channelId}` : undefined,
+    channelUrl: video.snippet?.channelId ? `https://www.youtube.com/channel/${video.snippet.channelId}` : undefined,
     fetchedAt: new Date().toISOString(),
     
     source: 'youtube',

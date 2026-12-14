@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/server/middleware/authenticate';
 import { analyticsStorage } from '@/lib/analytics-storage';
+import { resolveConfiguredYouTubeChannelId } from '@/lib/youtube-identity';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest) {
     // Check environment for OAuth
     const hasOAuthClient = !!(process.env.YOUTUBE_CLIENT_ID && process.env.YOUTUBE_CLIENT_SECRET);
     const hasRefreshToken = !!(process.env.YOUTUBE_REFRESH_TOKEN || process.env.YOUTUBE_OAUTH_REFRESH_TOKEN);
-    const channelId = process.env.YOUTUBE_CHANNEL_ID || 'UCraDr3i5A3k0j7typ6tOOsQ';
+    const channelId = resolveConfiguredYouTubeChannelId(process.env.YOUTUBE_CHANNEL_ID);
 
     return NextResponse.json({
       hasOAuthClient,

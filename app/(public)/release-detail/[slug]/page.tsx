@@ -1,5 +1,13 @@
 "use client";
 import { ConsumptionCounter, useVerifiedConsumption } from '@/app/components/releases/VerifiedConsumption';
+import {
+  YOUTUBE_CANONICAL_VIDEOS_URL,
+  YOUTUBE_CHANNEL_ID,
+  YOUTUBE_SUBSCRIBE_URL,
+  extractYouTubeChannelId,
+  normalizeYouTubeChannelUrl,
+  resolveConfiguredYouTubeChannelId,
+} from '@/lib/youtube-identity';
 import { useParams } from "next/navigation";
 import {
   useState,
@@ -1010,26 +1018,28 @@ function Release() {
     release?.publicYouTubeChannelUrl ||
     "";
 
-  const envChannelId =
-    process.env.NEXT_PUBLIC_YOUTUBE_CHANNEL_ID || "UCraDr3i5A3k0j7typ6tOOsQ";
-  const envChannelUrl =
-    process.env.NEXT_PUBLIC_YOUTUBE_CHANNEL_URL ||
-    `https://www.youtube.com/channel/${envChannelId}`;
+  const envChannelId = resolveConfiguredYouTubeChannelId(
+    process.env.NEXT_PUBLIC_YOUTUBE_CHANNEL_ID
+  );
+  const envChannelUrl = normalizeYouTubeChannelUrl(
+    process.env.NEXT_PUBLIC_YOUTUBE_CHANNEL_URL,
+    { preferTechnical: false }
+  );
 
   const effectiveYouTubeChannelId = String(
     releaseChannelId ||
+      extractYouTubeChannelId(releaseChannelUrl) ||
       extractYouTubeChannelIdFromUrl(releaseChannelUrl) ||
       envChannelId ||
-      ""
+      YOUTUBE_CHANNEL_ID
   ).trim();
-  const effectiveYouTubeChannelUrl = String(
-    releaseChannelUrl ||
-      envChannelUrl ||
-      `https://www.youtube.com/channel/${effectiveYouTubeChannelId}`
-  ).trim();
+  const effectiveYouTubeChannelUrl = normalizeYouTubeChannelUrl(
+    releaseChannelUrl || envChannelUrl,
+    { preferTechnical: false }
+  );
   const youtubeSubscribeUrl = effectiveYouTubeChannelId
     ? `https://www.youtube.com/channel/${effectiveYouTubeChannelId}?sub_confirmation=1`
-    : `${effectiveYouTubeChannelUrl}${effectiveYouTubeChannelUrl.includes("?") ? "&" : "?"}sub_confirmation=1`;
+    : normalizeYouTubeChannelUrl(effectiveYouTubeChannelUrl, { subConfirmation: true });
   const joinSufiPulseUrl = process.env.NEXT_PUBLIC_JOIN_URL || "/register";
 
   const thumbnailCandidates = buildYouTubeThumbnailCandidates(resolvedVideoId, [
@@ -2528,7 +2538,7 @@ function Release() {
                       href={
                         release?.youtubePlaylistId
                           ? `https://www.youtube.com/playlist?list=${release.youtubePlaylistId}`
-                          : `https://www.youtube.com/@sufipulse/videos`
+                          : YOUTUBE_CANONICAL_VIDEOS_URL
                       }
                       target="_blank"
                       rel="noopener noreferrer"
@@ -2670,7 +2680,7 @@ function Release() {
               {/* Action Buttons */}
               <div className="flex items-center gap-2 sm:gap-3 lg:pb-2 flex-shrink-0">
                 <a
-                  href={`/api/track-click?type=release&slug=${release?.slug || slug}&action=subscribe_click&redirect=${encodeURIComponent(youtubeSubscribeUrl || "https://www.youtube.com/channel/UCraDr3i5A3k0j7typ6tOOsQ?sub_confirmation=1")}`}
+                  href={`/api/track-click?type=release&slug=${release?.slug || slug}&action=subscribe_click&redirect=${encodeURIComponent(youtubeSubscribeUrl || YOUTUBE_SUBSCRIBE_URL)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() =>

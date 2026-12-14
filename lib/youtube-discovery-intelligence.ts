@@ -18,6 +18,11 @@ import { getYouTubeStudioSnapshot, getYouTubeStudioLifetimeFunnel } from './yout
 import { getYouTubeGeographySnapshot } from './youtube-geography-import';
 import { cmsServerStorage } from './cms-storage-server';
 import { resolveCanonicalSongTitle } from './canonical-seo';
+import {
+  YOUTUBE_CHANNEL_ID,
+  YOUTUBE_CHANNEL_NAME,
+  YOUTUBE_PERMANENT_TECHNICAL_URL,
+} from './youtube-identity';
 
 export type SearchTermCategory = 'non_branded_sufi' | 'branded_sufipulse' | 'off_topic_legacy';
 
@@ -388,9 +393,9 @@ export async function getYouTubeDiscoveryIntelligence(forceRefresh = false): Pro
       liveApiConnected: true,
       errorMessage: null,
       channelIdentity: {
-        channelId: 'UCraDr3i5A3k0j7typ6tOOsQ',
-        name: 'SufiPulse USA',
-        url: 'https://www.youtube.com/channel/UCraDr3i5A3k0j7typ6tOOsQ',
+        channelId: YOUTUBE_CHANNEL_ID,
+        name: YOUTUBE_CHANNEL_NAME,
+        url: YOUTUBE_PERMANENT_TECHNICAL_URL,
         totalVideos: channelStats.videoCount,
         subscribers: channelStats.subscriberCount,
         publicCounterViews: channelStats.viewCount,
@@ -456,9 +461,9 @@ export async function getYouTubeDiscoveryIntelligence(forceRefresh = false): Pro
       liveApiConnected: false,
       errorMessage: err?.message || 'YouTube Analytics API unavailable.',
       channelIdentity: {
-        channelId: 'UCraDr3i5A3k0j7typ6tOOsQ',
-        name: 'SufiPulse USA',
-        url: 'https://www.youtube.com/channel/UCraDr3i5A3k0j7typ6tOOsQ',
+        channelId: YOUTUBE_CHANNEL_ID,
+        name: YOUTUBE_CHANNEL_NAME,
+        url: YOUTUBE_PERMANENT_TECHNICAL_URL,
         totalVideos: channelStats.videoCount,
         subscribers: channelStats.subscriberCount,
         publicCounterViews: channelStats.viewCount,

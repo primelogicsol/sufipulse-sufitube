@@ -7,6 +7,7 @@ import { Video, Headphones, Globe, Shield, ExternalLink, Radio, Youtube, Music2,
 import Image from 'next/image';
 import Link from 'next/link';
 import { StudioSpecialistRoster } from '@/app/components/studio/StudioSpecialistRoster';
+import { YOUTUBE_CANONICAL_PUBLIC_URL } from '@/lib/youtube-identity';
 import { StudioHero, StudioSectionHeader, StudioCardGrid, StudioLinkCard, StudioGovernancePanel } from '../../components/studio/StudioLayoutComponents';
 
 export default function OfficialChannels() {
@@ -38,7 +39,7 @@ export default function OfficialChannels() {
             name: 'YouTube',
             description: 'Primary video archive and global release channel.',
             purpose: 'Official release publication, legacy archival, and multilingual visual distribution.',
-            url: 'https://www.youtube.com/@SufiPulseUSA',
+            url: YOUTUBE_CANONICAL_PUBLIC_URL,
             buttonText: 'Visit Channel',
             icon: Youtube,
             verified: true,
@@ -152,7 +153,7 @@ export default function OfficialChannels() {
 
                             <div className="flex flex-col sm:flex-row items-center justify-center gap-5 mb-14">
                                 <a 
-                                    href="https://www.youtube.com/@SufiPulseUSA"
+                                    href={YOUTUBE_CANONICAL_PUBLIC_URL}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="px-8 py-3.5 bg-[var(--color-gold)] hover:bg-[#FDE68A] text-[var(--color-midnight)] font-bold rounded-[var(--radius-sm)] shadow-xl transition-all uppercase tracking-wider text-sm flex items-center gap-2"

@@ -1,6 +1,7 @@
 import { getValidYTAnalyticsAccessToken, normalizeYTAnalyticsCredential } from '@/app/lib/server/youtube-analytics-oauth-store';
+import { YOUTUBE_CHANNEL_ID } from './youtube-identity';
 
-export const CANONICAL_CHANNEL_ID = 'UCraDr3i5A3k0j7typ6tOOsQ';
+export const CANONICAL_CHANNEL_ID = YOUTUBE_CHANNEL_ID;
 
 export type YouTubeHealth = {
   oauth: 'CONNECTED' | 'REAUTH_REQUIRED' | 'ERROR';

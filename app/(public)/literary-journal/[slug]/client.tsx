@@ -1,5 +1,6 @@
 "use client"
 import { ForegroundYouTubeFrame } from "@/app/components/media/ForegroundYouTubeFrame";
+import { YOUTUBE_SUBSCRIBE_URL } from "@/lib/youtube-identity";
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -387,7 +388,7 @@ export default function LiteraryArticleClient() {
           </div>
         ) : (
           <a
-            href="https://www.youtube.com/channel/UCraDr3i5A3k0j7typ6tOOsQ?sub_confirmation=1"
+            href={YOUTUBE_SUBSCRIBE_URL}
             target="_blank"
             rel="noopener noreferrer"
             style={{

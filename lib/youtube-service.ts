@@ -1,4 +1,5 @@
 ﻿// lib/youtube-service.ts
+import { resolveConfiguredYouTubeChannelId } from './youtube-identity';
 
 /**
  * Format inference priority (from YouTube API data):
@@ -77,7 +78,7 @@ class YouTubeService {
     constructor(config: Partial<YouTubeServiceConfig> = {}) {
         this.config = {
             apiKey: config.apiKey || process.env.YOUTUBE_API_KEY || process.env.NEXT_PUBLIC_YOUTUBE_API_KEY || '',
-            channelId: config.channelId || 'UCraDr3i5A3k0j7typ6tOOsQ',
+            channelId: resolveConfiguredYouTubeChannelId(config.channelId || process.env.YOUTUBE_CHANNEL_ID || process.env.NEXT_PUBLIC_YOUTUBE_CHANNEL_ID),
             cacheExpiryMs: config.cacheExpiryMs || 4 * 60 * 60 * 1000, // 4 hours
             maxRetries: config.maxRetries || 3,
             retryDelayMs: config.retryDelayMs || 1000,
@@ -273,7 +274,7 @@ class YouTubeService {
                     regionRestriction: video.contentDetails?.regionRestriction,
                     channelId: video.snippet?.channelId,
                     channelTitle: video.snippet?.channelTitle,
-                    channelUrl: video.snippet?.channelId ? `https://youtube.com/channel/${video.snippet.channelId}` : undefined,
+                    channelUrl: video.snippet?.channelId ? `https://www.youtube.com/channel/${video.snippet.channelId}` : undefined,
                     fetchedAt: new Date().toISOString(),
 
                     source: 'youtube',
@@ -423,7 +424,7 @@ class YouTubeService {
                     regionRestriction: video.contentDetails?.regionRestriction,
                     channelId: video.snippet?.channelId,
                     channelTitle: video.snippet?.channelTitle,
-                    channelUrl: video.snippet?.channelId ? `https://youtube.com/channel/${video.snippet.channelId}` : undefined,
+                    channelUrl: video.snippet?.channelId ? `https://www.youtube.com/channel/${video.snippet.channelId}` : undefined,
                     fetchedAt: new Date().toISOString(),
 
                     source: 'youtube',
@@ -513,7 +514,7 @@ class YouTubeService {
                     regionRestriction: video.contentDetails?.regionRestriction,
                     channelId: video.snippet?.channelId,
                     channelTitle: video.snippet?.channelTitle,
-                    channelUrl: video.snippet?.channelId ? `https://youtube.com/channel/${video.snippet.channelId}` : undefined,
+                    channelUrl: video.snippet?.channelId ? `https://www.youtube.com/channel/${video.snippet.channelId}` : undefined,
                     fetchedAt: new Date().toISOString(),
 
                     source: 'youtube',
@@ -633,7 +634,7 @@ class YouTubeService {
                     regionRestriction: video.contentDetails?.regionRestriction,
                     channelId: video.snippet?.channelId,
                     channelTitle: video.snippet?.channelTitle,
-                    channelUrl: video.snippet?.channelId ? `https://youtube.com/channel/${video.snippet.channelId}` : undefined,
+                    channelUrl: video.snippet?.channelId ? `https://www.youtube.com/channel/${video.snippet.channelId}` : undefined,
                     fetchedAt: new Date().toISOString(),
 
                     source: 'youtube',

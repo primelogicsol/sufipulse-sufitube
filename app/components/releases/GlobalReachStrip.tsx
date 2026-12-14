@@ -6,6 +6,7 @@ import { ArrowRight, Globe, Users, TrendingUp, Loader2, RefreshCw, AlertCircle, 
 import type { GlobalReachPayload } from "@/lib/analytics-storage";
 import { useAuth } from "@/app/contexts/AuthContext";
 import GlobalAudienceByCountrySection from "./GlobalAudienceByCountrySection";
+import { YOUTUBE_CHANNEL_ID } from "@/lib/youtube-identity";
 
 function fmt(n: number | null | undefined): string {
   if (n === null || n === undefined) return "—";
@@ -540,7 +541,7 @@ export default function GlobalReachStrip() {
               </div>
               <div className="flex flex-col gap-1">
                 <span className="text-[9px] text-neutral-500 uppercase tracking-widest font-bold">Channel ID</span>
-                <span className="text-[11px] text-neutral-400 font-mono">UCraDr3i5A3k0j7typ6tOOsQ</span>
+                <span className="text-[11px] text-neutral-400 font-mono">{YOUTUBE_CHANNEL_ID}</span>
               </div>
               <div className="flex flex-col gap-1">
                 <span className="text-[9px] text-neutral-500 uppercase tracking-widest font-bold">Public Display Mode</span>

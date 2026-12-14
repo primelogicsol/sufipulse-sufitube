@@ -3,14 +3,20 @@ import { crawlerRegistry } from './crawler-registry';
 import { brandRegistry } from './brand-registry';
 import { registriesStorage } from './registries-storage';
 import { graphResolver } from './graph-resolver';
+import { YOUTUBE_CHANNEL_HANDLE, YOUTUBE_CHANNEL_NAME } from './youtube-identity';
 
 // 1. Official Brand Whitelist
 export const OFFICIAL_BRAND_WHITELIST = [
   'SufiPulse',
   'SufiPulse.com',
+  YOUTUBE_CHANNEL_NAME,
+  YOUTUBE_CHANNEL_HANDLE,
   'SufiPulse-USA',
   'SufiPulse Studio',
+  'SufiPulse Studio USA',
   'SufiTube',
+  'SufiWave',
+  'Sufi FM',
   'SufiPulse Records',
   'SufiPulse Encyclopedia'
 ] as const;
@@ -19,7 +25,7 @@ export const OFFICIAL_BRAND_WHITELIST = [
 export const BRAND_HIERARCHY = {
   masterBrand: { name: 'SufiPulse', role: 'Central Custodian' },
   authorityHub: { name: 'SufiPulse.com', role: 'Semantic Knowledge Hub & Registry' },
-  officialChannel: { name: 'SufiPulse-USA', role: 'Official Primary Media Channel' },
+  officialChannel: { name: YOUTUBE_CHANNEL_NAME, role: 'Official Primary Media Channel' },
   productionBrand: { name: 'SufiPulse Studio', role: 'Central Recording & Production Unit' },
   mediaBrand: { name: 'SufiTube', role: 'Ecosystem Archive & Outreach Identity' }
 } as const;
