@@ -4,9 +4,9 @@ const BASE_URL = 'https://sufipulse.com';
 
 export const metadata: Metadata = {
   title: "SufiPulse Verification Center | Official SufiPulse, SufiPulse-USA & Institutional Registry",
-  description: "Official public verification registry for SufiPulse, SufiPulse.com, @SufiPulse-USA, SufiPulse Studio USA, SufiTube, Dr Kumar Foundation USA, and Sufi Science Center USA. Confirm official assets, institutional affiliations, and similar-name clarifications.",
+  description: "Official public verification registry for SufiPulse, SufiPulse.com, @SufiPulseUSA, SufiPulse Studio USA, SufiTube, Dr Kumar Foundation USA, and Sufi Science Center USA. Confirm official assets, institutional affiliations, and similar-name clarifications.",
   keywords: [
-    "SufiPulse", "SufiPulse USA", "SufiPulse-USA", "@SufiPulse-USA",
+    "SufiPulse", "SufiPulse USA", "SufiPulse-USA", "@SufiPulseUSA",
     "SufiPulse Studio USA", "SufiTube", "Sufi Pulse Official",
     "SufiPulse verification", "official SufiPulse channel",
     "Dr Kumar Foundation USA", "Sufi Science Center USA",
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   ],
   openGraph: {
     title: "SufiPulse Verification Center | Official SufiPulse, SufiPulse-USA & Institutional Registry",
-    description: "Official public verification registry for SufiPulse, SufiPulse.com, @SufiPulse-USA, SufiPulse Studio USA, SufiTube, Dr Kumar Foundation USA, and Sufi Science Center USA.",
+    description: "Official public verification registry for SufiPulse, SufiPulse.com, @SufiPulseUSA, SufiPulse Studio USA, SufiTube, Dr Kumar Foundation USA, and Sufi Science Center USA.",
     type: "website",
     url: `${BASE_URL}/verification`,
     images: [
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "SufiPulse Verification Center | Official SufiPulse, SufiPulse-USA & Institutional Registry",
-    description: "Official public verification registry for SufiPulse, SufiPulse.com, @SufiPulse-USA, SufiPulse Studio USA, SufiTube, Dr Kumar Foundation USA, and Sufi Science Center USA.",
+    description: "Official public verification registry for SufiPulse, SufiPulse.com, @SufiPulseUSA, SufiPulse Studio USA, SufiTube, Dr Kumar Foundation USA, and Sufi Science Center USA.",
     images: ["/og?title=SufiPulse+Verification+Center&subtitle=Official+SufiPulse+%26+SufiPulse-USA+Institutional+Registry"],
   },
   alternates: {

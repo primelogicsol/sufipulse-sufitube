@@ -12,7 +12,7 @@ import { UpgradeModal } from '@/app/components/ui/UpgradeModal';
 const VERIFIED_SOCIAL = [
   {
     platform: 'YouTube',
-    url: 'https://www.youtube.com/@SufiPulse-USA',
+    url: 'https://www.youtube.com/@SufiPulseUSA',
     label: 'SufiPulse on YouTube',
     tooltip: 'YouTube',
     hoverClass: 'hover:border-red-600/60 hover:text-red-400',

@@ -44,7 +44,7 @@ const sufitubeSchema = {
     name: 'SufiTube',
     alternateName: ['Sufi Tube', 'SufiPulse YouTube', 'SufiPulse USA Channel'],
     url: 'https://sufipulse.com/sufitube',
-    broadcastChannelId: '@SufiPulse-USA',
+    broadcastChannelId: '@SufiPulseUSA',
     broadcastServiceTier: 'Premium',
     inBroadcastLineup: {
       '@type': 'CableOrSatelliteService',
@@ -250,7 +250,7 @@ export default function SufiTubePage() {
 
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
-                  <p className="font-semibold text-[var(--color-text-primary)] text-base">@SufiPulse-USA</p>
+                  <p className="font-semibold text-[var(--color-text-primary)] text-base">@SufiPulseUSA</p>
                   <span className="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-bold uppercase tracking-wider bg-emerald-400/10 border border-emerald-400/20 rounded-full px-2 py-0.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0" />
                     Verified

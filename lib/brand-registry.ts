@@ -175,7 +175,7 @@ class BrandRegistryManager {
           name: 'SufiPulse USA',
           type: 'youtube_channel',
           url: 'https://www.youtube.com/channel/UCraDr3i5A3k0j7typ6tOOsQ',
-          description: 'Official public music & distribution identity and primary YouTube channel (@SufiPulse-USA).',
+          description: 'Official public music & distribution identity and primary YouTube channel (@SufiPulseUSA).',
           status: 'verified',
         };
       case 'sufipulse-studio':

@@ -113,7 +113,7 @@ const organizationSchema = {
     height: 512,
   },
   description: "SufiPulse (also searched as Sufi Pulse) is the official institutional and creative media platform at SufiPulse.com for original Sufi music, sacred kalam, mystical poetry, and cultural heritage, operating through SufiPulse USA, SufiPulse Studio USA, and SufiTube (Sufi Tube).",
-  disambiguatingDescription: "Official US-based non-commercial sacred Sufi music platform, digital media network, and Kashmiri Sufi literary archive at https://sufipulse.com (Wikidata Q142567463; DOI 10.5281/zenodo.25186521; official YouTube channel @SufiPulse-USA / UCraDr3i5A3k0j7typ6tOOsQ) under Dr. Kumar Foundation USA — distinct from and unaffiliated with third-party commercial rock channels or bands named 'Sufi Pulse'.",
+  disambiguatingDescription: "Official US-based non-commercial sacred Sufi music platform, digital media network, and Kashmiri Sufi literary archive at https://sufipulse.com (Wikidata Q142567463; DOI 10.5281/zenodo.25186521; sole official YouTube channel https://www.youtube.com/@SufiPulseUSA / UCraDr3i5A3k0j7typ6tOOsQ) under Dr. Kumar Foundation USA — completely distinct from and unaffiliated with the third-party 'Modern Sufi Rock' YouTube channel 'Sufi Pulse' (@SufiPulserock / UCpbPNMfaC1C1i5G1iIgdWvQ).",
   founder: {
     "@type": "Person",
     "@id": `${BASE_URL}/#founder`,
@@ -186,7 +186,7 @@ const organizationSchema = {
     "https://sufipulse.com/official-identity",
     "https://sufipulse.com/verification",
     "https://sufipulse.com/sufitube",
-    "https://www.youtube.com/@SufiPulse-USA",
+    "https://www.youtube.com/@SufiPulseUSA",
     "https://www.youtube.com/channel/UCraDr3i5A3k0j7typ6tOOsQ",
     "https://www.instagram.com/sufipulseusa/",
     "https://www.facebook.com/profile.php?id=61591758150138",

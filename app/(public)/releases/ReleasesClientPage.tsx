@@ -1232,7 +1232,7 @@ export default function Releases({
                 title="Official Broadcast Endpoints"
                 description="Stream authentic SufiPulse master releases 24/7 across our verified streaming platforms, continuous radio service, and official YouTube channel."
                 primaryCTA={{ label: "Access SufiPulse Radio", href: "/official-channels" }}
-                secondaryCTA={{ label: "YouTube Channel", href: "https://www.youtube.com/@SufiPulse-USA", variant: "red" }}
+                secondaryCTA={{ label: "YouTube Channel", href: "https://www.youtube.com/@SufiPulseUSA", variant: "red" }}
                 tertiaryCTA={{ label: "Explore SufiWave", href: "/sufiwave" }}
                 shieldText="Governed Broadcast Framework"
                 background="midnight"

@@ -88,7 +88,7 @@ const identityFaqSchema = {
       name: 'How are SufiPulse, Sufi Pulse, SufiPulse USA, SufiPulse Studio USA, and SufiTube (Sufi Tube) related?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'SufiPulse (and its recognized two-word search form Sufi Pulse) is the root institutional and creative identity anchored at SufiPulse.com. It produces works through SufiPulse Studio USA, publishes music as SufiPulse USA, and presents official videos and premieres through SufiTube (Sufi Tube) at sufipulse.com/sufitube and YouTube (@SufiPulse-USA).',
+        text: 'SufiPulse (and its recognized two-word search form Sufi Pulse) is the root institutional and creative identity anchored at SufiPulse.com. It produces works through SufiPulse Studio USA, publishes music as SufiPulse USA, and presents official videos and premieres through SufiTube (Sufi Tube) at sufipulse.com/sufitube and YouTube (@SufiPulseUSA).',
       },
     },
     {
@@ -104,7 +104,7 @@ const identityFaqSchema = {
       name: 'What is the official SufiPulse YouTube channel, and is SufiPulse affiliated with other "Sufi Pulse" channels?',
       acceptedAnswer: {
         '@type': 'Answer',
-        text: 'The sole official YouTube channel of SufiPulse (SufiPulse USA / SufiTube, Wikidata Q142567463) is https://www.youtube.com/@SufiPulse-USA (Channel ID: UCraDr3i5A3k0j7typ6tOOsQ), stewarded by Dr. Kumar Foundation USA. Unrelated third-party YouTube channels or commercial bands using the two-word name "Sufi Pulse" (such as independent "Modern Sufi Rock" channels) are completely separate entities and unaffiliated with SufiPulse.com.',
+        text: 'The sole official YouTube channel of SufiPulse (SufiPulse USA / SufiTube, Wikidata Q142567463) is https://www.youtube.com/@SufiPulseUSA (Channel ID: UCraDr3i5A3k0j7typ6tOOsQ), stewarded by Dr. Kumar Foundation USA. Unrelated third-party YouTube channels or commercial bands using the two-word name "Sufi Pulse" — including the independent "Modern Sufi Rock" YouTube channel @SufiPulserock (UCpbPNMfaC1C1i5G1iIgdWvQ) — are completely separate entities and unaffiliated with SufiPulse.com.',
       },
     },
   ],
@@ -278,7 +278,7 @@ export default function OfficialIdentityPage() {
                   icon: <Video className="w-8 h-8 text-[var(--color-gold)] mb-4" />,
                   title: 'SufiTube · Sufi Tube',
                   subtitle: 'Official Video & Sacred-Media Publishing Identity',
-                  description: 'The official audiovisual and sacred-media publishing channel (recognized in both SufiTube and Sufi Tube forms) operating within the SufiPulse USA framework at sufipulse.com/sufitube and YouTube (@SufiPulse-USA).',
+                  description: 'The official audiovisual and sacred-media publishing channel (recognized in both SufiTube and Sufi Tube forms) operating within the SufiPulse USA framework at sufipulse.com/sufitube and YouTube (@SufiPulseUSA).',
                   tags: ['SufiTube', 'Sufi Tube', 'Video Channel'],
                   href: '/sufitube',
                 },
@@ -410,10 +410,10 @@ export default function OfficialIdentityPage() {
                     <p className="text-[var(--color-gold)] text-[10px] font-bold uppercase tracking-widest mt-0.5">Official Video &amp; Sacred-Media Channel</p>
                   </div>
                   <p className="text-[var(--color-text-secondary)] text-xs leading-relaxed flex-1 mb-4">
-                    The SufiPulse video and audiovisual publishing identity (recognized as both <strong>SufiTube</strong> and <strong>Sufi Tube</strong>). Official full-length music videos, kalam, premieres, visual releases and sacred-media programming at <code>sufipulse.com/sufitube</code> and YouTube (<code>@SufiPulse-USA</code>).
+                    The SufiPulse video and audiovisual publishing identity (recognized as both <strong>SufiTube</strong> and <strong>Sufi Tube</strong>). Official full-length music videos, kalam, premieres, visual releases and sacred-media programming at <code>sufipulse.com/sufitube</code> and YouTube (<code>@SufiPulseUSA</code>).
                   </p>
                   <div className="border-t border-[var(--color-border)] pt-3 space-y-1">
-                    {['YouTube (@SufiPulse-USA)', 'SufiPulse.com/sufitube', 'Video Premieres & Visual Kalam'].map(ep => (
+                    {['YouTube (@SufiPulseUSA)', 'SufiPulse.com/sufitube', 'Video Premieres & Visual Kalam'].map(ep => (
                       <div key={ep} className="flex items-center gap-2">
                         <span className="w-1 h-1 rounded-full bg-[var(--color-gold)]/50 flex-shrink-0" />
                         <span className="text-[11px] text-[var(--color-text-tertiary)]">{ep}</span>

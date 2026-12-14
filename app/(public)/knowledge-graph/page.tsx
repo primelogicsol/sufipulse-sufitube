@@ -43,7 +43,8 @@ const knowledgeGraphSchema = {
         "https://www.wikidata.org/wiki/Q142567463",
         "https://doi.org/10.5281/zenodo.25186521",
         "https://doi.org/10.5281/zenodo.25186519",
-        "https://www.youtube.com/@SufiPulse-USA"
+        "https://www.youtube.com/@SufiPulseUSA",
+        "https://www.youtube.com/channel/UCraDr3i5A3k0j7typ6tOOsQ"
       ]
     }
   ]
@@ -99,7 +100,7 @@ export default function KnowledgeGraph() {
                       <td className="p-4"><span className="v-status v-status--verified"><span className="v-status-dot" />Root Entity</span></td>
                     </tr>
                     <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                      <td className="p-4 font-semibold text-white">SufiPulse-USA</td>
+                      <td className="p-4 font-semibold text-white">SufiPulse USA (@SufiPulseUSA)</td>
                       <td className="p-4">YouTube Channel</td>
                       <td className="p-4"><span className="v-status v-status--verified"><span className="v-status-dot" />Official Channel</span></td>
                     </tr>

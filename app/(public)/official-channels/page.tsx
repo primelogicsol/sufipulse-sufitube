@@ -38,7 +38,7 @@ export default function OfficialChannels() {
             name: 'YouTube',
             description: 'Primary video archive and global release channel.',
             purpose: 'Official release publication, legacy archival, and multilingual visual distribution.',
-            url: 'https://www.youtube.com/@SufiPulse-USA',
+            url: 'https://www.youtube.com/@SufiPulseUSA',
             buttonText: 'Visit Channel',
             icon: Youtube,
             verified: true,
@@ -152,7 +152,7 @@ export default function OfficialChannels() {
 
                             <div className="flex flex-col sm:flex-row items-center justify-center gap-5 mb-14">
                                 <a 
-                                    href="https://www.youtube.com/@SufiPulse-USA"
+                                    href="https://www.youtube.com/@SufiPulseUSA"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="px-8 py-3.5 bg-[var(--color-gold)] hover:bg-[#FDE68A] text-[var(--color-midnight)] font-bold rounded-[var(--radius-sm)] shadow-xl transition-all uppercase tracking-wider text-sm flex items-center gap-2"
