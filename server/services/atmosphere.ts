@@ -16,7 +16,7 @@ export function readAtmosphere(): AtmosphereSettings {
     if (validHash(s.sourceVersion) && typeof s.volume === 'number' && s.volume >= 0 && s.volume <= 100)
       return { enabled: s.enabled === true, rightsConfirmed: s.rightsConfirmed === true, sourceVersion: s.sourceVersion, volume: s.volume };
   } catch {}
-  return { enabled: true, rightsConfirmed: false, sourceVersion: ORIGINAL, volume: 20 };
+  return { enabled: true, rightsConfirmed: false, sourceVersion: ORIGINAL, volume: 10 };
 }
 export function audioFile(version: string) { if (!validHash(version)) throw Error('Invalid version'); return path.join(ROOT, version + '.m4a'); }
 export function publicAtmosphere(request: Request) {
