@@ -1,4 +1,5 @@
-﻿import { CMSRelease } from '@/lib/cms-storage';
+﻿import 'server-only';
+import { CMSRelease } from '@/lib/cms-storage';
 import { resolveContributorPublicName } from '@/lib/entity-storage-server';
 
 function safeResolve(idOrObj: any): string {
@@ -106,13 +107,41 @@ export type PublicPremiereRelease = Pick<
   | 'premiereCtaLabel'
 > & {
   preReleaseAssets?: Array<{
+    id: string;
     type: string;
     url?: string;
     title?: string;
+    youtubeId?: string;
+    youtubeUrl?: string;
+    thumbnailUrl?: string;
+    publishedAt?: string;
+    scheduledAt?: string;
     status: string;
   }>;
 };
 
+// Public teaser links are published video links, not production-source URLs.
+function publicTeaserUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > 2048) return undefined;
+  try {
+    const u = new URL(value);
+    if (u.protocol !== 'https:' || u.username || u.password || u.port) return undefined;
+    if (['www.youtube.com','youtube.com','youtu.be','www.youtube-nocookie.com'].includes(u.hostname)) {
+      const id = u.hostname === 'youtu.be' ? u.pathname.slice(1) : u.pathname === '/watch' ? u.searchParams.get('v') : /^\/(?:embed|shorts|live)\/([A-Za-z0-9_-]{11})$/.exec(u.pathname)?.[1];
+      return id && /^[A-Za-z0-9_-]{11}$/.test(id) ? 'https://www.youtube.com/watch?v='+id : undefined;
+    }
+  } catch {}
+  return undefined;
+}
+function publicTeaserArtwork(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  if (/^\/(?!\/)[A-Za-z0-9_./-]+\.(?:png|jpe?g|webp|avif)$/i.test(value) && !value.includes('..') && (!value.startsWith('/api/') || value.startsWith('/api/public/release-artwork/'))) return value;
+  try {
+    const u = new URL(value);
+    if (u.protocol==='https:' && !u.username && !u.password && !u.port && ['i.ytimg.com','img.youtube.com'].includes(u.hostname) && /^\/vi(?:_webp)?\/[A-Za-z0-9_-]{11}\/[A-Za-z0-9_.-]+$/.test(u.pathname)) return u.origin+u.pathname;
+  } catch {}
+  return undefined;
+}
 export function toPublicPremiereRelease(release: CMSRelease): PublicPremiereRelease {
   const mapped: PublicPremiereRelease = {
     id: release.id,
@@ -148,7 +177,18 @@ export function toPublicPremiereRelease(release: CMSRelease): PublicPremiereRele
     notifyEnabled: release.notifyEnabled,
     premiereCtaLabel: release.premiereCtaLabel,
 
-    preReleaseAssets: release.preReleaseAssets?.filter((a) => a.status === 'live'),
+    preReleaseAssets: release.preReleaseAssets?.filter(a => a.status === 'live').map(a => ({
+      id: a.id,
+      type: a.type,
+      title: a.title,
+      youtubeId: typeof a.youtubeId === 'string' && /^[A-Za-z0-9_-]{11}$/.test(a.youtubeId) ? a.youtubeId : undefined,
+      youtubeUrl: publicTeaserUrl(a.youtubeUrl),
+      url: publicTeaserUrl((a as {url?:unknown}).url),
+      thumbnailUrl: publicTeaserArtwork(a.thumbnailUrl),
+      publishedAt: a.publishedAt,
+      scheduledAt: a.scheduledAt,
+      status: a.status,
+    })),
   };
   return mapped;
 }

@@ -21,10 +21,12 @@ export const dynamic = 'force-dynamic';
 
 const cacheHeaders = {
   'Cache-Control': 'public, max-age=0, s-maxage=0, must-revalidate',
+  'Vary': 'Cookie, Authorization',
 };
 
 const noStoreHeaders = {
-  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+  'Cache-Control': 'private, no-store, no-cache, must-revalidate, proxy-revalidate',
+  'Vary': 'Cookie, Authorization',
 };
 
 const apiLogger = logger.api;
@@ -187,7 +189,8 @@ export async function GET(
 
     return NextResponse.json(toPublicRelease(canonical), { headers: cacheHeaders });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error('[release lookup] GET failed');
+    return NextResponse.json({ error: 'Release lookup failed' }, { status: 500, headers: noStoreHeaders });
   }
 }
 

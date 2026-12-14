@@ -13,6 +13,7 @@ export const dynamic = 'force-dynamic';
 
 const cacheHeaders = {
   'Cache-Control': 'public, max-age=0, s-maxage=0, must-revalidate',
+  'Vary': 'Cookie, Authorization',
 };
 
 function stripHeavyFieldsForCatalogCard(pub: any): any {
@@ -352,7 +353,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(finalReleases, { headers });
   } catch (err: any) {
     console.error('[API /api/releases] GET ERROR:', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Release catalogue unavailable' }, { status: 500, headers: { 'Cache-Control': 'private, no-store' } });
   }
 }
 

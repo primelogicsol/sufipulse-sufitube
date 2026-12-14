@@ -104,8 +104,7 @@ export const buildSafeAudioProxyHeaders = (upstream: Response): Headers => {
     'content-length',
     'content-range',
     'accept-ranges',
-    'etag',
-    'last-modified',
+    // Upstream validators may encode private provider-specific identifiers.
   ];
 
   for (const key of allowList) {

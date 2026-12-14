@@ -104,6 +104,6 @@ export async function GET(request: NextRequest) {
 
   } catch (err: any) {
     console.error('[API /api/release-premieres] GET ERROR:', err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ error: 'Premiere catalogue unavailable' }, { status: 500, headers: { 'Cache-Control': 'no-store' } });
   }
 }

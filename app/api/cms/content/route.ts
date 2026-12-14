@@ -5,10 +5,12 @@ import { toCanonicalCMSRelease, toPublicRelease } from '@/server/storage/release
 
 const publicCacheHeaders = {
   'Cache-Control': 'public, max-age=0, s-maxage=0, must-revalidate',
+  'Vary': 'Cookie, Authorization',
 };
 
 const adminCacheHeaders = {
-  'Cache-Control': 'no-store, no-cache, must-revalidate',
+  'Cache-Control': 'private, no-store, no-cache, must-revalidate',
+  'Vary': 'Cookie, Authorization',
 };
 
 /**
@@ -87,6 +89,6 @@ export async function GET(request: NextRequest) {
 
   } catch (error: any) {
     console.error(`[API /api/cms/content] ERROR:`, error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ error: 'Content registry unavailable' }, { status: 500, headers: adminCacheHeaders });
   }
 }
