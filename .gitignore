@@ -35,6 +35,7 @@ frontend.env
 # EXCEPTION: public knowledge, discovery graph, taxonomy registries, and YouTube geography reference data contain no secrets or PII.
 # They must be version-controlled so production always receives the canonical dataset.
 !.data/knowledge-registry.json
+!.data/gkslri-corpus.json
 !.data/youtube-studio-geography.json
 !.data/atlas_entities.json
 !.data/atlas_relationships.json

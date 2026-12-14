@@ -290,7 +290,7 @@ jobs:
                     fs.copyFileSync(p, path.join(backupDir, name.replace(".json", "") + "-pre-sync-" + ts + ".json"));
                   }
                 };
-                for (const exact of ["knowledge-registry.json", "youtube-studio-geography.json"]) {
+                for (const exact of ["knowledge-registry.json", "youtube-studio-geography.json", "gkslri-corpus.json"]) {
                   const sp = path.join(srcDir, exact);
                   if (fs.existsSync(sp) && fs.statSync(sp).size > 10) {
                     backupIfPresent(exact);

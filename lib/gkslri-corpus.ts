@@ -33,13 +33,13 @@ export function getPublishedPoems(poetSlug?:string):CorpusPoem[] {
 export const corpusPath='/literary-journal/kashmir-corpus';
 export const poemPath=(p:Pick<CorpusPoem,'poetSlug'|'slug'>)=>corpusPath+'/'+p.poetSlug+'/'+p.slug;
 
-/** Working drafts are accessible only in development; never counted as published. */
-export function getLocalReviewPoems(poetSlug:string):CorpusPoem[] {
- if(process.env.NODE_ENV!=='development') return [];
+/** Working recovery editions (status='review'); clearly labeled and never counted as published. */
+export function getLocalReviewPoems(poetSlug?:string):CorpusPoem[] {
  try {
-  if(!getGkslriPoets().some(p=>p.slug===poetSlug))return [];
+  const validPoets=new Set(getGkslriPoets().map(p=>p.slug));
+  if(poetSlug&&!validPoets.has(poetSlug))return [];
   const raw=JSON.parse(fs.readFileSync(path.join(process.cwd(),'.data','gkslri-corpus.json'),'utf8'));
   if(!Array.isArray(raw))return [];
-  return raw.map(x=>poemSchema.safeParse(x)).flatMap(x=>x.success?[x.data]:[]).filter(p=>p.poetSlug===poetSlug&&p.status==='review');
+  return raw.map(x=>poemSchema.safeParse(x)).flatMap(x=>x.success?[x.data]:[]).filter(p=>validPoets.has(p.poetSlug)&&(!poetSlug||p.poetSlug===poetSlug)&&p.status==='review');
  } catch{return [];}
 }
