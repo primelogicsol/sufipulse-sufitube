@@ -1,6 +1,7 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {requireAdmin} from '@/server/middleware/authenticate';
 import {applyRateLimit,rateLimiters} from '@/server/middleware/rate-limit';
+import {isCrossOriginRequest} from '@/server/middleware/request-origin';
 import {getSufiWaveDistributionContext} from '@/server/services/sufiwave-distribution-context';
 import {privateProductionSourceStorage} from '@/server/storage/private-production-source-storage';
 import {probeRenewableAudio} from '@/server/services/sufi-suno-renewable-source';
@@ -17,7 +18,7 @@ export async function GET(req:NextRequest,{params}:Params){
 }
 export async function PUT(req:NextRequest,{params}:Params){
  const admin=await requireAdmin(req);if(admin instanceof NextResponse)return admin;
- if(req.headers.get('sec-fetch-site')==='cross-site'||req.headers.get('origin')&&req.headers.get('origin')!==req.nextUrl.origin)return reply({error:'Forbidden'},403);
+ if(isCrossOriginRequest(req))return reply({error:'Forbidden'},403);
  const limited=await applyRateLimit(req,rateLimiters.strict);if(limited)return limited;
  try{
  const {id}=await params;const ctx=await getSufiWaveDistributionContext(id);if(!ctx)return reply({error:'Release not found'},404);

@@ -226,6 +226,7 @@ jobs:
               printf '%s=%s\n' "$k" "$v" >> .env
             }
             _e NEXT_PUBLIC_APP_URL          "https://sufipulse.com"
+            _e SUFIPULSE_SUNO_OAUTH_REDIRECT_URI "https://sufipulse.com/api/admin/studio-settings/private-production/suno/callback"
             _e GOOGLE_CLIENT_ID             "${{ secrets.GOOGLE_CLIENT_ID }}"
             _e GOOGLE_CLIENT_SECRET         "${{ secrets.GOOGLE_CLIENT_SECRET }}"
             _e GOOGLE_ADS_CLIENT_ID         "${{ secrets.GOOGLE_ADS_CLIENT_ID }}"

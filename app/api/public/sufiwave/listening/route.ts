@@ -1,13 +1,14 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {getAuthUser,checkIsAdmin} from '@/server/middleware/authenticate';
 import {applyRateLimit,rateLimiters} from '@/server/middleware/rate-limit';
+import {isCrossOriginRequest} from '@/server/middleware/request-origin';
 import {crawlerRegistry} from '@/lib/crawler-registry';
 import {getPublishedWaveSource} from '@/server/home-wave';
 import {startWaveSession,updateWaveSession,verifyWaveSession} from '@/server/services/sufiwave-session-collection';
 export const dynamic='force-dynamic';export const runtime='nodejs';
 export async function POST(req:NextRequest){
  const reply=(x:unknown,status=200)=>NextResponse.json(x,{status,headers:{'Cache-Control':'no-store'}});
- if(req.headers.get('sec-fetch-site')==='cross-site'||req.headers.get('origin')&&req.headers.get('origin')!==req.nextUrl.origin)return reply({error:'Forbidden'},403);
+ if(isCrossOriginRequest(req))return reply({error:'Forbidden'},403);
  if(req.headers.get('sec-gpc')==='1'||req.headers.get('dnt')==='1'||crawlerRegistry.isBot(req.headers.get('user-agent')||''))return reply({recorded:false});
  try{
  if(checkIsAdmin(await getAuthUser(req)))return reply({recorded:false});

@@ -1,18 +1,19 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {requireAdmin} from '@/server/middleware/authenticate';
 import {applyRateLimit,rateLimiters} from '@/server/middleware/rate-limit';
+import {isCrossOriginRequest,isHttpsRequest} from '@/server/middleware/request-origin';
 import {beginSunoAuthorization,completeSunoAuthorization,disconnectSunoSource,probeRenewableAudio,renewableSourceStatus} from '@/server/services/sufi-suno-renewable-source';
 export const dynamic='force-dynamic';export const runtime='nodejs';
 const json=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'private, no-store'}});
 export async function GET(req:NextRequest){const admin=await requireAdmin(req);if(admin instanceof NextResponse)return admin;return json(renewableSourceStatus());}
 export async function POST(req:NextRequest){
  const admin=await requireAdmin(req);if(admin instanceof NextResponse)return admin;
- if(req.headers.get('sec-fetch-site')==='cross-site'||req.headers.get('origin')&&req.headers.get('origin')!==req.nextUrl.origin)return json({error:'Forbidden'},403);
+ if(isCrossOriginRequest(req))return json({error:'Forbidden'},403);
  const limited=await applyRateLimit(req,rateLimiters.strict);if(limited)return limited;
  try{
   const body=await req.json();
   if(body.action==='complete'){
-   const clear=(response:NextResponse)=>{response.cookies.set('suno_oauth_callback','',{httpOnly:true,sameSite:'lax',secure:req.nextUrl.protocol==='https:',path:'/api/admin/studio-settings/private-production/suno',maxAge:0});return response;};
+   const clear=(response:NextResponse)=>{response.cookies.set('suno_oauth_callback','',{httpOnly:true,sameSite:'lax',secure:isHttpsRequest(req),path:'/api/admin/studio-settings/private-production/suno',maxAge:0});return response;};
    try{
     const raw=req.cookies.get('suno_oauth_callback')?.value;if(!raw)throw Error('CALLBACK_MISSING');
     const data=JSON.parse(raw);if(typeof data.state!=='string'||typeof data.code!=='string')throw Error('INVALID_CALLBACK');
