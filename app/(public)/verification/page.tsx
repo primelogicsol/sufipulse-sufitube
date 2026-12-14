@@ -143,8 +143,8 @@ const organizationSchema = {
     url: "https://dkf.sufisciencecenter.info"
   },
   parentOrganization: {
-    "@type": "Organization",
-    name: "Dr Kumar Foundation USA",
+    "@type": "NonprofitOrganization",
+    name: "Dr. Kumar Foundation USA",
     url: "https://dkf.sufisciencecenter.info"
   },
   memberOf: {
@@ -171,6 +171,13 @@ const organizationSchema = {
     "https://www.youtube.com/channel/UCraDr3i5A3k0j7typ6tOOsQ",
     "https://dkf.sufisciencecenter.info"
   ],
+  subjectOf: {
+    "@type": "CreativeWork",
+    "@id": "https://doi.org/10.5281/zenodo.25186521",
+    name: "SufiPulse USA & GKSLRI: Digital Infrastructure, Multi-Script Archiving, and Institutional Governance for Global Sacred Sufi Media",
+    identifier: "10.5281/zenodo.25186521",
+    url: "https://doi.org/10.5281/zenodo.25186521"
+  },
   brand: {
     "@type": "Brand",
     name: "SufiPulse",

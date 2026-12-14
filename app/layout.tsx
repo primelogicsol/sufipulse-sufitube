@@ -122,6 +122,11 @@ const organizationSchema = {
     "@type": "Place",
     name: "Virginia, USA",
   },
+  parentOrganization: {
+    "@type": "NonprofitOrganization",
+    name: "Dr. Kumar Foundation USA",
+    url: "https://dkf.sufisciencecenter.info",
+  },
   brand: [
     {
       "@type": "Brand",
@@ -187,6 +192,13 @@ const organizationSchema = {
     "https://www.facebook.com/groups/1100263345262190",
     "https://dkf.sufisciencecenter.info",
   ],
+  subjectOf: {
+    "@type": "CreativeWork",
+    "@id": "https://doi.org/10.5281/zenodo.25186521",
+    name: "SufiPulse USA & GKSLRI: Digital Infrastructure, Multi-Script Archiving, and Institutional Governance for Global Sacred Sufi Media",
+    identifier: "10.5281/zenodo.25186521",
+    url: "https://doi.org/10.5281/zenodo.25186521",
+  },
 };
 
 const personSchema = {
