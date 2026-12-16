@@ -9,6 +9,7 @@ import { cmsServerStorage } from '@/lib/cms-storage-server';
 import { offsetYouTubeSrt } from '@/server/services/youtube-caption-timeline';
 import { CAPTION_TRACKS, chooseCaption, captionMatches, captionContentHash, providerFailure, type CaptionCode } from '@/server/services/youtube-delivery-recovery';
 import { acquireStudioWorkerLock, releaseStudioWorkerLock, studioWorkerBusy } from '@/server/services/studio-worker-lock';
+import { getStudioEnvironmentDescriptor } from '@/lib/studio-environment-governance';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -182,6 +183,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const body = await request.json().catch(() => ({}));
   if (!isValidDraftId(draftId)) return fail('Invalid draft ID.', 400);
   if (body.action === 'status') return GET(request, { params: Promise.resolve({ draftId }) });
+  const envDesc = getStudioEnvironmentDescriptor();
+  if (!envDesc.allowLiveExternalPublishing) {
+    return fail(
+      `External YouTube upload is blocked in the ${envDesc.badgeLabel} environment to protect live channels.`,
+      403,
+      'ENVIRONMENT_PUBLISHING_BLOCKED'
+    );
+  }
   const lock = sessionPath(draftId) + '.lock';
   if(!acquireStudioWorkerLock(lock))return fail('Upload busy or worker ownership requires review.',409,'UPLOAD_BUSY_OR_RECOVERY_REQUIRED');
   try {
@@ -277,6 +286,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   if (session?.state === 'completed') return NextResponse.json({ state: 'completed', videoId: session.videoId, cmsReleaseId: session.releaseId });
   if (body.action === 'start') {
+    if (draft.publishingTx?.youtubeVideoId) {
+      return fail(
+        `A YouTube upload already exists for this composition (${draft.publishingTx.youtubeVideoId}). Duplicate uploads are blocked automatically.`,
+        409,
+        'DUPLICATE_YOUTUBE_UPLOAD_BLOCKED'
+      );
+    }
     if (session) return validUploadIntegrity(session) ? NextResponse.json({ state: session.state, offset: session.offset, size: session.size, resumed: true }) : fail('Legacy upload session requires reconciliation. Do not create another upload.', 409, 'LEGACY_UPLOAD_SOURCE_UNBOUND');
     if (fs.existsSync(sessionPath(draftId)+'.start-intent') || fs.existsSync(sessionPath(draftId)+'.tmp')) return fail('Previous upload initialization requires reconciliation.',409,'UPLOAD_START_RECONCILIATION_REQUIRED');
     if (body.confirmPrivateUpload !== true) return fail('Explicit approval for a private YouTube upload is required.', 403);

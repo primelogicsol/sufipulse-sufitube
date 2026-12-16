@@ -50,8 +50,19 @@ export interface SCRSCollisionDefect {
   phraseIndex: number;
   startSeconds: number;
   endSeconds: number;
-  type: 'script_collision' | 'horizontal_overflow' | 'vertical_overflow';
+  type: 'script_collision' | 'horizontal_overflow' | 'vertical_overflow' | 'font_substitution';
   detail: string;
+}
+
+export function verifyApprovedNastaliqFontExists(): { installed: boolean; fontsDir: string; files: string[] } {
+  const fontsDir = path.join(process.cwd(), 'public', 'fonts');
+  if (!fs.existsSync(fontsDir)) {
+    return { installed: false, fontsDir, files: [] };
+  }
+  const files = fs
+    .readdirSync(fontsDir)
+    .filter((f) => /NotoNastaliqUrdu/i.test(f) && /\.(ttf|otf)$/i.test(f));
+  return { installed: files.length > 0, fontsDir, files };
 }
 
 export interface SCRSPixelPreflightReport {
@@ -493,6 +504,16 @@ export function runPixelCollisionAudit(
   let maxHeightUsagePct = 0;
 
   try {
+    const fontCheck = verifyApprovedNastaliqFontExists();
+    if (!fontCheck.installed) {
+      defects.push({
+        phraseIndex: 0,
+        startSeconds: 0,
+        endSeconds: 0,
+        type: 'font_substitution',
+        detail: `Approved Noto Nastaliq Urdu font missing in ${fontCheck.fontsDir} — risk of disconnected Urdu glyph substitution.`,
+      });
+    }
     fs.writeFileSync(assPath, [...header, ...events].join('\n'), 'utf8');
     const fontsDir = escapeAssPathForFfmpeg(path.join(process.cwd(), 'public', 'fonts'));
     const escAss = escapeAssPathForFfmpeg(assPath);
@@ -601,6 +622,7 @@ export function runPixelCollisionAudit(
   }
 
   const passed =
+    defects.filter((d) => d.type === 'font_substitution').length === 0 &&
     pixelCollisionFrames === 0 &&
     horizontalOverflowFrames === 0 &&
     verticalOverflowFrames === 0;

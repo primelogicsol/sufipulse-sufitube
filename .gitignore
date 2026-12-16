@@ -16,6 +16,7 @@ node_modules
 dist
 dist-ssr
 .next
+.next-*/
 .vercel
 build
 coverage
@@ -32,6 +33,7 @@ frontend.env
 
 # File-based database — never commit user/financial/token data
 .data/*
+.data-*/
 # EXCEPTION: public knowledge, discovery graph, taxonomy registries, and YouTube geography reference data contain no secrets or PII.
 # They must be version-controlled so production always receives the canonical dataset.
 !.data/knowledge-registry.json

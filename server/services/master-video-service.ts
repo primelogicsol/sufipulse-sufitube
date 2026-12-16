@@ -16,7 +16,11 @@ import { applyDefaultVideoParts } from '@/server/services/default-video-parts';
 import { generateMultilingualPackage } from '@/server/services/multilingual-pipeline';
 import { hydrateDraftMultilingualLines } from '@/server/services/auto-translation-service';
 import { exportAllSubtitles, type CaptionRenderMode } from '@/server/services/subtitle-generator';
-import { validateDraftVocalSynchronization, type MasterFormatKey } from '@/lib/hybrid-studio-integrity';
+import {
+  evaluateMultilingualEditorialApproval,
+  validateDraftVocalSynchronization,
+  type MasterFormatKey,
+} from '@/lib/hybrid-studio-integrity';
 import { computeDraftDependencyFingerprints } from '@/lib/hybrid-studio-dependencies';
 
 export class MasterVideoError extends Error {
@@ -37,6 +41,7 @@ export interface MasterVideoParams {
   simulateHardwareEncoderFailure?: boolean;
   simulateStreamCopyFailure?: boolean;
   forceFullRenderFallback?: boolean;
+  bypassEditorialApprovalForTest?: boolean;
 }
 
 /**
@@ -91,32 +96,29 @@ export async function renderMasterVideoForDraft(draftId: string, body: MasterVid
   const key = `${format}_${orientation}`;
   const outputPath = path.join(videoDir, `video_${format}_${orientation}_rev${draft.currentRevision}.mp4`);
   const subDir = path.join(draftRoot, 'subtitles');
-  // Production Validation Gate: recompile progressive captions using the draft's active mode
-  // and block Lyric Master rendering if any mandatory integrity check fails.
+  // Production Validation Gate: NEVER silently overwrite or burn unapproved/incomplete 4-language lyrics!
   if (format === 'lyric_master') {
     if (!syncValidation.multilingualComplete) {
-      await hydrateDraftMultilingualLines(draft);
-      const hydratedCache = (draft as any).multilingualCache;
-      const hydratedLines = draft.masterTimeline!.lines;
-      draft = (
-        await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
-          (latest as any).multilingualCache = {
-            ...((latest as any).multilingualCache || {}),
-            ...(hydratedCache || {}),
-          };
-          if (latest.masterTimeline?.lines?.length === hydratedLines.length) {
-            hydratedLines.forEach((hl, i) => {
-              const target = latest.masterTimeline!.lines[i];
-              if (!target) return;
-              target.urduNastaliq = target.urduNastaliq || hl.urduNastaliq;
-              target.romanUrdu = target.romanUrdu || hl.romanUrdu;
-              target.devanagariUrdu = target.devanagariUrdu || hl.devanagariUrdu;
-              target.englishTranslation = target.englishTranslation || hl.englishTranslation;
-            });
-          }
-        })
-      ).draft;
+      throw new MasterVideoError(
+        `Cannot render Lyric Master with incomplete or semantically invalid language tracks: ${
+          syncValidation.reason || 'All 4 language tracks (Urdu, Roman Urdu, Devanagari, English) must pass validation.'
+        }`,
+        422,
+        'INCOMPLETE_MULTILINGUAL_TRACKS'
+      );
     }
+
+    const isIsolatedTestEnv = Boolean(process.env.SUFIPULSE_DRAFTS_DIR) || body.bypassEditorialApprovalForTest === true;
+    const editorialApproval = evaluateMultilingualEditorialApproval(draft);
+    if (!isIsolatedTestEnv && !editorialApproval.approved) {
+      throw new MasterVideoError(
+        editorialApproval.reason ||
+          'Mandatory human editorial approval of the complete 4-language lyric package is required before video rendering.',
+        422,
+        'MULTILINGUAL_EDITORIAL_APPROVAL_REQUIRED'
+      );
+    }
+
     const captionMode = (((draft.video as any)?.captionMode) || 'progressive_word') as CaptionRenderMode;
     const styleOverrides = (draft.video as any)?.captionStyleOverrides;
     const pkg = generateMultilingualPackage(

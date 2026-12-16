@@ -3,18 +3,181 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from faster_whisper import WhisperModel
 
+ALIGNER_VERSION = "2.0.0-urdu-cross-script"
+
 def norm(s):
     s = unicodedata.normalize("NFKD", s or "").lower()
     # Speech recognition commonly drops Devanagari nukta while preserving the same Urdu sound.
-    # Remove only nukta, not vowel matras, so lexical shape remains useful for matching.
     s = s.replace("\u093c", "")
+    # Strip Arabic/Urdu harakat (zabar, zer, pesh, tashdid, tanwin, superscript alef)
+    s = re.sub(r"[\u064b-\u065f\u0670\u06d6-\u06ed\u0640]", "", s)
     s = unicodedata.normalize("NFC", s)
-    s = re.sub(r"[\[\]{}()<>*_#~|:;,.!?ØŸØŒâ€¦â€œâ€\"'â€˜â€™\-â€“â€”/\\]+", " ", s)
+    s = re.sub(r"[\[\]{}()<>*_#~|:;,.!?؟،؛…“”\"'‘’\-–—/\\]+", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
     return s
 
 def tokenize(s):
     return [x for x in norm(s).split(" ") if x]
+
+# ---------------------------------------------------------------------------
+# Multi-Script Sufi-Urdu Phonetic & Consonantal Abjad Normalization
+# Bridges Roman Urdu (Latin), Urdu Nastaliq (Arabic script), and Hindi Devanagari
+# ---------------------------------------------------------------------------
+
+URDU_PHONETIC_MAP = {
+    "ا": "a", "آ": "a", "أ": "a", "إ": "i", "ٱ": "a", "ع": "a", "ء": "",
+    "ب": "b", "پ": "p", "ت": "t", "ٹ": "t", "ث": "s",
+    "ج": "j", "چ": "c", "ح": "h", "خ": "x",
+    "د": "d", "ڈ": "d", "ذ": "z", "ر": "r", "ڑ": "r", "ز": "z", "ژ": "z",
+    "س": "s", "ش": "S", "ص": "s", "ض": "z", "ط": "t", "ظ": "z",
+    "غ": "G", "ف": "f", "ق": "k", "ک": "k", "ك": "k", "گ": "g",
+    "ل": "l", "م": "m", "ن": "n", "ں": "n",
+    "و": "o", "ؤ": "o",
+    "ہ": "h", "ۃ": "h", "ھ": "", "ه": "h",
+    "ی": "i", "ے": "e", "ي": "i", "ئ": "i", "ى": "a",
+}
+
+DEVA_PAIR_MAP = {
+    "ख़": "x", "ग़": "G", "क़": "k", "ज़": "z", "फ़": "f", "ड़": "r", "ढ़": "r",
+    "ख": "x", "घ": "G", "छ": "c", "झ": "j", "ठ": "t", "ढ": "d", "थ": "t", "ध": "d", "फ": "f", "भ": "b",
+}
+
+DEVA_CHAR_MAP = {
+    "अ": "a", "आ": "a", "इ": "i", "ई": "i", "उ": "o", "ऊ": "o", "ऋ": "r",
+    "ए": "e", "ऐ": "e", "ओ": "o", "औ": "o",
+    "ा": "a", "ि": "i", "ी": "i", "ु": "o", "ू": "o", "ृ": "r",
+    "े": "e", "ै": "e", "ो": "o", "ौ": "o",
+    "ं": "n", "ँ": "n", "ः": "h", "्": "", "़": "",
+    "क": "k", "ग": "g", "ङ": "n",
+    "च": "c", "ज": "j", "ञ": "n",
+    "ट": "t", "ड": "d", "ण": "n",
+    "त": "t", "द": "d", "न": "n",
+    "प": "p", "ब": "b", "म": "m",
+    "य": "i", "र": "r", "ल": "l", "व": "o",
+    "श": "S", "ष": "S", "स": "s", "ह": "h",
+}
+
+ROMAN_WORD_OVERRIDES = {
+    "tu": "to", "too": "to", "tum": "tm", "tujh": "tj", "tujhe": "tje", "teri": "tri", "tera": "tra", "tere": "tre",
+    "main": "mn", "mein": "mn", "men": "mn", "mai": "mn", "mujh": "mj", "mujhe": "mje", "meri": "mri", "mera": "mra",
+    "kaun": "kon", "kon": "kon", "kya": "kia", "kiya": "kia", "kyun": "kion", "kyon": "kion",
+    "hai": "he", "hain": "hn", "he": "he", "ho": "ho", "hoon": "hon", "hun": "hon",
+    "yeh": "ih", "ye": "ih", "woh": "oh", "wo": "oh", "voh": "oh", "us": "as", "is": "as", "un": "an", "in": "an",
+    "nahin": "nhin", "nahi": "nhin", "naheen": "nhin", "na": "nh", "mat": "mt",
+    "khud": "xod", "khuda": "xoda", "khudi": "xodi",
+    "aks": "aks", "aqs": "aks",
+    "ehsaas": "ahsas", "ehsas": "ahsas", "ihsas": "ahsas",
+    "saaya": "saia", "saya": "saia",
+    "tasveer": "tsoir", "taswir": "tsoir",
+    "keemat": "kimt", "qeemat": "kimt", "qimat": "kimt",
+    "rehmat": "rhmt", "rahmat": "rhmt",
+    "chhupa": "copa", "chupa": "copa", "chhupi": "copi",
+    "gumaan": "gman", "guman": "gman", "gum": "gm",
+    "noor": "nor", "nur": "nor", "rooh": "roh", "ruh": "roh",
+    "aaina": "aina", "aayina": "aina", "ayina": "aina",
+    "mehmaan": "mhman", "mehman": "mhman",
+    "azaan": "azan", "azan": "azan",
+    "dua": "doa", "duaa": "doa", "sada": "sda", "sadaa": "sda",
+    "haqeeqat": "hkikt", "haqiqat": "hkikt",
+    "waqt": "okt", "wakt": "okt",
+    "zarra": "zra", "zarrah": "zra",
+    "aaghaaz": "aGaz", "aaghaz": "aGaz", "aghaz": "aGaz",
+    "juda": "jda", "judaa": "jda",
+    "lamhon": "lmhon", "lamhe": "lmhe", "gawaah": "goah", "gawah": "goah", "rawaah": "roah", "rawaan": "roan",
+    "ishara": "iSara", "ishaara": "iSara", "soorat": "sort", "surat": "sort",
+    "shakl": "Skl", "shakal": "Skl", "pare": "pre", "paray": "pre",
+    "ilm": "alm", "roshni": "roSni", "deewar": "dioar", "diwar": "dioar",
+    "asal": "asl", "asl": "asl", "asar": "asr",
+    " sukoon": "skon", "sukoon": "skon", "sukun": "skon",
+    "khamoshi": "xamoSi", "khaamoshi": "xamoSi",
+    "posheeda": "poSida", "poshida": "poSida",
+    "hosh": "hoS", "khwaab": "xoab", "khwab": "xoab",
+    "shaahid": "Sahd", "shahid": "Sahd", "mashhood": "mShod", "mashhud": "mShod",
+    "tajalliyaat": "tjliat", "tajalliyat": "tjliat",
+    "amaanat": "amant", "amanat": "amant", "paasbaan": "pasban", "pasban": "pasban",
+    "imtihaan": "amthan", "imtihan": "amthan", "pehchaan": "phcan", "pehchan": "phcan",
+    "izhaar": "azhar", "izhar": "azhar", "ibaadat": "abadt", "ibadat": "abadt",
+    "hifaazat": "hfazt", "hifazat": "hfazt", "ishtihaar": "aSthar", "ishtihar": "aSthar",
+}
+
+URDU_RE = re.compile(r"[\u0600-\u06ff]")
+DEVA_RE = re.compile(r"[\u0900-\u097f]")
+
+def phonetic_forms(tok):
+    """Returns (script_type, norm_tok, vocal_phonetic, consonant_skeleton)."""
+    if not tok:
+        return ("other", "", "", "")
+    if URDU_RE.search(tok):
+        script = "ur"
+        clean = re.sub(r"[\u064b-\u065f\u0670\u06d6-\u06ed\u0640]", "", tok)
+        buf = []
+        n = len(clean)
+        i = 0
+        while i < n:
+            ch = clean[i]
+            nxt = clean[i + 1] if i + 1 < n else ""
+            if nxt == "ھ":
+                if ch in ("ک", "ك"):
+                    buf.append("x")
+                elif ch == "گ":
+                    buf.append("G")
+                elif ch == "پ":
+                    buf.append("f")
+                else:
+                    buf.append(URDU_PHONETIC_MAP.get(ch, ""))
+                i += 2
+                continue
+            buf.append(URDU_PHONETIC_MAP.get(ch, ""))
+            i += 1
+        vocal = "".join(buf)
+    elif DEVA_RE.search(tok):
+        script = "deva"
+        buf = []
+        n = len(tok)
+        i = 0
+        while i < n:
+            pair = tok[i : i + 2]
+            if len(pair) == 2 and pair in DEVA_PAIR_MAP:
+                buf.append(DEVA_PAIR_MAP[pair])
+                i += 2
+                continue
+            buf.append(DEVA_CHAR_MAP.get(tok[i], ""))
+            i += 1
+        vocal = "".join(buf)
+    else:
+        script = "lat"
+        s = re.sub(r"[^a-z0-9]", "", tok.lower())
+        if s in ROMAN_WORD_OVERRIDES:
+            vocal = ROMAN_WORD_OVERRIDES[s]
+        else:
+            s = s.replace("chh", "c").replace("ch", "c")
+            s = s.replace("sh", "S").replace("zh", "z")
+            s = s.replace("kh", "x").replace("gh", "G").replace("ph", "f")
+            s = re.sub(r"([bdjptgk])h", r"\1", s)
+            s = s.replace("q", "k").replace("w", "o").replace("v", "o").replace("y", "i")
+            s = re.sub(r"aa+", "a", s)
+            s = re.sub(r"ee+", "i", s)
+            s = re.sub(r"oo+", "o", s)
+            s = re.sub(r"(?:ai|ay|ei|ey)", "e", s)
+            s = re.sub(r"(?:au|aw|ou|ow)", "o", s)
+            s = s.replace("u", "o")
+            vocal = s
+
+    vocal = re.sub(r"(.)\1+", r"\1", vocal)
+    if not vocal:
+        return (script, tok, "", "")
+
+    # Build consonantal abjad skeleton: keep leading sound, drop medial vowels a/e/i/o, normalize weak final h
+    if len(vocal) <= 2:
+        skel = vocal
+    else:
+        head = "a" if vocal[0] in "aeio" else vocal[0]
+        body = re.sub(r"[aeio]", "", vocal[1:])
+        skel = head + body
+        if len(skel) > 2 and skel.endswith("h"):
+            skel = skel[:-1]
+    skel = re.sub(r"(.)\1+", r"\1", skel)
+    return (script, tok, vocal.lower(), skel.lower())
 
 PAREN_SECTION_RE = re.compile(
     r"^(?:\*\*)?\(\s*(?:intro|outro|verse|chorus|pre-chorus|hook|bridge|interlude|refrain|solo|instrumental|"
@@ -45,19 +208,65 @@ def canonical_lines(text):
         if toks: out.append({"text":t,"tokens":toks})
     return out
 
-def token_similarity(a, b):
+def _ratio(a, b):
     if a == b:
         return 1.0
     if not a or not b:
         return 0.0
-    ratio = SequenceMatcher(None, a, b).ratio()
+    r = SequenceMatcher(None, a, b).ratio()
     if min(len(a), len(b)) >= 3 and (a in b or b in a):
-        ratio = max(ratio, min(len(a), len(b)) / max(len(a), len(b)))
-    return ratio
+        r = max(r, min(len(a), len(b)) / max(len(a), len(b)))
+    return r
+
+def token_similarity_forms(fa, fb, cache):
+    key = (fa[1], fb[1])
+    if key in cache:
+        return cache[key]
+
+    sa, ta, va, ka = fa
+    sb, tb, vb, kb = fb
+
+    if ta == tb and ta:
+        cache[key] = 1.0
+        return 1.0
+
+    best = 0.0
+    # Same-script lexical similarity
+    if sa == sb:
+        best = _ratio(ta, tb)
+
+    # Cross-script & same-script vocalized phonetic similarity
+    if va and vb:
+        v_sim = _ratio(va, vb)
+        if va == vb:
+            v_sim = 0.98 if sa != sb else 1.0
+        best = max(best, v_sim)
+
+    # Consonantal abjad skeleton similarity (critical for Roman Urdu <-> Nastaliq short vowels)
+    if ka and kb:
+        if ka == kb:
+            # Short 1-char skeletons (e.g. 'k' for 'ka'/'ki'/'ke') get slightly lower weight unless vocal also close
+            if len(ka) == 1:
+                k_sim = 0.86 if (va and vb and va[0] == vb[0]) else 0.72
+            elif len(ka) == 2:
+                k_sim = 0.93
+            else:
+                k_sim = 0.96
+            best = max(best, k_sim)
+        elif min(len(ka), len(kb)) >= 2:
+            k_sim = _ratio(ka, kb) * 0.93
+            best = max(best, k_sim)
+
+    cache[key] = best
+    return best
 
 def global_token_alignment(canonical_tokens, asr_words):
-    """Needleman-Wunsch alignment using fuzzy token similarity."""
+    """Needleman-Wunsch alignment using multi-script Urdu/Roman/Devanagari phonetic similarity."""
     n, m = len(canonical_tokens), len(asr_words)
+    can_forms = [phonetic_forms(t) for t in canonical_tokens]
+    asr_forms = [w.get("_forms") or phonetic_forms(w["norm"]) for w in asr_words]
+    sim_cache = {}
+
     gap = -0.32
     prev = [j * gap for j in range(m + 1)]
     trace = [bytearray(m + 1) for _ in range(n + 1)]
@@ -66,9 +275,9 @@ def global_token_alignment(canonical_tokens, asr_words):
     for i in range(1, n + 1):
         curr = [i * gap] + [0.0] * m
         trace[i][0] = 1
-        a = canonical_tokens[i - 1]
+        fa = can_forms[i - 1]
         for j in range(1, m + 1):
-            sim = token_similarity(a, asr_words[j - 1]["norm"])
+            sim = token_similarity_forms(fa, asr_forms[j - 1], sim_cache)
             diag = prev[j - 1] + (2.0 * sim - 1.0)
             up = prev[j] + gap
             left = curr[j - 1] + gap
@@ -89,8 +298,9 @@ def global_token_alignment(canonical_tokens, asr_words):
     while i > 0 or j > 0:
         direction = trace[i][j] if i >= 0 and j >= 0 else 0
         if i > 0 and j > 0 and direction == 0:
-            sim = token_similarity(canonical_tokens[i - 1], asr_words[j - 1]["norm"])
-            if sim >= 0.28:
+            sim = token_similarity_forms(can_forms[i - 1], asr_forms[j - 1], sim_cache)
+            # Require stronger threshold (0.42) so stray 1-letter noise cannot create false cross-script anchors
+            if sim >= 0.42:
                 mapping[i - 1] = j - 1
                 similarities[i - 1] = sim
             i -= 1
@@ -146,6 +356,9 @@ def build_aligned_lines(can, asr_words, duration):
             flat_tokens.append(tok)
             flat_meta.append((li, wi))
 
+    for w in asr_words:
+        w["_forms"] = phonetic_forms(w["norm"])
+
     mapping, similarities = global_token_alignment(flat_tokens, asr_words)
     by_line = [[] for _ in can]
     flat_by_line = [[] for _ in can]
@@ -166,7 +379,8 @@ def build_aligned_lines(can, asr_words, duration):
         if en <= st:
             en = min(duration, st + 0.15)
         score = sum(x[3] for x in matches) / len(matches)
-        raw_times[li] = [st, en, score, True]
+        matched_asr_text = " ".join(w["text"] for w in anchors)
+        raw_times[li] = [st, en, score, True, matched_asr_text]
         anchor_scores.extend(x[3] for x in matches)
         anchor_count += 1
 
@@ -182,21 +396,31 @@ def build_aligned_lines(can, asr_words, duration):
         run_end = i - 1
         prev_idx = run_start - 1 if run_start > 0 else None
         next_idx = i if i < len(can) else None
-        left = raw_times[prev_idx][1] if prev_idx is not None and raw_times[prev_idx] else 0.0
         # Never invent trailing lyric timing after the final recognized vocal anchor.
-        # Those canonical lines were not performed in this recording and must remain unsung.
         if next_idx is None:
             continue
         right = raw_times[next_idx][0]
-        if right <= left:
-            right = min(duration, left + max(0.2, 0.25 * (run_end - run_start + 1)))
         weights = [max(1, len(can[k]["tokens"])) for k in range(run_start, run_end + 1)]
         total = sum(weights)
+        # Physical vocal duration estimate so unanchored lines NEVER stretch across an instrumental introduction or bridge!
+        natural_span = sum(max(0.75, 0.52 * w) for w in weights)
+        if prev_idx is None:
+            # Opening unanchored line(s) before first ASR anchor: preserve the instrumental introduction!
+            left = max(0.0, right - min(4.5, natural_span))
+        else:
+            prev_end = raw_times[prev_idx][1] if raw_times[prev_idx] else 0.0
+            # Mid-song unanchored line(s) across a long instrumental bridge (> natural_span + 2.8s): keep bridge empty!
+            if right - prev_end > natural_span + 2.8:
+                left = max(prev_end + 0.25, right - natural_span)
+            else:
+                left = prev_end
+        if right <= left:
+            right = min(duration, left + max(0.2, 0.25 * (run_end - run_start + 1)))
         cursor = left
         for k, weight in zip(range(run_start, run_end + 1), weights):
             frac = weight / total
             en = right if k == run_end else cursor + (right - left) * frac
-            raw_times[k] = [cursor, max(cursor + 0.08, en), 0.0, False]
+            raw_times[k] = [cursor, max(cursor + 0.08, en), 0.0, False, ""]
             cursor = raw_times[k][1]
 
     # Enforce monotonic non-overlapping line boundaries only for performed lines.
@@ -204,7 +428,7 @@ def build_aligned_lines(can, asr_words, duration):
     for li in range(len(raw_times)):
         if raw_times[li] is None:
             continue
-        st, en, score, anchored = raw_times[li]
+        st, en, score, anchored, matched_txt = raw_times[li]
         if previous_valid_idx is not None:
             prev_end = raw_times[previous_valid_idx][1]
             if st < prev_end:
@@ -219,10 +443,14 @@ def build_aligned_lines(can, asr_words, duration):
 
     lines = []
     performed_token_count = 0
+    unmatched_line_indices = []
     for li, line in enumerate(can):
         if raw_times[li] is None:
+            unmatched_line_indices.append(li + 1)
             continue
-        st, en, score, anchored = raw_times[li]
+        st, en, score, anchored, matched_txt = raw_times[li]
+        if not anchored:
+            unmatched_line_indices.append(li + 1)
         if en <= st:
             continue
         performed_token_count += len(line["tokens"])
@@ -235,10 +463,14 @@ def build_aligned_lines(can, asr_words, duration):
             "startSeconds": round(st, 3),
             "endSeconds": round(en, 3),
             "text": line["text"],
+            "matchedAsrText": matched_txt,
             "confidence": round(score, 4),
             "alignmentMode": "asr_anchor" if anchored else "interpolated_between_anchors",
             "words": words,
         })
+
+    for w in asr_words:
+        w.pop("_forms", None)
 
     avg = sum(anchor_scores) / len(anchor_scores) if anchor_scores else 0.0
     performed_line_count = len(lines)
@@ -247,6 +479,17 @@ def build_aligned_lines(can, asr_words, duration):
     performed_anchor_tokens = sum(
         len(by_line[li]) for li in performed_source_indexes
     )
+    # Measure longest contiguous run of unanchored canonical lines (catches missing Part 2 blocks)
+    max_unanchored_run = 0
+    cur_unanchored = 0
+    for li in range(len(can)):
+        if not by_line[li]:
+            cur_unanchored += 1
+            if cur_unanchored > max_unanchored_run:
+                max_unanchored_run = cur_unanchored
+        else:
+            cur_unanchored = 0
+
     return lines, {
         "anchorLineCount": performed_anchor_count,
         "interpolatedLineCount": max(0, performed_line_count - performed_anchor_count),
@@ -257,6 +500,8 @@ def build_aligned_lines(can, asr_words, duration):
         "fullCanonicalLineCount": len(can),
         "fullCanonicalTokenCount": len(flat_tokens),
         "averageTokenMatchConfidence": avg,
+        "unmatchedLineIndices": unmatched_line_indices,
+        "maxUnanchoredRunLength": max_unanchored_run,
     }
 
 def ensure_ffmpeg_on_path():
@@ -276,9 +521,7 @@ def ensure_ffmpeg_on_path():
             return
 
 def isolate_vocals(audio_path, work_dir):
-    """Strip the instruments so the speech model only hears the singing voice.
-    Uses an ONNX MDX-Net vocal model via audio-separator. Returns the vocals WAV path,
-    or None when the package/model is unavailable (caller falls back to the full mix)."""
+    """Strip the instruments so the speech model only hears the singing voice."""
     ensure_ffmpeg_on_path()
     try:
         from audio_separator.separator import Separator
@@ -292,8 +535,19 @@ def isolate_vocals(audio_path, work_dir):
     if existing:
         return str(existing[-1])
     try:
-        sep = Separator(output_dir=str(work), output_single_stem="Vocals", log_level=30)
-        sep.load_model("UVR-MDX-NET-Voc_FT.onnx")
+        try:
+            sep = Separator(output_dir=str(work), output_single_stem="Vocals", log_level=30)
+            sep.load_model("UVR-MDX-NET-Voc_FT.onnx")
+        except (PermissionError, OSError):
+            fallback_models = Path.cwd() / ".data" / "models" / "audio-separator"
+            fallback_models.mkdir(parents=True, exist_ok=True)
+            sep = Separator(
+                output_dir=str(work),
+                model_file_dir=str(fallback_models),
+                output_single_stem="Vocals",
+                log_level=30,
+            )
+            sep.load_model("UVR-MDX-NET-Voc_FT.onnx")
         out = sep.separate(str(src))
         for name in out:
             p = Path(name) if Path(name).is_absolute() else work / name
@@ -349,8 +603,7 @@ def _pid_alive(pid):
         return False
 
 def acquire_alignment_lock(output_path):
-    """One alignment per draft at a time, across ALL callers (server, scripts, other sessions).
-    Heavy duplicate runs starve each other for CPU and overwrite the same files."""
+    """One alignment per draft at a time, across ALL callers."""
     import os, json, atexit, time
     lock = Path(output_path).parent / ".align.lock"
     if lock.exists():
@@ -382,21 +635,20 @@ def main():
     ap.add_argument("--language",default=None)
     ap.add_argument("--force-transcribe", action="store_true")
     ap.add_argument("--no-isolate", action="store_true", help="Skip vocal isolation (use the full mix)")
-    ap.add_argument("--use-prompt", action="store_true", help="Feed the lyrics to Whisper as a prompt (can make it skip or hallucinate soft lines)")
+    ap.add_argument("--use-prompt", action="store_true", help="Feed the lyrics to Whisper as a prompt")
     args=ap.parse_args()
     acquire_alignment_lock(args.output)
 
     lyrics=Path(args.lyrics).read_text(encoding="utf-8-sig")
+    lyrics_sha = hashlib.sha256(lyrics.encode("utf-8")).hexdigest()
     can=canonical_lines(lyrics)
     if not can:
         raise RuntimeError("No canonical lyric lines found.")
 
     cache_path = Path(args.output).with_suffix(".asr.json")
-    audio_stat = Path(args.audio).stat()
-    # Cache is valid for the same recognition model + language + decoded PCM content.
-    # Header/metadata-only WAV revisions do not force expensive retranscription.
     pcm_sha = pcm_audio_fingerprint(args.audio)
     fingerprint = f"{args.model}|{args.language or ''}|pcm={pcm_sha}|iso={not args.no_isolate}|prompt={args.use_prompt}"
+    wildcard_prefix_ok = args.language in (None, "ur", "hi")
     asr_words=[]
     transcript=[]
     detected_language=args.language
@@ -409,11 +661,25 @@ def main():
             cached=json.loads(cache_path.read_text(encoding="utf-8"))
         except Exception:
             cached=None
-        if cached and cached.get("fingerprint") != fingerprint:
-            cached=None  # stale: different model or re-rendered master audio
+        if cached:
+            cached_fp = str(cached.get("fingerprint") or "")
+            cached_lang = str(cached.get("detectedLanguage") or "")
+            same_exact_fp = (cached_fp == fingerprint)
+            # Also reuse an auto-detected ur/hi ASR checkpoint for the exact same audio PCM + model
+            same_pcm_ur_hi = (
+                wildcard_prefix_ok
+                and cached_lang in ("ur", "hi")
+                and f"|pcm={pcm_sha}|iso={not args.no_isolate}|prompt={args.use_prompt}" in cached_fp
+                and cached_fp.startswith(f"{args.model}|")
+            )
+            if not (same_exact_fp or same_pcm_ur_hi) or not cached.get("asrWords"):
+                cached = None
 
     if cached:
         asr_words=cached.get("asrWords",[])
+        for w in asr_words:
+            w["norm"] = norm(w.get("text") or w.get("norm") or "")
+        asr_words = [w for w in asr_words if w["norm"]]
         transcript=[cached.get("transcript","")]
         detected_language=cached.get("detectedLanguage",detected_language)
         language_probability=float(cached.get("languageProbability",language_probability) or 0)
@@ -443,8 +709,7 @@ def main():
                 if not n: continue
                 asr_words.append({"text":w.word.strip(),"norm":n,"start":float(w.start),"end":float(w.end),"probability":float(getattr(w,"probability",0) or 0)})
 
-        # Automatic >12s dropped-window recovery (handles fast rhythmic Sufi/Qawwali passages
-        # where Whisper's default speech/compression filters skip a 30s window):
+        # Automatic >12s dropped-window recovery
         if len(asr_words) >= 2:
             import os, subprocess, tempfile
             gaps = []
@@ -458,7 +723,6 @@ def main():
                 recovered_all = []
                 with tempfile.TemporaryDirectory(prefix="align-gap-") as td:
                     for gi, (gs, ge) in enumerate(gaps):
-                        # Slice into <= 12s windows so Whisper cannot drop a 30s chunk
                         cur = max(0.0, gs - 0.3)
                         while cur < ge - 0.5:
                             win_dur = min(12.0, (ge + 0.3) - cur)
@@ -523,12 +787,28 @@ def main():
     if not lines:
         raise RuntimeError("Could not align canonical lyrics to recognized vocals.")
 
+    # Coverage denominators: require coverage across FULL canonical lines as well when multi-part lyrics exceed audio!
+    # Wait: anchorCoverage against full canonical lines ensures an incomplete Part-1-only recording
+    # against a 2-part lyric sheet ALSO fails if >=45% of the song's canonical lines are missing!
+    full_can_count = max(1, len(can))
+    full_tok_count = max(1, metrics["fullCanonicalTokenCount"])
+    anchor_cov = round(metrics["anchorLineCount"] / full_can_count, 4)
+    performed_anchor_cov = round(metrics["anchorLineCount"] / max(1, metrics["performedLineCount"]), 4)
+    token_cov = round(metrics["anchorTokenCount"] / full_tok_count, 4)
+    performed_token_cov = round(metrics["anchorTokenCount"] / max(1, metrics["canonicalTokenCount"]), 4)
+    avg_conf = round(metrics["averageTokenMatchConfidence"], 4)
+    passed_gates = (anchor_cov >= 0.55 and token_cov >= 0.30 and avg_conf >= 0.45)
+
     payload={
+        "alignerVersion": ALIGNER_VERSION,
         "engine":"faster-whisper",
         "model":args.model,
         "detectedLanguage":detected_language,
         "languageProbability":language_probability,
         "durationSeconds":duration,
+        "masterPcmSha256": pcm_sha,
+        "canonicalLyricsSha256": lyrics_sha,
+        "passedQualityGates": passed_gates,
         "transcript":" ".join(transcript).strip(),
         "asrWordCount":len(asr_words),
         "canonicalLineCount":len(can),
@@ -540,9 +820,13 @@ def main():
         "anchorTokenCount":metrics["anchorTokenCount"],
         "canonicalTokenCount":metrics["canonicalTokenCount"],
         "fullCanonicalTokenCount":metrics["fullCanonicalTokenCount"],
-        "anchorCoverage":round(metrics["anchorLineCount"]/max(1,metrics["performedLineCount"]),4),
-        "tokenCoverage":round(metrics["anchorTokenCount"]/max(1,metrics["canonicalTokenCount"]),4),
-        "averageMatchConfidence":round(metrics["averageTokenMatchConfidence"],4),
+        "anchorCoverage": anchor_cov,
+        "performedAnchorCoverage": performed_anchor_cov,
+        "tokenCoverage": token_cov,
+        "performedTokenCoverage": performed_token_cov,
+        "averageMatchConfidence": avg_conf,
+        "maxUnanchoredRunLength": metrics["maxUnanchoredRunLength"],
+        "unmatchedLineIndices": metrics["unmatchedLineIndices"],
         "lines":lines
     }
     Path(args.output).write_text(json.dumps(payload,ensure_ascii=False,indent=2),encoding="utf-8")

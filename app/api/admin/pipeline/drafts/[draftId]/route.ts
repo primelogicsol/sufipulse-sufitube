@@ -235,6 +235,8 @@ export async function PATCH(
             ...latest.canonicalLyrics,
             ...body.canonicalLyrics,
           };
+          latest.canonicalLyricsReconciled = true;
+          latest.canonicalLyricsReconciledAt = new Date().toISOString();
         }
         if (body.activeVariantId && latest.variants[body.activeVariantId]) {
           latest.activeVariantId = body.activeVariantId;

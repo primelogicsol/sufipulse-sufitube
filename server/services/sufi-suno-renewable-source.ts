@@ -86,12 +86,14 @@ async function access(force=false){
 }
 export function parseAuthorizedAudioResult(raw:unknown,now=Date.now()):Source{
  let obj:any=raw;if(typeof obj==='string')obj=JSON.parse(obj);
- if(obj?.status!=='ok'||obj.format!=='mp3'||typeof obj.url!=='string'||typeof obj.expires_at!=='string')throw Error(obj?.status==='requires_credit'?'DOWNLOAD_CREDIT_APPROVAL_REQUIRED':'AUDIO_SOURCE_UNAVAILABLE');
+ if(obj?.status==='requires_credit')throw Error('DOWNLOAD_CREDIT_APPROVAL_REQUIRED');
+ if(obj?.status==='processing')throw Error('AUDIO_DOWNLOAD_PROCESSING');
+ if(obj?.status!=='ok'||obj.format!=='mp3'||typeof obj.url!=='string'||typeof obj.expires_at!=='string')throw Error('AUDIO_SOURCE_UNAVAILABLE');
  const u=new URL(obj.url),expiry=Date.parse(obj.expires_at);
  if(u.protocol!=='https:'||u.username||u.password||u.port||!/(^|\.)(suno\.com|suno\.ai|amazonaws\.com)$/i.test(u.hostname)||!Number.isFinite(expiry)||expiry<=now+15000)throw Error('INVALID_SIGNED_AUDIO_SOURCE');
  return {url:u.toString(),expiresAt:expiry};
 }
-async function requestAudio(id:string,accessToken:string):Promise<Source>{
+async function requestAudio(id:string,accessToken:string,confirmDownload=false):Promise<Source>{
  const transport=new StreamableHTTPClientTransport(new URL(RESOURCE),{requestInit:{headers:{Authorization:'Bearer '+accessToken},redirect:'error',cache:'no-store'}});
  const client=new Client({name:'sufipulse-studio',version:'1.0.0'});
  try{
@@ -99,19 +101,26 @@ async function requestAudio(id:string,accessToken:string):Promise<Source>{
   const tools=await client.listTools(undefined,{timeout:15000});
   const tool=tools.tools.find(t=>t.name==='audio-download'||t.name==='audio_download');
   if(!tool)throw Error('OFFICIAL_AUDIO_TOOL_UNAVAILABLE');
-  const result=await client.callTool({name:tool.name,arguments:{id,format:'mp3',confirm:false}},undefined,{timeout:60000});
-  const r=result as {isError?:boolean;structuredContent?:unknown;content?:{type:string;text?:string}[]};
-  if(r.isError)throw Error('AUDIO_SOURCE_UNAVAILABLE');
-  return parseAuthorizedAudioResult(r.structuredContent??r.content?.find(c=>c.type==='text')?.text);
+  for(let attempt=0;attempt<2;attempt++){
+   const result=await client.callTool({name:tool.name,arguments:{id,format:'mp3',confirm:confirmDownload&&attempt===0}},undefined,{timeout:60000});
+   const r=result as {isError?:boolean;structuredContent?:unknown;content?:{type:string;text?:string}[]};
+   const payload=r.structuredContent??r.content?.find(c=>c.type==='text')?.text;
+   let value:any=payload;try{if(typeof value==='string')value=JSON.parse(value);}catch{}
+   if(value?.status==='requires_credit')throw Error('DOWNLOAD_CREDIT_APPROVAL_REQUIRED');
+   if(value?.status==='processing'&&attempt===0){await new Promise(resolve=>setTimeout(resolve,1200));continue;}
+   if(r.isError)throw Error('AUDIO_SOURCE_UNAVAILABLE');
+   return parseAuthorizedAudioResult(value);
+  }
+  throw Error('AUDIO_DOWNLOAD_PROCESSING');
  }finally{await client.close().catch(()=>{});}
 }
-export async function resolveRenewableAudio(id:string,force=false):Promise<Source>{
+export async function resolveRenewableAudio(id:string,force=false,confirmDownload=false):Promise<Source>{
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))throw Error('INVALID_SOURCE_ID');
  const grant=read<Grant>(grantFile);if(!grant)throw Error('SUNO_CONNECTION_REQUIRED');
  const cached=cache.get(id);if(!force&&cached&&cached.clientId===grant.clientId&&cached.expiresAt>Date.now()+60000)return cached;
  let source:Source;
- try{source=await requestAudio(id,await access());}
- catch(e){if((e as {code?:number;status?:number})?.code!==401&&(e as {status?:number})?.status!==401)throw e;source=await requestAudio(id,await access(true));}
+ try{source=await requestAudio(id,await access(),confirmDownload);}
+ catch(e){if((e as {code?:number;status?:number})?.code!==401&&(e as {status?:number})?.status!==401)throw e;source=await requestAudio(id,await access(true),confirmDownload);}
  if(read<Grant>(grantFile)?.clientId!==grant.clientId)throw Error("CONNECTION_CHANGED");
  if(cache.size>=100)cache.delete(cache.keys().next().value!);cache.set(id,{...source,clientId:grant.clientId});return source;
 }

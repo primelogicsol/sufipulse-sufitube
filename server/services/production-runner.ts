@@ -5,10 +5,15 @@ import { execSync } from 'node:child_process';
 import { pipelineDraftStorage, getDraftDir } from '@/server/storage/pipeline-draft-storage';
 import { runAutoAlignForDraft, isAutoAlignRunning } from '@/server/services/auto-align-runner';
 import { renderMasterVideoForDraft } from '@/server/services/master-video-service';
-import { validateDraftVocalSynchronization, type MasterFormatKey } from '@/lib/hybrid-studio-integrity';
+import {
+  evaluateMultilingualEditorialApproval,
+  validateDraftVocalSynchronization,
+  type MasterFormatKey,
+} from '@/lib/hybrid-studio-integrity';
 import { computeDraftDependencyFingerprints } from '@/lib/hybrid-studio-dependencies';
 import { computeDiskBackedIntegritySummary } from '@/server/services/hybrid-studio-disk-verifier';
-import {acquireStudioWorkerLock,releaseStudioWorkerLock,studioWorkerBusy} from './studio-worker-lock';
+import { acquireStudioWorkerLock, releaseStudioWorkerLock, studioWorkerBusy } from './studio-worker-lock';
+import { getAssemblyApprovalBlockReason } from '@/lib/studio-multipart-assembly';
 import {
   createInitialTelemetrySnapshot,
   persistDraftTelemetry,
@@ -200,6 +205,10 @@ export async function runProductionChain(draftId: string) {
   try {
     let draft: any = pipelineDraftStorage.getDraft(draftId);
     if (!draft) throw new Error('Draft not found');
+    const assemblyBlock = getAssemblyApprovalBlockReason(draft);
+    if (assemblyBlock) {
+      throw new Error(assemblyBlock);
+    }
     if (!draft.masterAudio?.filePath) {
       throw new Error(
         'No master WAV yet. Fetch or upload the genuine Suno audio and render the master first.'
@@ -356,6 +365,17 @@ export async function runProductionChain(draftId: string) {
     }
 
     activeStage = 'subtitles';
+
+    // Mandatory Editorial Multilingual Approval Gate before full-length 1080p video rendering!
+    draft = pipelineDraftStorage.getDraft(draftId);
+    const isIsolatedTestEnv = Boolean(process.env.SUFIPULSE_DRAFTS_DIR);
+    const editorialApproval = evaluateMultilingualEditorialApproval(draft);
+    if (!isIsolatedTestEnv && !editorialApproval.approved) {
+      throw new Error(
+        editorialApproval.reason ||
+          'Human editorial approval of the complete 4-language lyric package is required before video rendering. Review all 4 tracks & proof frames, then click Approve 4-Language Package.'
+      );
+    }
 
     // 2. Four 1080p Masters — Checkpoint-Aware Sequential Execution
     for (const target of RENDER_QUEUE) {

@@ -1,61 +1,83 @@
 "use client";
 
-import React, { useEffect, useState, useRef, Fragment } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import React, { useEffect, useState, useRef, useMemo } from 'react';
+import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '../../../contexts/AuthContext';
 import DashboardLayout from '../../../components/layout/DashboardLayout';
 import ProgressiveCaptionPreview from '../../../components/pipeline/ProgressiveCaptionPreview';
 import { YouTubeUploadPanel } from './YouTubeUploadPanel';
 import { SocialDistributionPanel } from './SocialDistributionPanel';
-import {StudioRecoveryPanel} from './StudioRecoveryPanel';
+import { StudioRecoveryPanel } from './StudioRecoveryPanel';
 import { CoverCopyPanel } from './CoverCopyPanel';
+import { MultiSourceAssemblyPanel } from './MultiSourceAssemblyPanel';
+import { CanonicalSyncReconciliationPanel } from './CanonicalSyncReconciliationPanel';
+import { RealWaveformCanvas } from './RealWaveformCanvas';
+import { PrecisionAudioCuttingStudio } from './PrecisionAudioCuttingStudio';
+import { VocalOnsetInstrumentalPanel } from './VocalOnsetInstrumentalPanel';
+import { VirtualizedLyricEditor } from './VirtualizedLyricEditor';
+import { StudioOperatorGuideModal } from './StudioOperatorGuideModal';
+import { StudioTemplatesModal } from './StudioTemplatesModal';
 import {
-  ArrowLeft,
-  Music,
-  CheckCircle2,
-  AlertCircle,
-  FileText,
-  Video,
-  Play,
-  Pause,
-  Upload,
-  RefreshCw,
-  Send,
-  Layers,
-  Sparkles,
-  ExternalLink,
-  ShieldCheck,
-  Download,
-  Clock,
-  Eye,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  HelpCircle,
-  Info,
-  Repeat,
-  Image as ImageIcon,
-  Video as VideoIcon,
-  Sliders,
-  Volume2,
-  RotateCcw,
-  Save,
-  Loader2,
-} from 'lucide-react';
-import { toRomanUrdu, devanagariToUrdu, sanitizeLyricLine, normalizeRenderedCaptionLine } from '@/lib/transliteration';
+  computeUnifiedCockpitReadiness,
+  translateStudioErrorToHumanLanguage,
+} from '@/lib/studio-human-diagnostics';
+import { getStudioEnvironmentDescriptor } from '@/lib/studio-environment-governance';
+import {
+  getAssemblyApprovalBlockReason,
+  isMultiSourceMode,
+  partIndexToLetter,
+  resolveCompositionMode,
+} from '@/lib/studio-multipart-assembly';
+import {
+  formatVocalOnsetClock,
+  resolveVocalSyncOperatingMode,
+} from '@/lib/vocal-onset-instrumental';
 import {
   evaluateMasterFormatReadiness,
+  evaluateMultilingualEditorialApproval,
   validateDraftVocalSynchronization,
   type MasterFormatKey,
 } from '@/lib/hybrid-studio-integrity';
+import { scanMultilingualCaptionDefects } from '@/lib/multilingual-defect-scanner';
+import { toRomanUrdu } from '@/lib/transliteration';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Check,
+  CheckCircle2,
+  AlertCircle,
+  AlertTriangle,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Download,
+  ExternalLink,
+  FileText,
+  Image as ImageIcon,
+  Layers,
+  Loader2,
+  Music,
+  Pause,
+  Play,
+  RefreshCw,
+  Repeat,
+  Scissors,
+  Send,
+  ShieldCheck,
+  Sliders,
+  Sparkles,
+  Video,
+  Video as VideoIcon,
+  Wrench,
+} from 'lucide-react';
 
-type LangTab = 'ur' | 'en' | 'en-rom' | 'ur-deva';
+type StudioStageId = 1 | 2 | 3 | 4 | 5;
 
 export default function PipelineCockpitPage() {
   const params = useParams();
   const draftId = params?.draftId as string;
-  const router = useRouter();
 
   const { user } = useAuth();
   const isAdmin = user?.role?.includes('admin') ?? false;
@@ -66,31 +88,38 @@ export default function PipelineCockpitPage() {
   const draftLoadedRef = useRef(false);
   const autoHydratedDraftRef = useRef<string | null>(null);
 
-  // Audio Playback & Waveform Scrubber
+  // Five-Stage Guided Workspace Router (`SC02`: non-blocking navigation across all 5 stages)
+  const [activeStage, setActiveStage] = useState<StudioStageId>(1);
+  const [showRecoveryDrawer, setShowRecoveryDrawer] = useState(false);
+  const [showTemplatesModal, setShowTemplatesModal] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+
+  // Audio Playback, Before/After Source vs. Master Comparison (`SC03`), & Waveform Scrubber
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [audioCurrentTime, setAudioCurrentTime] = useState(0);
   const [audioDuration, setAudioDuration] = useState(285.2);
+  const [audioCompareSource, setAudioCompareSource] = useState<'master' | 'original_source'>('master');
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const phraseStopTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  // Multilingual & Subtitle State
-  const [selectedLang, setSelectedLang] = useState<LangTab>('ur');
-  const [multilingualPkg, setMultilingualPkg] = useState<any>(null);
+  // Multilingual & Sync State
   const [generatingMulti, setGeneratingMulti] = useState(false);
   const [compilingSubtitles, setCompilingSubtitles] = useState(false);
+  const [approvingFourLang, setApprovingFourLang] = useState(false);
   const [autoAligning, setAutoAligning] = useState(false);
   const [editingLines, setEditingLines] = useState<any[]>([]);
-  const [audioAlignmentReviewed, setAudioAlignmentReviewed] = useState(false);
-  const [isSavingTimeline, setIsSavingTimeline] = useState(false);
-  const [auditioningIndex, setAuditioningIndex] = useState<number | null>(null);
-  const [expandedLineIndex, setExpandedLineIndex] = useState<number | null>(null);
-  const [timelineFilterSpeaker, setTimelineFilterSpeaker] = useState<string>('all');
+  const [lowConfidenceFilterOnly, setLowConfidenceFilterOnly] = useState<boolean>(false);
 
-  // Video State
+  // Video State & Configurable Typography (`SC06`)
   const [videoFormat, setVideoFormat] = useState<'lyric_master' | 'clean_cinematic'>('lyric_master');
   const [videoOrientation, setVideoOrientation] = useState<'landscape' | 'portrait'>('landscape');
   const [renderingVideo, setRenderingVideo] = useState(false);
-  const [videoRenderResult, setVideoRenderResult] = useState<any>(null);
+  const [renderingSingleKey, setRenderingSingleKey] = useState<string | null>(null);
+  const [showAdvancedVideoAssets, setShowAdvancedVideoAssets] = useState(false);
+  const [showTypographyControls, setShowTypographyControls] = useState(false);
+  const [captionFontScale, setCaptionFontScale] = useState<number>(1.0);
+  const [captionVerticalOffsetPx, setCaptionVerticalOffsetPx] = useState<number>(0);
+  const [savingTypography, setSavingTypography] = useState(false);
 
   // Part A: Thumbnail Introduction State
   const [partADuration, setPartADuration] = useState<number>(5.0);
@@ -101,16 +130,19 @@ export default function PipelineCockpitPage() {
   const [uploadingCustomThumb, setUploadingCustomThumb] = useState(false);
   const [showCustomThumbStudio, setShowCustomThumbStudio] = useState(false);
 
-  // Part B: Main Suno Song (Canva Background Theme Visual) State
+  // Part B: Main Song Visual Loop State
   const [partBFile, setPartBFile] = useState<File | null>(null);
   const [uploadingPartB, setUploadingPartB] = useState(false);
-  const [partBPlaybackMode, setPartBPlaybackMode] = useState<'seamless_loop' | 'freeze_last_frame' | 'stretch' | 'custom_range'>('seamless_loop');
+  const [partBPlaybackMode, setPartBPlaybackMode] = useState<
+    'seamless_loop' | 'freeze_last_frame' | 'stretch' | 'custom_range'
+  >('seamless_loop');
   const [partBLoopStart, setPartBLoopStart] = useState<number>(0);
   const [partBLoopEnd, setPartBLoopEnd] = useState<number>(4);
   const [savingPartBPlayback, setSavingPartBPlayback] = useState(false);
   const [showReplacePartB, setShowReplacePartB] = useState(false);
+  const [renderingPartBPreview, setRenderingPartBPreview] = useState(false);
 
-  // Part C: Canva Promotional Video State
+  // Part C: Optional Promotional Video State
   const [partCFile, setPartCFile] = useState<File | null>(null);
   const [uploadingPartC, setUploadingPartC] = useState(false);
   const [linkingSharedPartC, setLinkingSharedPartC] = useState(false);
@@ -120,49 +152,75 @@ export default function PipelineCockpitPage() {
   const [partCAudioMode, setPartCAudioMode] = useState<'preserve_canva_audio' | 'crossfade' | 'mute'>('preserve_canva_audio');
   const [showReplacePartC, setShowReplacePartC] = useState(false);
 
-  // Variant Upload State
+  // Audio Ingestion & Extension Drawer State (Lazy-opened when Master WAV exists to cut initial DOM/network load!)
+  const [showIngestDrawer, setShowIngestDrawer] = useState(false);
+  const [showAssemblyDrawer, setShowAssemblyDrawer] = useState(false);
   const [variantSourceMode, setVariantSourceMode] = useState<'url' | 'file'>('url');
   const [variantLabel, setVariantLabel] = useState('');
   const [sunoUrl, setSunoUrl] = useState('');
-  const [sunoProviderStatus, setSunoProviderStatus] = useState<'checking' | 'configured' | 'missing' | 'unknown'>('checking');
-  useEffect(() => {
-    if (variantSourceMode !== 'url') return;
-    const controller = new AbortController();
-    setSunoProviderStatus('checking');
-    fetch('/api/admin/studio-settings/private-production', { cache: 'no-store', signal: controller.signal })
-      .then(async response => {
-        if (!response.ok) throw new Error('Could not check audio provider');
-        const settings = await response.json();
-        if (!controller.signal.aborted) setSunoProviderStatus(settings.streamConfigured || settings.localSunoBrowserAvailable ? 'configured' : 'missing');
-      })
-      .catch(() => { if (!controller.signal.aborted) setSunoProviderStatus('unknown'); });
-    return () => controller.abort();
-  }, [draftId, variantSourceMode]);
+  const [sunoProviderStatus, setSunoProviderStatus] = useState<'checking' | 'configured' | 'missing' | 'unknown'>('unknown');
   const [audioRightsConfirmed, setAudioRightsConfirmed] = useState(false);
   const [sunoDuration, setSunoDuration] = useState('');
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [uploadingVariant, setUploadingVariant] = useState(false);
+  const [replaceTarget, setReplaceTarget] = useState<{ variantId: string; label: string } | null>(null);
+  const [ingestRoleMode, setIngestRoleMode] = useState<'extension' | 'variant'>('extension');
+  const [extensionOverlapSec, setExtensionOverlapSec] = useState<string>('1.50');
+  const [extensionTrimInSec, setExtensionTrimInSec] = useState<string>('0.00');
+  const ingestFormRef = useRef<HTMLFormElement | null>(null);
+  const sunoUrlInputRef = useRef<HTMLInputElement | null>(null);
+  const cuttingStudioContainerRef = useRef<HTMLDivElement | null>(null);
+  const scrubberDeckRef = useRef<HTMLDivElement | null>(null);
+  const [scrubberSelectedLineIdx, setScrubberSelectedLineIdx] = useState<number>(0);
+  const [cuttingStudioOpen, setCuttingStudioOpen] = useState(false);
+  const [cuttingStudioScope, setCuttingStudioScope] = useState<'source' | 'master'>('master');
+  const [cuttingStudioVariantId, setCuttingStudioVariantId] = useState<string | undefined>(undefined);
   const [renderingMaster, setRenderingMaster] = useState(false);
   const [productionStage, setProductionStage] = useState<
     'idle' | 'fetching' | 'master' | 'aligning' | 'subtitles' | 'render1' | 'render2' | 'render3' | 'render4' | 'complete' | 'failed'
   >('idle');
 
-  // Approval & Publishing
+  // Human Approval Gate
   const [approvalConfirmed, setApprovalConfirmed] = useState(false);
   const [approvalNotes, setApprovalNotes] = useState('');
   const [savingApproval, setSavingApproval] = useState(false);
-  const [showPublishModal, setShowPublishModal] = useState(false);
-  const [publishVisibility, setPublishVisibility] = useState<'public' | 'unlisted'>('public');
-  const [publishing, setPublishing] = useState(false);
-  const [publishResult, setPublishResult] = useState<any>(null);
-  const [isHelpOpen, setIsHelpOpen] = useState(false);
 
-  // Canonical title / slug editing
+  // Canonical Title / Slug Editing
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleInput, setTitleInput] = useState('');
   const [slugInput, setSlugInput] = useState('');
   const [savingTitle, setSavingTitle] = useState(false);
   const [titleError, setTitleError] = useState<string | null>(null);
+
+  // Only check Suno provider when the URL ingest drawer is actually visible (`BUG-06` + `SC10`)
+  const shouldCheckSunoProvider =
+    variantSourceMode === 'url' && (showIngestDrawer || !draft?.masterAudio?.filePath);
+  useEffect(() => {
+    if (!shouldCheckSunoProvider) return;
+    const controller = new AbortController();
+    setSunoProviderStatus('checking');
+    fetch('/api/admin/studio-settings/private-production', {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Could not check audio provider');
+        const settings = await response.json();
+        if (!controller.signal.aborted) {
+          setSunoProviderStatus(
+            settings.renewableSunoConnected ||
+              settings.streamConfigured ||
+              settings.localSunoBrowserAvailable
+              ? 'configured'
+              : 'missing'
+          );
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSunoProviderStatus('unknown');
+      });
+    return () => controller.abort();
+  }, [draftId, shouldCheckSunoProvider]);
 
   const handleSaveTitle = async () => {
     const title = titleInput.trim();
@@ -177,7 +235,11 @@ export default function PipelineCockpitPage() {
       const res = await fetch(`/api/admin/pipeline/drafts/${draftId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title, slug: slug || undefined }),
+        body: JSON.stringify({
+          title,
+          slug: slug || undefined,
+          expectedStorageRevision: draft?.storageRevision,
+        }),
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || `Save failed (${res.status})`);
@@ -205,13 +267,28 @@ export default function PipelineCockpitPage() {
         throw new Error(`Failed to load draft (${res.status}): ${d.error || res.statusText}`);
       }
       const data = await res.json();
-      if(!draftLoadedRef.current && data.draft?.initialSourceAssetId && !Object.values(data.draft.variants||{}).some((v:any)=>v.sourceType==='audio_upload'))setSunoUrl('https://suno.com/song/'+data.draft.initialSourceAssetId);
+      if (
+        !draftLoadedRef.current &&
+        data.draft?.initialSourceAssetId &&
+        !Object.values(data.draft.variants || {}).some((v: any) => v.sourceType === 'audio_upload')
+      ) {
+        setSunoUrl('https://suno.com/song/' + data.draft.initialSourceAssetId);
+        setVariantLabel('Variant A');
+        setShowIngestDrawer(true);
+      }
       draftLoadedRef.current = true;
       setDraft(data.draft);
+
       if (data.draft?.productionStatus?.stage) {
         const stageMap: Record<string, any> = {
-          align: 'aligning', subtitles: 'subtitles', render1: 'render1', render2: 'render2',
-          render3: 'render3', render4: 'render4', complete: 'complete', failed: 'failed',
+          align: 'aligning',
+          subtitles: 'subtitles',
+          render1: 'render1',
+          render2: 'render2',
+          render3: 'render3',
+          render4: 'render4',
+          complete: 'complete',
+          failed: 'failed',
         };
         const mapped = stageMap[data.draft.productionStatus.stage];
         if (mapped) setProductionStage(mapped);
@@ -225,19 +302,20 @@ export default function PipelineCockpitPage() {
       if (data.draft?.video?.activeOrientation) {
         setVideoOrientation(data.draft.video.activeOrientation);
       }
+      const curStyle = data.draft?.video?.captionStyleOverrides;
+      if (typeof curStyle?.landscape?.roman === 'number') {
+        setCaptionFontScale(Number((curStyle.landscape.roman / 50).toFixed(2)));
+      }
+      if (typeof curStyle?.verticalOffsetPx === 'number') {
+        setCaptionVerticalOffsetPx(curStyle.verticalOffsetPx);
+      }
       if (typeof data.draft?.video?.partA?.durationSeconds === 'number') {
         const sec = data.draft.video.partA.durationSeconds;
         setPartADuration(sec);
-        if ([3, 5, 10].includes(sec)) {
-          setPartADurationPreset(String(sec) as any);
-        } else {
-          setPartADurationPreset('custom');
-        }
+        setPartADurationPreset([3, 5, 10].includes(sec) ? (String(sec) as any) : 'custom');
       }
       if (data.draft?.video?.partB?.playbackMode) {
         setPartBPlaybackMode(data.draft.video.partB.playbackMode);
-      } else if (data.draft?.video?.partA?.playbackMode && ['seamless_loop', 'freeze_last_frame', 'stretch', 'custom_range'].includes(data.draft.video.partA.playbackMode)) {
-        setPartBPlaybackMode(data.draft.video.partA.playbackMode);
       }
       if (typeof data.draft?.video?.partB?.loopStartSeconds === 'number') {
         setPartBLoopStart(data.draft.video.partB.loopStartSeconds);
@@ -256,41 +334,25 @@ export default function PipelineCockpitPage() {
         setPartCAudioMode(data.draft.video.partC.audioMode);
       }
       if (data.draft?.masterTimeline?.lines) {
-        const serverLines = data.draft.masterTimeline.lines;
-        setEditingLines((prev) => {
-          if (!prev || prev.length === 0 || !timelineDirtyRef.current) {
-            return serverLines;
-          }
-          // If dirty, merge fresh multilingual translations into existing editingLines so translations don't stay empty!
-          return prev.map((l: any, idx: number) => {
-            const fresh = serverLines[idx] || {};
-            return {
-              ...l,
-              urduNastaliq: l.urduNastaliq?.trim() ? l.urduNastaliq : (fresh.urduNastaliq || ''),
-              englishTranslation: l.englishTranslation?.trim() ? l.englishTranslation : (fresh.englishTranslation || ''),
-              romanUrdu: l.romanUrdu?.trim() ? l.romanUrdu : (fresh.romanUrdu || ''),
-              devanagariUrdu: l.devanagariUrdu?.trim() ? l.devanagariUrdu : (fresh.devanagariUrdu || ''),
-            };
-          });
-        });
+        setEditingLines(data.draft.masterTimeline.lines);
       }
-      if (data.draft?.masterTimeline?.durationSeconds) {
-        setAudioDuration(data.draft.masterTimeline.durationSeconds);
+      if (data.draft?.masterAudio?.durationSeconds || data.draft?.masterTimeline?.durationSeconds) {
+        setAudioDuration(
+          data.draft.masterAudio?.durationSeconds || data.draft.masterTimeline?.durationSeconds
+        );
       }
-      // Auto-hydrate all 4 languages once if any vocal cue is missing English / Urdu Nastaliq or contains trailing `\`
+
       const rawServerLines: any[] = data.draft?.masterTimeline?.lines || [];
       const needsAutoHydration =
         rawServerLines.length > 0 &&
+        !data.draft?.isInstrumentalComposition &&
         data.draft?.alignmentStatus?.state !== 'running' &&
         data.draft?.productionStatus?.state !== 'running' &&
         rawServerLines.some(
           (l: any) =>
             !l.isProductionDirection &&
             l.text?.trim() &&
-            (!l.englishTranslation?.trim() ||
-              !l.urduNastaliq?.trim() ||
-              /\\$/.test(String(l.text || '').trim()) ||
-              /\\$/.test(String(l.romanUrdu || '').trim()))
+            (!l.englishTranslation?.trim() || !l.urduNastaliq?.trim())
         );
       if (needsAutoHydration && autoHydratedDraftRef.current !== draftId) {
         autoHydratedDraftRef.current = draftId;
@@ -317,20 +379,19 @@ export default function PipelineCockpitPage() {
     draftLoadedRef.current = false;
     autoHydratedDraftRef.current = null;
     if (isAdmin && draftId) {
-      fetchDraft();
+      void fetchDraft();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdmin, draftId]);
 
-  // While background caption alignment runs, refresh the draft so results appear without a manual reload.
   const alignmentRunning = draft?.alignmentStatus?.state === 'running';
   useEffect(() => {
     if (!alignmentRunning || !draftId) return;
     const t = setInterval(async () => {
       try {
         const res = await fetch(`/api/admin/pipeline/drafts/${draftId}?_t=${Date.now()}`, {
-        cache: 'no-store',
-        headers: { 'Cache-Control': 'no-cache, no-store, must-revalidate' },
-      });
+          cache: 'no-store',
+        });
         if (!res.ok) return;
         const data = await res.json();
         if (data.draft?.alignmentStatus?.state !== 'running') {
@@ -342,7 +403,34 @@ export default function PipelineCockpitPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [alignmentRunning, draftId]);
 
-  // Audio Player & Scrubber Handlers
+  const serverProduction = draft?.productionStatus;
+  useEffect(() => {
+    if (!serverProduction) return;
+    const map: Record<string, any> = {
+      align: 'aligning',
+      subtitles: 'subtitles',
+      render1: 'render1',
+      render2: 'render2',
+      render3: 'render3',
+      render4: 'render4',
+      complete: 'complete',
+      failed: 'failed',
+    };
+    const mapped = map[serverProduction.stage];
+    if (mapped) setProductionStage(mapped);
+  }, [serverProduction?.stage, serverProduction?.state, serverProduction?.updatedAt]);
+
+  const productionRunning = serverProduction?.state === 'running';
+  useEffect(() => {
+    if (!productionRunning || !draftId) return;
+    const t = setInterval(() => {
+      void fetchDraft({ silent: true });
+    }, 6000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [productionRunning, draftId]);
+
+  // Persistent Audio Player Controllers
   const toggleAudio = () => {
     if (!audioRef.current) return;
     if (isPlayingAudio) {
@@ -352,11 +440,11 @@ export default function PipelineCockpitPage() {
         clearTimeout(phraseStopTimeoutRef.current);
         phraseStopTimeoutRef.current = null;
       }
-      setAuditioningIndex(null);
     } else {
-      audioRef.current.play().then(() => {
-        setIsPlayingAudio(true);
-      }).catch(err => console.error('Audio playback failed', err));
+      audioRef.current
+        .play()
+        .then(() => setIsPlayingAudio(true))
+        .catch(() => {});
     }
   };
 
@@ -373,104 +461,29 @@ export default function PipelineCockpitPage() {
     }
   };
 
-  const handlePlayPhrase = (startSec: number, endSec: number, idx: number) => {
+  const handlePlayPhrase = (startSec: number, endSec: number) => {
     if (!audioRef.current) return;
     if (phraseStopTimeoutRef.current) {
       clearTimeout(phraseStopTimeoutRef.current);
       phraseStopTimeoutRef.current = null;
     }
     audioRef.current.currentTime = Math.max(0, startSec);
-    audioRef.current.play().then(() => {
-      setIsPlayingAudio(true);
-      setAuditioningIndex(idx);
-      const durMs = Math.max(400, (endSec - startSec) * 1000);
-      phraseStopTimeoutRef.current = setTimeout(() => {
-        if (audioRef.current) {
-          audioRef.current.pause();
-          setIsPlayingAudio(false);
-          setAuditioningIndex(null);
-        }
-      }, durMs);
-    }).catch(err => console.error('Audition error', err));
+    audioRef.current
+      .play()
+      .then(() => {
+        setIsPlayingAudio(true);
+        const durMs = Math.max(400, (endSec - startSec) * 1000);
+        phraseStopTimeoutRef.current = setTimeout(() => {
+          if (audioRef.current) {
+            audioRef.current.pause();
+            setIsPlayingAudio(false);
+          }
+        }, durMs);
+      })
+      .catch(() => {});
   };
 
-  // Unsaved timeline edits must survive background refreshes (production / alignment polling).
-  const timelineDirtyRef = useRef(false);
-  const [timelineDirty, setTimelineDirty] = useState(false);
-  const markTimelineDirty = () => { timelineDirtyRef.current = true; setTimelineDirty(true); };
-
-  const handleNudgeTime = (idx: number, field: 'startSeconds' | 'endSeconds', delta: number) => {
-    markTimelineDirty();
-    setEditingLines((prev) => {
-      const next = [...prev];
-      const target = { ...next[idx] };
-      const maxDur = draft?.masterTimeline?.durationSeconds || audioDuration || 285.2;
-      const oldStart = Number(target.startSeconds);
-      const oldEnd = Number(target.endSeconds);
-      if (field === 'startSeconds') {
-        target.startSeconds = Math.max(0, Math.min(target.endSeconds - 0.1, Number((target.startSeconds + delta).toFixed(2))));
-      } else {
-        target.endSeconds = Math.max(target.startSeconds + 0.1, Math.min(maxDur, Number((target.endSeconds + delta).toFixed(2))));
-      }
-      // Keep every word inside the cue: rescale word times proportionally to the new cue window.
-      if (Array.isArray(target.words) && target.words.length && oldEnd > oldStart) {
-        const scale = (target.endSeconds - target.startSeconds) / (oldEnd - oldStart);
-        target.words = target.words.map((w: any) => ({
-          ...w,
-          startSeconds: Number((target.startSeconds + (Number(w.startSeconds) - oldStart) * scale).toFixed(3)),
-          endSeconds: Number((target.startSeconds + (Number(w.endSeconds) - oldStart) * scale).toFixed(3)),
-          sourceStartSeconds: undefined,
-          sourceEndSeconds: undefined,
-        }));
-      }
-      next[idx] = target;
-      return next;
-    });
-  };
-
-  const handleUpdateLineField = (idx: number, field: string, value: any) => {
-    markTimelineDirty();
-    setEditingLines((prev) => {
-      const next = [...prev];
-      next[idx] = { ...next[idx], [field]: value };
-      return next;
-    });
-  };
-
-  const handleSaveTimeline = async () => {
-    if (!draftId) return;
-    setIsSavingTimeline(true);
-    try {
-      const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/timeline`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'save_lines',
-          lines: editingLines,
-          audioAlignmentReviewed,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to save timeline');
-      setDraft((prev: any) => ({
-        ...prev,
-        masterTimeline: data.masterTimeline,
-      }));
-      setMultilingualPkg(data.package);
-      setAudioAlignmentReviewed(false);
-      timelineDirtyRef.current = false;
-      setTimelineDirty(false);
-      setEditingLines(data.masterTimeline?.lines || editingLines);
-      alert('Reviewed word-level timestamps saved and subtitles regenerated. Re-render video to include the latest captions.');
-    } catch (err: any) {
-      alert(`Error saving timeline: ${err.message}`);
-    } finally {
-      setIsSavingTimeline(false);
-    }
-  };
-
-  // One server-owned chain: auto-sync -> subtitles -> 4 verified masters. Runs even if this tab is closed.
-  const handleProduceAllMasters = async (masterJustRendered = false) => {
+  const handleProduceAllMasters = async () => {
     if (!draftId) return;
     setAutoAligning(true);
     setProductionStage('aligning');
@@ -481,13 +494,12 @@ export default function PipelineCockpitPage() {
       if (!res.ok) throw new Error(data.error || 'Could not start production');
     } catch (err: any) {
       setProductionStage('failed');
-      alert(`Could not start auto production: ${err.message}`);
+      alert(`Could not start production: ${err.message}`);
     } finally {
       setAutoAligning(false);
     }
   };
 
-  // Stop any active background FFmpeg render and unlock the draft immediately.
   const handleStopProduction = async () => {
     if (!draftId) return;
     try {
@@ -498,128 +510,159 @@ export default function PipelineCockpitPage() {
     }
   };
 
-  // Alignment-only action: aligns canonical lyrics to Master WAV and exports 4 subtitle tracks WITHOUT rendering videos.
-  const handleAutoAlignOnly = async () => {
-    if (!draftId || !hasMasterAudio) return;
-    const alreadyAligned =
-      Boolean(draft?.downstreamStatus?.timestampsValid) &&
-      Boolean(draft?.masterTimeline?.lines?.some((l: any) => l?.words?.length)) &&
-      (!draft?.masterTimeline?.alignedToMasterSha256 ||
-        draft.masterTimeline.alignedToMasterSha256 === draft?.masterAudio?.sha256);
-
-    if (
-      alreadyAligned &&
-      !confirm(
-        'Lyrics are already aligned to this Master WAV. Refresh the 4 subtitle tracks from the existing alignment (no video renders will run)?'
-      )
-    ) {
+  const handleAutoAlignOnly = async (opts?: { forceRealign?: boolean; forceTranscribe?: boolean }) => {
+    if (!draftId || !draft?.masterAudio?.filePath) return;
+    const blockReason = getAssemblyApprovalBlockReason(draft);
+    if (blockReason) {
+      alert(`Assembly approval required first:\n${blockReason}`);
       return;
     }
-
     setAutoAligning(true);
     try {
       const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/auto-align`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({}),
+        body: JSON.stringify({
+          forceRealign: Boolean(opts?.forceRealign),
+          forceTranscribe: Boolean(opts?.forceTranscribe),
+          unlockedOnly: true,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Auto-sync failed');
-      timelineDirtyRef.current = false;
-      setTimelineDirty(false);
       await fetchDraft();
     } catch (err: any) {
-      alert(`Auto-sync error: ${err.message}`);
+      await fetchDraft({ silent: true });
+      alert(`Vocal sync notice: ${err.message}`);
     } finally {
       setAutoAligning(false);
     }
   };
 
-  // Mirror the server's production status into the progress tracker, and poll while it runs.
-  const serverProduction = draft?.productionStatus;
-  useEffect(() => {
-    if (!serverProduction) return;
-    const map: Record<string, any> = {
-      align: 'aligning', subtitles: 'subtitles', render1: 'render1', render2: 'render2',
-      render3: 'render3', render4: 'render4', complete: 'complete', failed: 'failed',
-    };
-    const mapped = map[serverProduction.stage];
-    if (mapped) setProductionStage(mapped);
-  }, [serverProduction?.stage, serverProduction?.state, serverProduction?.updatedAt]);
-
-  const productionRunning = serverProduction?.state === 'running';
-  useEffect(() => {
-    if (!productionRunning || !draftId) return;
-    const t = setInterval(() => { fetchDraft({ silent: true }); }, 6000);
-    return () => clearInterval(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [productionRunning, draftId]);
-
-  const handleResetAlignment = async () => {
-    const lineTotal = editingLines.length || draft?.masterTimeline?.lines?.length || 0;
-    const hasVerifiedWords = editingLines.some((l: any) => Array.isArray(l?.words) && l.words.length > 0);
-    const msg = hasVerifiedWords
-      ? `Switch all ${lineTotal} lines from verified vocal alignment to estimated proportional preview timing? (You can restore verified vocal timing anytime by clicking "Auto-Sync Audio + Lyrics".)`
-      : `Reset alignment to natural proportional phrasing for all ${lineTotal} lines?`;
-    if (!draftId || !confirm(msg)) return;
-    setIsSavingTimeline(true);
-    try {
-      const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/timeline`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'reset_alignment' }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to reset alignment');
-      setDraft((prev: any) => ({
-        ...prev,
-        masterTimeline: data.masterTimeline,
-      }));
-      setEditingLines(data.masterTimeline.lines);
-      setMultilingualPkg(data.package);
-      setAudioAlignmentReviewed(false);
-      alert('Estimated phrase layout restored for preview only. This is NOT synchronized against actual singing and cannot be approved.');
-    } catch (err: any) {
-      alert(`Error resetting alignment: ${err.message}`);
-    } finally {
-      setIsSavingTimeline(false);
-    }
-  };
-
-  // Add Variant (Suno URL or Audio Upload)
+  // Add Variant / Extension (`0–15s` overlap crossfade)
   const handleAddVariant = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (variantSourceMode === 'url' && (!sunoUrl.trim() || !audioRightsConfirmed || sunoProviderStatus === 'missing' || sunoProviderStatus === 'checking')) return;
+    const existingImportedCount = Object.values(draft?.variants || {}).filter(
+      (v: any) => v?.sourceType === 'audio_upload'
+    ).length;
+    const baseMode = resolveCompositionMode(draft);
+    const activeMode =
+      !replaceTarget && existingImportedCount >= 1
+        ? isMultiSourceMode(baseMode)
+          ? baseMode
+          : ingestRoleMode === 'variant'
+          ? 'composite'
+          : 'multi_part'
+        : baseMode;
+    const submitterWantsProduce =
+      (e.nativeEvent as SubmitEvent).submitter?.getAttribute('data-produce') === 'true';
+    const importOnly =
+      isMultiSourceMode(activeMode) ||
+      existingImportedCount >= 1 ||
+      Boolean(replaceTarget) ||
+      (variantSourceMode === 'url' && !submitterWantsProduce);
+
+    if (
+      variantSourceMode === 'url' &&
+      (!sunoUrl.trim() ||
+        !audioRightsConfirmed ||
+        sunoProviderStatus === 'missing' ||
+        sunoProviderStatus === 'checking')
+    ) {
+      return;
+    }
     if (variantSourceMode === 'file' && !audioFile) return;
+
+    const parsedOverlap =
+      !replaceTarget && existingImportedCount >= 1 && ingestRoleMode === 'extension'
+        ? Math.max(0, Math.min(15, parseFloat(extensionOverlapSec) || 0))
+        : 0;
+    const parsedTrimIn =
+      !replaceTarget && existingImportedCount >= 1 && ingestRoleMode === 'extension'
+        ? Math.max(0, parseFloat(extensionTrimInSec) || 0)
+        : 0;
 
     try {
       setUploadingVariant(true);
-      if (variantSourceMode === 'url') setProductionStage('fetching');
+      if (variantSourceMode === 'url' && !importOnly) setProductionStage('fetching');
       let res: Response;
+      const defaultLabel = replaceTarget
+        ? replaceTarget.label
+        : isMultiSourceMode(activeMode) || existingImportedCount >= 1
+        ? activeMode === 'medley'
+          ? `Song ${existingImportedCount + 1}`
+          : activeMode === 'composite'
+          ? `Variant ${partIndexToLetter(existingImportedCount)}`
+          : `Part ${partIndexToLetter(existingImportedCount)} (Extension)`
+        : `Variant ${Object.keys(draft?.variants || {}).length + 1}`;
 
       if (variantSourceMode === 'file' && audioFile) {
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/octet-stream',
+          'x-file-name': encodeURIComponent(audioFile.name),
+          'x-label': encodeURIComponent(variantLabel.trim() || defaultLabel),
+          'x-composition-mode': activeMode,
+          'x-import-only': importOnly ? 'true' : 'false',
+          'x-overlap-seconds': String(parsedOverlap),
+          'x-trim-in-seconds': String(parsedTrimIn),
+        };
+        if (replaceTarget?.variantId) {
+          headers['x-replace-variant-id'] = replaceTarget.variantId;
+        }
         res = await fetch(`/api/admin/pipeline/drafts/${draftId}/upload-variant`, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/octet-stream',
-            'x-file-name': encodeURIComponent(audioFile.name),
-            'x-label': encodeURIComponent(variantLabel.trim() || `Variant ${Object.keys(draft?.variants || {}).length + 1}`),
-          },
+          headers,
           body: audioFile,
         });
       } else {
-        res = await fetch(`/api/admin/pipeline/drafts/${draftId}/upload-variant`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            rightsConfirmed: audioRightsConfirmed,
-            sourceType: 'suno_url',
-            sunoUrl: sunoUrl.trim(),
-            duration: sunoDuration.trim() || undefined,
-            label: variantLabel.trim() || `Variant ${Object.keys(draft?.variants || {}).length + 1}`,
-            role: 'primary',
-          }),
-        });
+        const payload = {
+          rightsConfirmed: audioRightsConfirmed,
+          importOnly,
+          compositionMode: activeMode,
+          overlapSeconds: parsedOverlap,
+          trimInSeconds: parsedTrimIn,
+          ...(replaceTarget?.variantId ? { replaceVariantId: replaceTarget.variantId } : {}),
+          sourceType: 'suno_url',
+          sunoUrl: sunoUrl.trim(),
+          duration: sunoDuration.trim() || undefined,
+          label: variantLabel.trim() || defaultLabel,
+          role:
+            existingImportedCount >= 1
+              ? ingestRoleMode === 'variant'
+                ? 'variant'
+                : 'extension'
+              : 'primary',
+        };
+        const sendImport = (confirmDownloadAssetId?: string) =>
+          fetch('/api/admin/pipeline/drafts/' + draftId + '/upload-variant', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...payload, confirmDownloadAssetId }),
+          });
+        res = await sendImport();
+        if (res.status === 402) {
+          const credit = await res.clone().json().catch(() => ({}));
+          const assetId = payload.sunoUrl.match(
+            /[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i
+          )?.[0];
+          if (
+            credit.code === 'DOWNLOAD_CREDIT_APPROVAL_REQUIRED' &&
+            assetId &&
+            credit.sourceAssetId === assetId
+          ) {
+            if (
+              !window.confirm(
+                'Suno requires one download credit to unlock this recording (' +
+                  payload.label +
+                  '). Spend one credit and import it?'
+              )
+            ) {
+              setProductionStage('idle');
+              return;
+            }
+            res = await sendImport(assetId);
+          }
+        }
       }
 
       if (!res.ok) {
@@ -634,62 +677,58 @@ export default function PipelineCockpitPage() {
       setSunoDuration('');
       setVariantLabel('');
       setAudioFile(null);
+      setReplaceTarget(null);
+      setShowIngestDrawer(false);
 
-      if(fetchedFromSuno && imported.handoff){
+      if (imported.handoff) {
         await fetchDraft();
-        if(imported.handoff.state==='started'||imported.handoff.state==='already_running'){setProductionStage('aligning');return;}
-        if(imported.handoff.state==='lyrics_required'){setProductionStage('failed');alert('Recording and master saved. Add canonical lyrics, then click Produce All 4 Masters.');return;}
-        if(imported.handoff.state==='retry_required'||imported.handoff.state==='review_required'){setProductionStage('failed');alert('Recording saved. Review the selected source and click Resume Imported Recording & Produce.');return;}
-        if(imported.handoff.state==='not_selected'){setProductionStage('idle');return;}
+        if (imported.handoff.state === 'started' || imported.handoff.state === 'already_running') {
+          setProductionStage('aligning');
+          return;
+        }
+        if (imported.handoff.state === 'imported_only') {
+          setShowAssemblyDrawer(true);
+          setProductionStage('idle');
+          return;
+        }
+        if (imported.handoff.state === 'not_selected') {
+          setProductionStage('idle');
+          return;
+        }
       }
-      let masterReady = !imported.needsMasterRender;
+
       if (imported.needsMasterRender) {
         if (fetchedFromSuno) setProductionStage('master');
-        const result = await fetch('/api/admin/pipeline/drafts/' + draftId + '/render-master', {
+        await fetch('/api/admin/pipeline/drafts/' + draftId + '/render-master', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ expectedVariantId: imported.variant.variantId }),
-        }).catch(() => null);
-        if (!result?.ok) {
-          const detail = await result?.json().catch(() => null);
-          throw new Error('Recording imported, but master WAV render failed. ' + (detail?.error || 'Use Re-render Master WAV to retry.'));
-        }
-        masterReady = true;
+        });
       }
-
       await fetchDraft();
-
-      // One-button Suno production chain:
-      // authorized fetch -> master WAV -> high-accuracy auto-sync -> subtitles -> all four video masters.
-      if (fetchedFromSuno && masterReady) {
-        await handleProduceAllMasters(true);
-      } else if (fetchedFromSuno) {
-        setProductionStage('failed');
-      }
     } catch (err: any) {
       if (variantSourceMode === 'url') setProductionStage('failed');
-      alert(`Error importing variant: ${err.message}`);
+      alert(`Error importing recording: ${err.message}`);
     } finally {
       setUploadingVariant(false);
     }
   };
 
-  // Render Master Audio
   const handleRenderMaster = async (variantId?: string) => {
-    if (variantId && !confirm("Use this recording for the master and reset dependent audio timing and video approvals?")) return;
     try {
       setRenderingMaster(true);
       const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/render-master`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: variantId ? JSON.stringify({ selectVariantId: variantId }) : undefined,
+        body: JSON.stringify({
+          ...(variantId ? { selectVariantId: variantId } : {}),
+          autoProduce: false,
+        }),
       });
-
       if (!res.ok) {
-        const d = await res.json();
+        const d = await res.json().catch(() => ({}));
         throw new Error(d.error || 'Render master audio failed');
       }
-
       await fetchDraft();
     } catch (err: any) {
       alert(`Master Audio Render failed: ${err.message}`);
@@ -698,7 +737,6 @@ export default function PipelineCockpitPage() {
     }
   };
 
-  // One-step real audio: choose the genuine Suno MP3/WAV -> upload -> becomes the assembly source -> master renders
   const handleQuickUploadAudio = async (file: File | null) => {
     if (!file) return;
     try {
@@ -708,50 +746,45 @@ export default function PipelineCockpitPage() {
         headers: {
           'Content-Type': 'application/octet-stream',
           'x-file-name': encodeURIComponent(file.name),
-          'x-label': encodeURIComponent('Variant A (Genuine Suno)'),
+          'x-label': encodeURIComponent('Part A (Primary Recording)'),
         },
         body: file,
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        throw new Error(`${d.code ? `[${d.code}] ` : ''}${d.error || 'Upload failed'}`);
+        throw new Error(d.error || 'Upload failed');
       }
       const imported = await res.json();
       if (imported.needsMasterRender) {
-        const r = await fetch(`/api/admin/pipeline/drafts/${draftId}/render-master`, {
+        await fetch(`/api/admin/pipeline/drafts/${draftId}/render-master`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ expectedVariantId: imported.variant.variantId }),
+          body: JSON.stringify({
+            expectedVariantId: imported.variant.variantId,
+            autoProduce: false,
+          }),
         });
-        if (!r.ok) {
-          const d = await r.json().catch(() => ({}));
-          throw new Error(`Audio uploaded, but the master render failed: ${d.error || r.statusText}`);
-        }
       }
       await fetchDraft();
     } catch (err: any) {
-      alert(`Genuine audio import failed: ${err.message}`);
+      alert(`Audio import failed: ${err.message}`);
     } finally {
       setUploadingVariant(false);
     }
   };
 
-  // Generate Multilingual Package
   const handleGenerateMultilingual = async () => {
     try {
       setGeneratingMulti(true);
       const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/multilingual`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'generate', force: true }),
       });
-
       if (!res.ok) {
-        const d = await res.json();
+        const d = await res.json().catch(() => ({}));
         throw new Error(d.error || 'Failed to generate multilingual package');
       }
-
-      const data = await res.json();
-      setMultilingualPkg(data.package);
       await fetchDraft();
     } catch (err: any) {
       alert(`Multilingual generation failed: ${err.message}`);
@@ -760,7 +793,24 @@ export default function PipelineCockpitPage() {
     }
   };
 
-  // Compile Subtitles
+  const handleApproveFourLanguagePackage = async (approve = true) => {
+    try {
+      setApprovingFourLang(true);
+      const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/multilingual`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: approve ? 'approve_package' : 'revoke_approval' }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || 'Could not update 4-language editorial approval');
+      await fetchDraft({ silent: true });
+    } catch (err: any) {
+      alert(`Editorial approval blocked: ${err.message}`);
+    } finally {
+      setApprovingFourLang(false);
+    }
+  };
+
   const handleCompileSubtitles = async () => {
     try {
       setCompilingSubtitles(true);
@@ -768,14 +818,11 @@ export default function PipelineCockpitPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
       });
-
       if (!res.ok) {
-        const d = await res.json();
+        const d = await res.json().catch(() => ({}));
         throw new Error(d.error || 'Failed to compile subtitles');
       }
-
-      await fetchDraft();
-      alert('Synchronized Subtitles (.vtt, .srt, .ass) compiled successfully!');
+      await fetchDraft({ silent: true });
     } catch (err: any) {
       alert(`Subtitle compilation failed: ${err.message}`);
     } finally {
@@ -783,32 +830,92 @@ export default function PipelineCockpitPage() {
     }
   };
 
-  // Select and persist Video Format (lyric_master | clean_cinematic)
-  const handleSelectVideoFormat = async (fmt: 'lyric_master' | 'clean_cinematic') => {
-    setVideoFormat(fmt);
+  const handleSaveTypographyOverrides = async () => {
     try {
-      await fetch(`/api/admin/pipeline/drafts/${draftId}/render-video`, {
+      setSavingTypography(true);
+      const scale = Math.max(0.75, Math.min(1.35, Number(captionFontScale) || 1.0));
+      const offset = Math.max(-180, Math.min(180, Number(captionVerticalOffsetPx) || 0));
+      const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/subtitles`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'save_preferences', format: fmt, orientation: videoOrientation }),
+        body: JSON.stringify({
+          styleOverrides: {
+            verticalOffsetPx: offset,
+            landscape: {
+              urdu: Math.round(82 * scale),
+              roman: Math.round(50 * scale),
+              hindi: Math.round(50 * scale),
+              english: Math.round(42 * scale),
+            },
+            portrait: {
+              urdu: Math.round(74 * scale),
+              roman: Math.round(46 * scale),
+              hindi: Math.round(46 * scale),
+              english: Math.round(38 * scale),
+            },
+          },
+        }),
       });
-    } catch {}
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || 'Failed to save typography preferences');
+      await fetchDraft({ silent: true });
+    } catch (err: any) {
+      alert(`Typography update failed: ${err.message}`);
+    } finally {
+      setSavingTypography(false);
+    }
   };
 
-  // Select and persist Video Orientation (landscape | portrait)
-  const handleSelectVideoOrientation = async (ori: 'landscape' | 'portrait') => {
+  const handleSelectVideoCombo = async (
+    fmt: 'lyric_master' | 'clean_cinematic',
+    ori: 'landscape' | 'portrait'
+  ) => {
+    setVideoFormat(fmt);
     setVideoOrientation(ori);
     try {
       await fetch(`/api/admin/pipeline/drafts/${draftId}/render-video`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'save_preferences', format: videoFormat, orientation: ori }),
+        body: JSON.stringify({ action: 'save_preferences', format: fmt, orientation: ori }),
       });
     } catch {}
   };
 
-  // Render Part B only (background + full Suno master + burned lyrics when available) for quick review
-  const [renderingPartBPreview, setRenderingPartBPreview] = useState(false);
+  const handleRenderSpecificVideoFormat = async (
+    fmt: 'lyric_master' | 'clean_cinematic',
+    ori: 'landscape' | 'portrait'
+  ) => {
+    const key = `${fmt}_${ori}`;
+    try {
+      setRenderingVideo(true);
+      setRenderingSingleKey(key);
+      setVideoFormat(fmt);
+      setVideoOrientation(ori);
+      const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/render-video`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          format: fmt,
+          orientation: ori,
+          partADurationSeconds: partADuration,
+          partBPlaybackMode,
+          partCEnabled,
+          partCAudioMode,
+        }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.error || 'Failed to render master video');
+      }
+      await fetchDraft();
+    } catch (err: any) {
+      alert(`Video rendering failed: ${err.message}`);
+    } finally {
+      setRenderingVideo(false);
+      setRenderingSingleKey(null);
+    }
+  };
+
   const handleRenderPartBPreview = async () => {
     try {
       setRenderingPartBPreview(true);
@@ -827,59 +934,22 @@ export default function PipelineCockpitPage() {
     }
   };
 
-  // Render Master Video (Three-Part Architecture)
-  const handleRenderVideo = async () => {
-    try {
-      setRenderingVideo(true);
-      const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/render-video`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          format: videoFormat,
-          orientation: videoOrientation,
-          partADurationSeconds: partADuration,
-          partBPlaybackMode,
-          partCEnabled,
-          partCAudioMode,
-        }),
-      });
-
-      if (!res.ok) {
-        const d = await res.json();
-        throw new Error(d.error || 'Failed to render master video');
-      }
-
-      const data = await res.json();
-      setVideoRenderResult(data.video);
-      await fetchDraft();
-    } catch (err: any) {
-      alert(`Video rendering failed: ${err.message}`);
-    } finally {
-      setRenderingVideo(false);
-    }
-  };
-
-  // Update Part A Duration (Thumbnail intro screen)
   const handleUpdatePartADuration = async (sec: number) => {
     setPartADuration(sec);
-    if ([3, 5, 10].includes(sec)) {
-      setPartADurationPreset(String(sec) as any);
-    } else {
-      setPartADurationPreset('custom');
-    }
+    setPartADurationPreset([3, 5, 10].includes(sec) ? (String(sec) as any) : 'custom');
     try {
       await fetch(`/api/admin/pipeline/drafts/${draftId}/part-a`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ durationSeconds: sec }),
       });
-      await fetchDraft();
-    } catch (err: any) {
-      console.warn('Failed to update Part A duration:', err.message);
-    }
+      await fetchDraft({ silent: true });
+    } catch {}
   };
 
-  const handleUpdatePartAAudioPolicy = async (audioPolicy: 'suno_starts_at_part_b' | 'suno_starts_at_part_a' | 'preserve_part_a_audio') => {
+  const handleUpdatePartAAudioPolicy = async (
+    audioPolicy: 'suno_starts_at_part_b' | 'suno_starts_at_part_a' | 'preserve_part_a_audio'
+  ) => {
     try {
       const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/part-a`, {
         method: 'POST',
@@ -887,16 +957,15 @@ export default function PipelineCockpitPage() {
         body: JSON.stringify({ audioPolicy }),
       });
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || 'Failed to update Part A audio policy');
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.error || 'Failed to update Part A audio policy');
       }
-      await fetchDraft();
+      await fetchDraft({ silent: true });
     } catch (err: any) {
       alert(`Part A audio setting failed: ${err.message}`);
     }
   };
 
-  // Upload Custom Media (Part A: Image Cover or Video Opener)
   const handleUploadCustomThumbnail = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!customThumbFile) return;
@@ -916,8 +985,6 @@ export default function PipelineCockpitPage() {
         throw new Error(d.error || 'Failed to upload custom media');
       }
       await fetchDraft();
-      const isVid = /\.(mp4|mov|webm|mkv)$/i.test(customThumbFile.name);
-      alert(isVid ? 'Part A intro video attached! Frame t=0 was extracted as the YouTube cover thumbnail.' : 'Custom cover image attached successfully!');
       setCustomThumbFile(null);
       setShowCustomThumbStudio(false);
     } catch (err: any) {
@@ -927,7 +994,6 @@ export default function PipelineCockpitPage() {
     }
   };
 
-  // Extract Frame at Timestamp as Thumbnail
   const handleExtractThumbnailFrame = async (timestampSec: number) => {
     try {
       setExtractingThumbnail(true);
@@ -944,7 +1010,6 @@ export default function PipelineCockpitPage() {
         throw new Error(d.error || 'Failed to extract thumbnail frame');
       }
       await fetchDraft();
-      alert(`Thumbnail extracted at ${timestampSec.toFixed(1)}s successfully!`);
     } catch (err: any) {
       alert(`Thumbnail extraction failed: ${err.message}`);
     } finally {
@@ -952,8 +1017,9 @@ export default function PipelineCockpitPage() {
     }
   };
 
-  // Update Part B Playback Mode (Seamless Loop, Freeze Last Frame, Stretch, Custom Range)
-  const handleUpdatePartBPlayback = async (mode: 'seamless_loop' | 'freeze_last_frame' | 'stretch' | 'custom_range') => {
+  const handleUpdatePartBPlayback = async (
+    mode: 'seamless_loop' | 'freeze_last_frame' | 'stretch' | 'custom_range'
+  ) => {
     setPartBPlaybackMode(mode);
     try {
       setSavingPartBPlayback(true);
@@ -970,7 +1036,7 @@ export default function PipelineCockpitPage() {
         const d = await res.json().catch(() => ({}));
         throw new Error(d.error || 'Failed to update Part B playback mode');
       }
-      await fetchDraft();
+      await fetchDraft({ silent: true });
     } catch (err: any) {
       alert(`Error updating Part B playback mode: ${err.message}`);
     } finally {
@@ -978,7 +1044,6 @@ export default function PipelineCockpitPage() {
     }
   };
 
-  // Upload Part B (Canva Background Theme MP4)
   const handleUploadPartBTheme = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!partBFile) return;
@@ -989,18 +1054,15 @@ export default function PipelineCockpitPage() {
         headers: {
           'Content-Type': 'application/octet-stream',
           'x-file-name': encodeURIComponent(partBFile.name),
-          'x-canva-design-id': draft?.video?.partB?.canvaDesignId || 'DAHa7St5CYs',
-          'x-canva-url': encodeURIComponent(draft?.video?.partB?.canvaUrl || 'https://canva.link/ezqj8ymddv6yl2d'),
-          'x-title': encodeURIComponent(draft?.video?.partB?.title || 'Part B Background Theme'),
+          'x-title': encodeURIComponent(draft?.video?.partB?.title || 'Part B Background Visual'),
         },
         body: partBFile,
       });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        throw new Error(d.error || 'Failed to attach Part B background theme');
+        throw new Error(d.error || 'Failed to attach Part B background visual');
       }
       await fetchDraft();
-      alert('Part B (Canva Background Theme) attached successfully!');
       setPartBFile(null);
       setShowReplacePartB(false);
     } catch (err: any) {
@@ -1010,9 +1072,15 @@ export default function PipelineCockpitPage() {
     }
   };
 
-  // Part C is optional and persists independently of its source file.
   const handleSetPartCEnabled = async (enabled: boolean) => {
-    if (!enabled && !window.confirm('Exclude Part C from this draft? The protected source will remain intact. Full A+B+C approval requires Part C.')) return;
+    if (
+      !enabled &&
+      !window.confirm(
+        'Exclude Part C from this draft? The protected source remains intact on disk.'
+      )
+    ) {
+      return;
+    }
     setSavingPartCEnabled(true);
     try {
       const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/part-c`, {
@@ -1023,7 +1091,7 @@ export default function PipelineCockpitPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not save Part C selection');
       setPartCEnabled(enabled);
-      await fetchDraft();
+      await fetchDraft({ silent: true });
     } catch (err: any) {
       alert(`Part C selection failed: ${err.message}`);
     } finally {
@@ -1031,9 +1099,7 @@ export default function PipelineCockpitPage() {
     }
   };
 
-  // Link Shared 608s Asset for Part C
   const handleUseSharedPartCAsset = async () => {
-    if (draft?.video?.partC?.filePath && !window.confirm('Use the shared Part C in this draft? Your existing Part C will be retained in protected storage. Other releases will not change.')) return;
     try {
       setLinkingSharedPartC(true);
       const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/part-c`, {
@@ -1046,7 +1112,6 @@ export default function PipelineCockpitPage() {
         throw new Error(d.error || 'Failed to link shared asset');
       }
       await fetchDraft();
-      alert('Shared Canva Part C (19 Scenes • 10:08) linked and verified successfully!');
     } catch (err: any) {
       alert(`Failed to link shared Part C asset: ${err.message}`);
     } finally {
@@ -1054,7 +1119,6 @@ export default function PipelineCockpitPage() {
     }
   };
 
-  // Update Part C Settings (Scope / Audio Policy)
   const handleUpdatePartCSettings = async (
     pMode?: 'full_19_scenes' | 'trimmed',
     aMode?: 'preserve_canva_audio' | 'crossfade' | 'mute'
@@ -1069,17 +1133,13 @@ export default function PipelineCockpitPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ playbackMode: nextP, audioMode: nextA }),
       });
-      await fetchDraft();
-    } catch (err: any) {
-      console.warn('Failed to update Part C settings:', err.message);
-    }
+      await fetchDraft({ silent: true });
+    } catch {}
   };
 
-  // Upload Part C (Canva Promotional MP4)
   const handleUploadPartC = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!partCFile) return;
-    if (draft?.video?.partC?.filePath && !window.confirm('Replace Part C for this draft? The current video will be preserved for recovery. The shared master and other releases will not change.')) return;
     try {
       setUploadingPartC(true);
       const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/part-c`, {
@@ -1088,7 +1148,6 @@ export default function PipelineCockpitPage() {
           'Content-Type': 'application/octet-stream',
           'x-file-name': encodeURIComponent(partCFile.name),
           'x-confirm-part-c-replacement': 'true',
-          'x-canva-design-id': draft?.video?.partC?.canvaDesignId || 'DAHa7eJOcbI',
           'x-playback-mode': partCPlaybackMode,
           'x-audio-mode': partCAudioMode,
         },
@@ -1099,7 +1158,6 @@ export default function PipelineCockpitPage() {
         throw new Error(d.error || 'Failed to attach Part C MP4');
       }
       await fetchDraft();
-      alert('Part C (Canva Promotional Video) MP4 attached and verified successfully!');
       setPartCFile(null);
       setShowReplacePartC(false);
     } catch (err: any) {
@@ -1109,10 +1167,9 @@ export default function PipelineCockpitPage() {
     }
   };
 
-  // Human review transfers the validated master to the private CMS, never to YouTube.
   const handleSaveApproval = async () => {
     if (!approvalConfirmed) {
-      alert('Review the final video and explicitly confirm approval first.');
+      alert('Review the final video and confirm approval first.');
       return;
     }
     try {
@@ -1138,34 +1195,21 @@ export default function PipelineCockpitPage() {
     }
   };
 
-  // Execute Publishing State Machine
-  const handleExecutePublish = async () => {
-    try {
-      setPublishing(true);
-      const res = await fetch(`/api/admin/pipeline/drafts/${draftId}/publish`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          visibility: publishVisibility,
-          adminApprovalConfirmed: true,
-          videoFormat,
-        }),
-      });
+  // Derived Readiness, Metrics & Scanner State
+  const editorialApproval = useMemo(
+    () => (draft ? evaluateMultilingualEditorialApproval(draft) : { approved: false, reason: '' }),
+    [draft]
+  );
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Publishing failed');
-      }
-
-      setPublishResult(data);
-      setShowPublishModal(false);
-      await fetchDraft();
-    } catch (err: any) {
-      alert(`Publishing execution error: ${err.message}`);
-    } finally {
-      setPublishing(false);
-    }
-  };
+  const defectScan = useMemo(
+    () =>
+      scanMultilingualCaptionDefects({
+        lines: editingLines,
+        vocalOnsetConfig: draft?.vocalOnsetConfig || draft?.masterTimeline?.vocalOnsetConfig,
+        isInstrumentalComposition: Boolean(draft?.isInstrumentalComposition),
+      }),
+    [editingLines, draft?.vocalOnsetConfig, draft?.masterTimeline?.vocalOnsetConfig, draft?.isInstrumentalComposition]
+  );
 
   if (!isAdmin) {
     return (
@@ -1178,7 +1222,7 @@ export default function PipelineCockpitPage() {
   if (loading) {
     return (
       <DashboardLayout>
-        <div className="p-16 text-center text-white/50">Loading Review Cockpit...</div>
+        <div className="p-16 text-center text-white/50">Loading SufiPulse Studio...</div>
       </DashboardLayout>
     );
   }
@@ -1197,93 +1241,212 @@ export default function PipelineCockpitPage() {
     );
   }
 
-  const isApproved = draft.downstreamStatus?.approvalStatus === 'approved_for_publishing';
-  const isPublished = draft.publishingTx?.status === 'VISIBILITY_UNVEILED' || draft.downstreamStatus?.approvalStatus === 'published';
+  const unifiedReadiness = computeUnifiedCockpitReadiness(draft);
+  const envDescriptor = getStudioEnvironmentDescriptor();
+  const isApproved = unifiedReadiness.readyForHumanPublishApproval;
+  const isPublished =
+    draft.publishingTx?.status === 'VISIBILITY_UNVEILED' || unifiedReadiness.isPublished;
   const hasMasterAudio = Boolean(draft.masterAudio?.filePath);
-  // True while every enabled assembly segment points to a placeholder "reference tone" (URL-only import)
+  const isInstrumental = Boolean(draft.isInstrumentalComposition);
+  const compositionMode = resolveCompositionMode(draft);
+  const multiSourceActive = isMultiSourceMode(compositionMode);
+  const assemblyBlockedReason = getAssemblyApprovalBlockReason(draft);
   const enabledSegments = (draft.assembly?.segments || []).filter((s: any) => s.enabled);
-  const canResumeImportedMaster = !hasMasterAudio && !draft.publishingTx?.youtubeVideoId && !['approved_for_publishing','published'].includes(draft.downstreamStatus?.approvalStatus||'') && enabledSegments.length===1 && enabledSegments[0].sourceVariantId===draft.activeVariantId && draft.variants?.[draft.activeVariantId]?.sourceType==='audio_upload';
+  const genuineVariants = Object.values(draft.variants || {}).filter(
+    (v: any) => v && v.sourceType === 'audio_upload'
+  ) as any[];
+  const primaryOriginalVariant =
+    (draft.activeVariantId && draft.variants?.[draft.activeVariantId]) || genuineVariants[0] || null;
   const onlyReferenceTone =
     enabledSegments.length > 0 &&
     enabledSegments.every((s: any) => draft.variants?.[s.sourceVariantId]?.sourceType === 'suno_url');
-  const hasSubtitles = Boolean(draft.downstreamStatus?.subtitlesValid);
-  // Why "Save Timestamps" is disabled (shown to the editor instead of a silent grey button)
-  const saveTimestampsBlockReason = editingLines.length === 0
-    ? 'There are no timed lyric lines yet. Click "Auto-Sync Audio + Lyrics" first.'
-    : editingLines.some((line: any) => !Array.isArray(line.words) || line.words.length === 0)
-      ? 'Some lines have no word-level timestamps. Run "Auto-Sync Audio + Lyrics" to create them.'
-      : !audioAlignmentReviewed
-        ? 'Tick "I reviewed every lyric cue and word timing" below to enable saving.'
-        : '';
-  const hasVideo = Boolean(draft.downstreamStatus?.videoValid);
+
+  const syncValidation = validateDraftVocalSynchronization(draft);
+  const vocalLines = editingLines.filter(
+    (l: any) => l && !l.isProductionDirection && String(l.text || '').trim()
+  );
+  const verifiedWordLineCount = vocalLines.filter(
+    (l: any) => Array.isArray(l.words) && l.words.length > 0
+  ).length;
+  const onsetSec = Number(
+    draft.vocalOnsetConfig?.firstVocalOnsetSeconds ??
+      draft.masterTimeline?.vocalOnsetConfig?.firstVocalOnsetSeconds ??
+      0
+  );
+  const operatingMode = resolveVocalSyncOperatingMode(
+    draft.vocalOnsetConfig || draft.masterTimeline?.vocalOnsetConfig
+  );
+  const masterDurationSec = Number(draft.masterAudio?.durationSeconds || audioDuration || 0);
+
+  const stage1Ready = unifiedReadiness.audioMasterReady && !assemblyBlockedReason;
+  const stage2Ready = isInstrumental || Boolean(draft.downstreamStatus?.timestampsValid && syncValidation.wordSyncComplete);
+  const stage3Ready = isInstrumental || Boolean(editorialApproval.approved && defectScan.passed);
+  const stage4Ready = unifiedReadiness.allFourVideosReady;
+  const stage5Ready = isApproved;
+
+  const activeAudioMediaSrc =
+    audioCompareSource === 'original_source' && primaryOriginalVariant
+      ? `/api/admin/pipeline/drafts/${draftId}/media?asset=variant_audio&variantId=${encodeURIComponent(
+          primaryOriginalVariant.variantId
+        )}`
+      : `/api/admin/pipeline/drafts/${draftId}/media?asset=master_audio&v=${encodeURIComponent(
+          draft.masterAudio?.sha256 || ''
+        )}`;
+
+  const stageDefs: Array<{
+    id: StudioStageId;
+    code: string;
+    title: string;
+    subtitle: string;
+    ready: boolean;
+    statusText: string;
+  }> = [
+    {
+      id: 1,
+      code: '01',
+      title: 'Audio',
+      subtitle: 'Audio & Extensions',
+      ready: stage1Ready,
+      statusText: stage1Ready
+        ? `${formatVocalOnsetClock(masterDurationSec)} Ready`
+        : assemblyBlockedReason
+        ? 'Approve Assembly'
+        : 'Import Audio',
+    },
+    {
+      id: 2,
+      code: '02',
+      title: 'Vocal Sync',
+      subtitle: 'Vocal Synchronization',
+      ready: stage2Ready,
+      statusText: isInstrumental
+        ? 'Instrumental'
+        : stage2Ready
+        ? `${verifiedWordLineCount}/${vocalLines.length} Verified`
+        : 'Needs Sync',
+    },
+    {
+      id: 3,
+      code: '03',
+      title: 'Languages',
+      subtitle: '4-Script Lyrics & Preview',
+      ready: stage3Ready,
+      statusText: isInstrumental
+        ? 'Bypassed'
+        : editorialApproval.approved
+        ? '4/4 Approved'
+        : defectScan.passed
+        ? 'Sign-Off Ready'
+        : `${defectScan.blockingCount} Defects`,
+    },
+    {
+      id: 4,
+      code: '04',
+      title: 'Video',
+      subtitle: '4-Format Video Studio',
+      ready: stage4Ready,
+      statusText: stage4Ready ? '4/4 Ready' : productionRunning ? 'Rendering…' : 'Ready to Render',
+    },
+    {
+      id: 5,
+      code: '05',
+      title: 'Publish',
+      subtitle: 'Approval & Publishing',
+      ready: stage5Ready,
+      statusText: isPublished ? 'Published' : isApproved ? 'CMS Approved' : 'Human Gate',
+    },
+  ];
 
   return (
     <DashboardLayout>
-      <div className="mx-auto max-w-[1440px] space-y-8 px-6 py-8">
-        {/* Cockpit Top Bar */}
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-white/10 pb-6">
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-3">
-              <Link
-                href="/admin/pipeline"
-                className="inline-flex items-center gap-1.5 text-xs text-white/60 hover:text-white transition-colors"
-              >
-                <ArrowLeft className="w-4 h-4" /> Pipeline
-              </Link>
-              <span className="text-white/20">•</span>
-              <span className="text-xs font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
-                {draft.draftId}
-              </span>
-              <span className="text-xs font-mono text-white/40">Rev {draft.currentRevision}</span>
-            </div>
-            {editingTitle ? (
-              <div className="space-y-2 max-w-xl">
-                <label className="block text-[11px] uppercase tracking-wider font-semibold text-white/60">
-                  Canonical Song Title *
-                </label>
-                <input
-                  type="text"
-                  autoFocus
-                  value={titleInput}
-                  onChange={(e) => setTitleInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleSaveTitle();
-                    if (e.key === 'Escape') setEditingTitle(false);
-                  }}
-                  className="w-full rounded-xl border border-white/20 bg-white/5 px-3.5 py-2 text-lg font-bold text-white focus:border-amber-400 focus:outline-none"
-                />
-                <label className="block text-[11px] uppercase tracking-wider font-semibold text-white/60">
-                  Canonical Slug
-                </label>
-                <input
-                  type="text"
-                  value={slugInput}
-                  onChange={(e) => setSlugInput(e.target.value)}
-                  className="w-full rounded-xl border border-white/15 bg-white/5 px-3.5 py-1.5 text-xs font-mono text-white focus:border-amber-400 focus:outline-none"
-                />
-                {titleError && <p className="text-xs text-red-400">{titleError}</p>}
-                <div className="flex items-center gap-2">
+      <div className="mx-auto max-w-[1380px] space-y-5 px-4 sm:px-6 py-6">
+        {/* Persistent Hidden Master/Source Audio Element (never unmounts across stage switches!) */}
+        {hasMasterAudio && (
+          <audio
+            ref={audioRef}
+            src={activeAudioMediaSrc}
+            onTimeUpdate={handleAudioTimeUpdate}
+            onLoadedMetadata={() => {
+              if (audioRef.current?.duration && !isNaN(audioRef.current.duration)) {
+                setAudioDuration(audioRef.current.duration);
+              }
+            }}
+            onEnded={() => setIsPlayingAudio(false)}
+            className="hidden"
+          />
+        )}
+
+        {/* ─── PERSISTENT STUDIO HEADER (`SC02`) ───────────────────────────── */}
+        <header
+          data-testid="studio-five-stage-header"
+          className="rounded-2xl border border-white/15 bg-gradient-to-br from-neutral-900/95 via-neutral-950 to-black p-4 sm:p-5 space-y-4 shadow-xl"
+        >
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <Link
+                  href="/admin/pipeline"
+                  className="inline-flex items-center gap-1 text-white/60 hover:text-white transition-colors"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" /> Pipeline
+                </Link>
+                <span className="text-white/25">•</span>
+                <span className="font-mono text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
+                  {draft.draftId}
+                </span>
+                <span className="font-mono text-white/50">Rev {draft.currentRevision}</span>
+                <span
+                  data-testid="studio-edition-governance-badge"
+                  className="text-[10px] font-mono font-bold text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/25"
+                >
+                  {envDescriptor.badgeLabel}
+                </span>
+                {draft.appliedTemplateName && (
+                  <span className="text-[10px] font-mono text-cyan-200 bg-cyan-500/15 px-2 py-0.5 rounded border border-cyan-400/30">
+                    Preset: {draft.appliedTemplateName}
+                  </span>
+                )}
+              </div>
+
+              {editingTitle ? (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <input
+                    type="text"
+                    autoFocus
+                    value={titleInput}
+                    onChange={(e) => setTitleInput(e.target.value)}
+                    placeholder="Canonical song title"
+                    className="rounded-lg border border-white/20 bg-black px-3 py-1.5 text-sm font-bold text-white"
+                  />
+                  <input
+                    type="text"
+                    value={slugInput}
+                    onChange={(e) => setSlugInput(e.target.value)}
+                    placeholder="canonical-slug"
+                    className="rounded-lg border border-white/15 bg-black px-2.5 py-1.5 text-xs font-mono text-white"
+                  />
                   <button
                     type="button"
-                    onClick={handleSaveTitle}
                     disabled={savingTitle}
-                    className="px-3 py-1.5 rounded-lg bg-amber-500 text-black text-xs font-semibold hover:bg-amber-400 disabled:opacity-50"
+                    onClick={handleSaveTitle}
+                    className="rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-black"
                   >
-                    {savingTitle ? 'Saving…' : 'Save Title'}
+                    {savingTitle ? 'Saving…' : 'Save'}
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setEditingTitle(false); setTitleError(null); }}
-                    className="px-3 py-1.5 rounded-lg border border-white/15 text-white/70 text-xs hover:text-white"
+                    onClick={() => setEditingTitle(false)}
+                    className="rounded-lg border border-white/15 px-2.5 py-1.5 text-xs text-white/70"
                   >
                     Cancel
                   </button>
+                  {titleError && <span className="text-xs text-red-400">{titleError}</span>}
                 </div>
-              </div>
-            ) : (
-              <>
-                <div className="flex items-center gap-3">
-                  <h1 className="text-2xl lg:text-3xl font-bold text-white tracking-tight">{draft.title}</h1>
+              ) : (
+                <div className="flex flex-wrap items-baseline gap-2.5">
+                  <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+                    {draft.title}
+                  </h1>
                   <button
                     type="button"
                     onClick={() => {
@@ -1292,911 +1455,1018 @@ export default function PipelineCockpitPage() {
                       setTitleError(null);
                       setEditingTitle(true);
                     }}
-                    className="text-[11px] text-amber-400 hover:text-amber-300 underline font-medium"
+                    className="text-[11px] text-amber-400 hover:text-amber-300 underline"
                   >
                     Edit title
                   </button>
                 </div>
-                <p className="text-xs text-white/50">
-                  Canonical Slug: <span className="font-mono text-white/70">{draft.slug}</span>
-                </p>
-              </>
+              )}
+            </div>
+
+            {/* Studio Header Global Actions */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                data-testid="open-studio-templates-btn"
+                onClick={() => setShowTemplatesModal(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition-colors"
+              >
+                <Layers className="w-3.5 h-3.5 text-amber-400" />
+                <span>Templates</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="toggle-recovery-drawer-btn"
+                onClick={() => setShowRecoveryDrawer((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  showRecoveryDrawer || unifiedReadiness.audioAccidentallyOverCut
+                    ? 'border-cyan-400 bg-cyan-500/20 text-cyan-100'
+                    : 'border-cyan-500/30 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20'
+                }`}
+              >
+                <Wrench className="w-3.5 h-3.5" />
+                <span>Recovery &amp; Jobs</span>
+              </button>
+
+              <Link
+                href="/admin/pipeline/health"
+                data-testid="cockpit-health-center-link"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-white/85"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Health</span>
+              </Link>
+
+              <button
+                type="button"
+                data-testid="open-operator-guide-btn"
+                onClick={() => setIsHelpOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-200"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+                <span>Operator Guide</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Live Quick Metrics Strip + Persistent Mini Transport */}
+          <div
+            data-testid="studio-quick-metrics-bar"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/55 px-3.5 py-2 text-xs"
+          >
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-white/75">
+              <span>
+                Vocal onset:{' '}
+                <strong className="font-mono text-emerald-300">
+                  {formatVocalOnsetClock(onsetSec)}
+                </strong>
+              </span>
+              <span className="text-white/25">•</span>
+              <span>
+                Duration:{' '}
+                <strong className="font-mono text-amber-300">
+                  {hasMasterAudio ? formatVocalOnsetClock(masterDurationSec) : 'Pending'}
+                </strong>
+              </span>
+              <span className="text-white/25">•</span>
+              <span>
+                Verified lines:{' '}
+                <strong className="font-mono text-white">
+                  {verifiedWordLineCount} / {vocalLines.length}
+                </strong>
+              </span>
+              <span className="text-white/25">•</span>
+              <span>
+                Mode:{' '}
+                <strong className="font-mono uppercase text-cyan-300">{operatingMode}</strong>
+              </span>
+            </div>
+
+            {hasMasterAudio && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={toggleAudio}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 px-2.5 py-1 text-[11px] font-bold text-black"
+                >
+                  {isPlayingAudio ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                  <span className="font-mono">
+                    {formatVocalOnsetClock(audioCurrentTime)} / {formatVocalOnsetClock(masterDurationSec)}
+                  </span>
+                </button>
+              </div>
             )}
           </div>
 
-          {/* Quick Stage Status Indicators & Guide Toggle */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setIsHelpOpen(!isHelpOpen)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 text-xs font-semibold transition-colors"
-            >
-              <HelpCircle className="w-3.5 h-3.5 text-amber-400" />
-              <span>{isHelpOpen ? 'Hide Cockpit Guide' : 'How to Use Cockpit'}</span>
-              {isHelpOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-            </button>
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border ${
-                hasMasterAudio
-                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                  : 'bg-white/5 text-white/40 border-white/10'
-              }`}
-            >
-              <Music className="w-3.5 h-3.5" /> 1. Audio Master
-            </span>
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border ${
-                hasSubtitles
-                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                  : 'bg-white/5 text-white/40 border-white/10'
-              }`}
-            >
-              <FileText className="w-3.5 h-3.5" /> 2. Subtitles (4 Tracks)
-            </span>
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border ${
-                hasVideo
-                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                  : 'bg-white/5 text-white/40 border-white/10'
-              }`}
-            >
-              <Video className="w-3.5 h-3.5" /> 3. 1080p Video
-            </span>
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium border ${
-                isApproved
-                  ? 'bg-purple-500/10 text-purple-400 border-purple-500/30'
-                  : 'bg-white/5 text-white/40 border-white/10'
-              }`}
-            >
-              <ShieldCheck className="w-3.5 h-3.5" /> 4. Human Approval
-            </span>
-          </div>
-        </div>
+          {/* 5-Stage Guided Navigation Bar */}
+          <nav
+            aria-label="Studio production stages"
+            data-testid="studio-stage-nav"
+            className="grid grid-cols-2 sm:grid-cols-5 gap-2"
+          >
+            {stageDefs.map((s) => {
+              const isCurrent = activeStage === s.id;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  data-testid={`studio-stage-tab-${s.id}`}
+                  aria-current={isCurrent ? 'step' : undefined}
+                  onClick={() => setActiveStage(s.id)}
+                  className={`rounded-xl border p-2.5 text-left transition-all flex flex-col justify-between gap-1.5 ${
+                    isCurrent
+                      ? 'border-amber-400 bg-amber-500/15 shadow-md shadow-amber-500/10'
+                      : s.ready
+                      ? 'border-emerald-500/25 bg-emerald-500/[0.05] hover:border-emerald-400/45'
+                      : 'border-white/10 bg-white/[0.025] hover:border-white/25'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-extrabold text-white">
+                      {s.code} · {s.title}
+                    </span>
+                    {s.ready ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    ) : (
+                      <span className="w-2 h-2 rounded-full bg-amber-400/70 shrink-0" />
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-1 text-[10.5px]">
+                    <span className="text-white/50 truncate">{s.subtitle}</span>
+                    <span
+                      data-testid={
+                        s.id === 1
+                          ? 'cockpit-stage-pill-audio'
+                          : s.id === 3
+                          ? 'cockpit-stage-pill-subtitles'
+                          : s.id === 4
+                          ? 'cockpit-stage-pill-video'
+                          : s.id === 5
+                          ? 'cockpit-stage-pill-approval'
+                          : undefined
+                      }
+                      className={`font-mono font-semibold shrink-0 ${
+                        s.ready ? 'text-emerald-300' : 'text-amber-300'
+                      }`}
+                    >
+                      {s.statusText}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </nav>
+        </header>
 
-        {/* Expandable / Collapsible Cockpit Guide */}
-        {isHelpOpen && (
-          <div className="rounded-2xl border border-amber-500/30 bg-black/60 backdrop-blur-sm p-6 shadow-2xl space-y-6 text-sm">
-            <div className="flex items-center justify-between border-b border-white/10 pb-3">
-              <div className="flex items-center gap-2.5 text-amber-400 font-bold text-base">
-                <Info className="w-5 h-5" />
-                <span>Review Cockpit — Step-by-Step Operator Guide</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsHelpOpen(false)}
-                className="text-xs text-white/40 hover:text-white transition-colors"
-              >
-                Close ✕
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {/* Step 1 */}
-              <div className="p-4 rounded-xl border border-white/10 bg-white/[0.02] space-y-2">
-                <div className="flex items-center gap-2 text-amber-400 font-semibold text-xs uppercase tracking-wider">
-                  <Music className="w-4 h-4" /> 1. Audio Master
-                </div>
-                <p className="text-xs text-white/70 leading-relaxed">
-                  Add audio takes using <strong>Suno URL</strong> or <strong>Upload Audio</strong> (.wav/.mp3/.m4a).
-                </p>
-                <div className="p-2.5 rounded-lg bg-white/5 text-[11px] text-white/60 space-y-1">
-                  <div><strong>Action:</strong> Click <em>"Re-render Master WAV"</em> to slice & crossfade variants into the definitive 48kHz lossless master.</div>
-                </div>
-              </div>
-
-              {/* Step 2 */}
-              <div className="p-4 rounded-xl border border-white/10 bg-white/[0.02] space-y-2">
-                <div className="flex items-center gap-2 text-blue-400 font-semibold text-xs uppercase tracking-wider">
-                  <FileText className="w-4 h-4" /> 2. Multilingual Lyrics
-                </div>
-                <p className="text-xs text-white/70 leading-relaxed">
-                  Generates 4 localized representations mapped to the master timeline: Urdu Nastaliq, Sufi English, Roman Urdu & Devanagari.
-                </p>
-                <div className="p-2.5 rounded-lg bg-white/5 text-[11px] text-white/60 space-y-1">
-                  <div><strong>Action:</strong> Click <em>"Run Multilingual Engine"</em> then <em>"Export Subtitles"</em> (.vtt / .srt / .ass).</div>
-                </div>
-              </div>
-
-              {/* Step 3 */}
-              <div className="p-4 rounded-xl border border-white/10 bg-white/[0.02] space-y-2">
-                <div className="flex items-center gap-2 text-emerald-400 font-semibold text-xs uppercase tracking-wider">
-                  <Video className="w-4 h-4" /> 3. Video Studio
-                </div>
-                <p className="text-xs text-white/70 leading-relaxed">
-                  Renders 1080p Full HD video with GPU/FFmpeg acceleration.
-                </p>
-                <div className="p-2.5 rounded-lg bg-white/5 text-[11px] text-white/60 space-y-1">
-                  <div><strong>1. Lyric Master:</strong> Burned four-line Roman Urdu + English + Urdu + Hindi captions.</div>
-                  <div><strong>2. Clean Cinematic:</strong> Unburned canvas for toggleable CC.</div>
-                  <div><strong>Action:</strong> Click <em>"Render 1080p Lyric Master"</em> and test playback in the preview player.</div>
-                </div>
-              </div>
-
-              {/* Step 4 */}
-              <div className="p-4 rounded-xl border border-white/10 bg-white/[0.02] space-y-2">
-                <div className="flex items-center gap-2 text-purple-400 font-semibold text-xs uppercase tracking-wider">
-                  <Send className="w-4 h-4" /> 4. Human Gate & Publish
-                </div>
-                <p className="text-xs text-white/70 leading-relaxed">
-                  Governance safeguard: publishing requires human sign-off.
-                </p>
-                <div className="p-2.5 rounded-lg bg-white/5 text-[11px] text-white/60 space-y-1">
-                  <div><strong>Action:</strong> Check <em>"I approve this release"</em> &rarr; <em>"Commit Approval Status"</em> &rarr; <em>"Approve & Publish"</em> to upload to YouTube & register CMS release.</div>
-                </div>
-              </div>
-            </div>
-
-            {/* Quick Tips */}
-            <div className="p-3.5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 text-xs text-white/70 space-y-1">
-              <div className="flex items-center gap-1.5 font-semibold text-emerald-400">
-                <ShieldCheck className="w-4 h-4" />
-                <span>Verification & Playback Invariants</span>
-              </div>
-              <p>
-                Always scrub the rendered video preview to ensure: (1) Roman Urdu, Urdu, Hindi, and English remain centered and readable without clipping, (2) the four-line stack keeps compact standard spacing, and (3) subtitles vanish during instrumental breaks.
-              </p>
-            </div>
-          </div>
+        {/* Integrated Self-Service Diagnostics, Durable Jobs & Recovery Drawer (`SC07` + `SC08`) */}
+        {(showRecoveryDrawer || unifiedReadiness.audioAccidentallyOverCut) && (
+          <StudioRecoveryPanel
+            draftId={draftId}
+            intakeRevision={draft.storageRevision}
+            onRefresh={() => void fetchDraft({ silent: true })}
+            onNavigateToSection={(sec) => {
+              if (sec === 'sync_panel') setActiveStage(2);
+              else if (sec === 'inline_translations') setActiveStage(3);
+              else if (sec === 'publishing_panel') setActiveStage(5);
+            }}
+          />
         )}
 
-        {/* Publication Success Banner if already published */}
+        {/* Publication Live Banner */}
         {isPublished && (
-          <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <CheckCircle2 className="w-6 h-6 text-emerald-400 shrink-0" />
+          <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-xs">
+              <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
               <div>
-                <h4 className="text-sm font-bold text-white">Release Live & Unveiled Globally</h4>
-                <p className="text-xs text-white/70">
-                  YouTube Video ID: <span className="font-mono text-emerald-300">{draft.publishingTx?.youtubeVideoId}</span> • Catalog Release ID: <span className="font-mono text-emerald-300">{draft.publishingTx?.cmsReleaseId}</span>
-                </p>
+                <div className="font-bold text-white">Release Live &amp; Unveiled</div>
+                <div className="text-white/70 font-mono">
+                  YouTube: {draft.publishingTx?.youtubeVideoId} • CMS: {draft.publishingTx?.cmsReleaseId}
+                </div>
               </div>
-            </div>
-            <div className="flex items-center gap-3">
-              {draft.publishingTx?.youtubeVideoId && (
-                <a
-                  href={`https://youtube.com/watch?v=${draft.publishingTx.youtubeVideoId}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-semibold"
-                >
-                  <span>Watch on YouTube</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              )}
-              {draft.publishingTx?.publishedUrl && (
-                <Link
-                  href={draft.publishingTx.publishedUrl}
-                  target="_blank"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold"
-                >
-                  <span>View Release Page</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </Link>
-              )}
             </div>
           </div>
         )}
 
-        {/* Grid Layout: Left Column (Audio & Lyrics) / Right Column (Video, Approval & Publishing) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          {/* Left Column: 7 Cols */}
-          <div className="lg:col-span-7 space-y-6">
-            {/* 1. Master Audio & Variants Panel */}
-            <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6 space-y-5">
-              <div className="flex items-center justify-between border-b border-white/10 pb-4">
+        {/* ═══════════════════════════════════════════════════════════════════
+            STAGE 01 · AUDIO AND EXTENSIONS (`SC02`, `SC03`)
+           ═══════════════════════════════════════════════════════════════════ */}
+        {activeStage === 1 && (
+          <section data-testid="studio-stage-1-audio" className="space-y-5">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
                 <div className="flex items-center gap-2">
                   <Music className="w-5 h-5 text-amber-400" />
-                  <h3 className="text-base font-bold text-white">Master Audio & Suno Ingestion</h3>
-                </div>
-                <button
-                  onClick={() => handleRenderMaster()}
-                  disabled={renderingMaster || Object.keys(draft.variants || {}).length === 0 || onlyReferenceTone}
-                  title={onlyReferenceTone ? 'Only a placeholder reference tone is selected. Add the genuine Suno audio first.' : undefined}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 text-xs font-semibold border border-amber-500/40 disabled:opacity-50"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${renderingMaster ? 'animate-spin' : ''}`} />
-                  {renderingMaster ? 'Rendering WAV...' : 'Re-render Master WAV'}
-                </button>
-              </div>
-
-              {/* Master Audio Playback Bar */}
-              {hasMasterAudio ? (
-                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/[0.04] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <button
-                      onClick={toggleAudio}
-                      className="w-10 h-10 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black flex items-center justify-center shrink-0 shadow-lg"
-                    >
-                      {isPlayingAudio ? <Pause className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 fill-current ml-0.5" />}
-                    </button>
-                    <div>
-                      <div className="text-sm font-semibold text-white">Authoritative Master Audio</div>
-                      <div className="text-xs text-white/60 font-mono">
-                        {draft.masterAudio.durationSeconds.toFixed(2)}s • 48kHz / 16-bit PCM WAV Lossless
-                      </div>
-                    </div>
+                  <div>
+                    <h2 className="text-base font-bold text-white">
+                      Stage 01 · Master Audio, Cutting &amp; Extensions
+                    </h2>
+                    <p className="text-xs text-white/55">
+                      Import Suno or local WAV/MP3, cut unwanted passages, append Part 2+ extensions with overlap crossfades, and compare Before vs. After.
+                    </p>
                   </div>
-                  <audio
-                    ref={audioRef}
-                    src={`/api/admin/pipeline/drafts/${draftId}/media?asset=master_audio`}
-                    onTimeUpdate={handleAudioTimeUpdate}
-                    onLoadedMetadata={() => {
-                      if (audioRef.current?.duration && !isNaN(audioRef.current.duration)) {
-                        setAudioDuration(audioRef.current.duration);
-                      }
-                    }}
-                    onEnded={() => {
-                      setIsPlayingAudio(false);
-                      setAuditioningIndex(null);
-                    }}
-                    className="hidden"
-                  />
-                  <a
-                    href={`/api/admin/pipeline/drafts/${draftId}/media?asset=master_audio`}
-                    download={`${draft.slug}-master.wav`}
-                    className="inline-flex items-center gap-1.5 text-xs text-white/60 hover:text-white"
-                  >
-                    <Download className="w-3.5 h-3.5" /> Download WAV
-                  </a>
-                </div>
-              ) : onlyReferenceTone ? (
-                <div className="p-4 rounded-xl border border-amber-500/40 bg-amber-500/[0.06] space-y-3 text-xs">
-                  <div className="font-semibold text-amber-300">Real audio needed</div>
-                  <p className="text-white/70">
-                    A Suno URL only identifies the song; it does not contain the recording. Right now this draft holds a
-                    placeholder <em>reference tone</em>, which can never be rendered into a master. Add the genuine recording once:
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 text-black font-semibold cursor-pointer hover:bg-amber-400">
-                      {uploadingVariant ? 'Uploading…' : 'Choose genuine Suno MP3 / WAV'}
-                      <input
-                        type="file"
-                        accept="audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/flac,.mp3,.wav,.m4a,.flac"
-                        disabled={uploadingVariant}
-                        className="hidden"
-                        onChange={(e) => { handleQuickUploadAudio(e.target.files?.[0] || null); e.target.value = ''; }}
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setVariantSourceMode('url')}
-                      className="px-3 py-1.5 rounded-lg border border-white/20 text-white/80 hover:text-white"
-                    >
-                      Or use Fetch from Suno (one-time sign-in)
-                    </button>
-                  </div>
-                  <p className="text-[11px] text-white/50">
-                    The uploaded file becomes the assembly source automatically and the master WAV renders right after.
-                  </p>
-                </div>
-              ) : (
-                <div className="p-4 rounded-xl border border-dashed border-amber-500/30 bg-amber-500/[0.03] text-xs text-amber-300/80">
-                  Master audio has not been rendered yet. Ingest variants below and click "Re-render Master WAV".
-                </div>
-              )}
-
-              {/* Ingested Variants List */}
-              <div className="space-y-2">
-                <div className="text-xs font-semibold uppercase tracking-wider text-white/50">
-                  Ingested Variants ({Object.keys(draft.variants || {}).length})
-                </div>
-                <div className="space-y-2">
-                  {Object.values(draft.variants || {}).map((v: any) => (
-                    <div
-                      key={v.variantId}
-                      className="p-3 rounded-xl border border-white/10 bg-white/5 flex items-center justify-between text-xs"
-                    >
-                      <div>
-                        <div className="font-semibold text-white">{v.label}</div>
-                        <div className="text-white/40 font-mono">
-                          {v.durationSeconds.toFixed(1)}s • {v.format.toUpperCase()} • {v.sampleRate}Hz
-                        </div>
-                      </div>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-white/10 text-white/70">
-                        {v.sourceType === 'suno_url' ? 'Reference tone' : v.sourceUrl ? 'Imported audio' : 'Upload'}
-                      </span>
-                      {v.sourceType !== 'suno_url' && v.variantId !== draft.activeVariantId && (
-                        <button type="button" disabled={renderingMaster || uploadingVariant} onClick={() => handleRenderMaster(v.variantId)} className="rounded-lg bg-white/10 px-3 py-1.5 text-white disabled:opacity-50">Use as Master</button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Ingest New Variant Form */}
-              <form onSubmit={handleAddVariant} className="pt-2 border-t border-white/10 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-white/70">
-                    Ingest Audio Variant
-                  </span>
-                  <div className="inline-flex rounded-lg border border-white/10 bg-white/5 p-0.5 text-[11px]">
-                    <button
-                      type="button"
-                      onClick={() => setVariantSourceMode('url')}
-                      className={`px-2 py-0.5 rounded font-medium transition-colors ${
-                        variantSourceMode === 'url' ? 'bg-amber-500 text-black font-semibold' : 'text-white/60 hover:text-white'
-                      }`}
-                    >
-                      Fetch from Suno
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setVariantSourceMode('file')}
-                      className={`px-2 py-0.5 rounded font-medium transition-colors ${
-                        variantSourceMode === 'file' ? 'bg-amber-500 text-black font-semibold' : 'text-white/60 hover:text-white'
-                      }`}
-                    >
-                      Upload Audio
-                    </button>
-                  </div>
-                </div>
-
-                <div className={`grid grid-cols-1 ${variantSourceMode === 'url' ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-3`}>
-                  <input
-                    type="text"
-                    value={variantLabel || ''}
-                    onChange={(e) => setVariantLabel(e.target.value)}
-                    placeholder="Label (e.g. Variant B, Chorus Patch)"
-                    className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white placeholder-white/30 focus:border-amber-400 focus:outline-none"
-                  />
-                  {variantSourceMode === 'url' ? (
-                    <>
-                      <input
-                        key="suno-url-input"
-                        type="url"
-                        required
-                        value={sunoUrl || ''}
-                        onChange={(e) => setSunoUrl(e.target.value)}
-                        placeholder="https://suno.com/song/..."
-                        className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white placeholder-white/30 focus:border-amber-400 focus:outline-none"
-                      />
-                      <input
-                        type="text"
-                        value={sunoDuration || ''}
-                        onChange={(e) => setSunoDuration(e.target.value)}
-                        placeholder="Duration (e.g. 4:45 or 285s)"
-                        className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs text-white placeholder-white/30 focus:border-amber-400 focus:outline-none font-mono"
-                        title="Optional duration if external alignment gateway is not active"
-                      />
-                    </>
-                  ) : (
-                    <input
-                      key="audio-file-input"
-                      type="file"
-                      required
-                      accept="audio/*,.mp3,.wav,.m4a,.aac,.flac"
-                      onChange={(e) => setAudioFile(e.target.files?.[0] || null)}
-                      className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-white/10 file:text-white hover:file:bg-white/20 focus:border-amber-400 focus:outline-none"
-                    />
-                  )}
-                </div>
-
-                {variantSourceMode === 'url' && sunoProviderStatus === 'missing' && (
-                  <p role="status" className="text-xs text-amber-300">
-                    <a className="underline" href="/admin/studio-settings/private-production">Set up the Suno audio provider</a> once to fetch by link. You can upload a file now.
-                  </p>
-                )}
-                {variantSourceMode === 'url' && (
-                  <label className="flex items-start gap-2 text-[11px] text-white/70">
-                    <input type="checkbox" checked={audioRightsConfirmed} onChange={e => setAudioRightsConfirmed(e.target.checked)} />
-                    I own this recording or have permission to import it.
-                  </label>
-                )}
-                <button
-                  type="submit"
-                  disabled={uploadingVariant || (variantSourceMode === 'url' ? !sunoUrl.trim() || !audioRightsConfirmed || sunoProviderStatus === 'missing' || sunoProviderStatus === 'checking' : !audioFile)}
-                  className="w-full py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors disabled:opacity-50"
-                >
-                  {uploadingVariant
-                    ? (variantSourceMode === 'url'
-                        ? 'Fetching Suno audio → Master WAV → Auto-Sync → 4 Masters...'
-                        : 'Uploading audio...')
-                    : variantSourceMode === 'url'
-                    ? 'Fetch & Produce All Masters'
-                    : 'Upload Audio Variant'}
-                </button>
-
-                <StudioRecoveryPanel draftId={draftId} onRefresh={()=>{void fetchDraft({silent:true});}} />
-                {canResumeImportedMaster && <div className="rounded-lg border border-amber-500/40 p-3 space-y-2"><p className="text-xs text-amber-200">Recording already saved. Resume production without fetching it again.</p><button type="button" disabled={uploadingVariant||autoAligning||productionRunning} onClick={()=>handleProduceAllMasters(false)} className="w-full rounded-lg bg-amber-500 px-3 py-2 text-xs font-semibold text-black disabled:opacity-50">Resume Imported Recording &amp; Produce</button></div>}
-                {productionStage !== 'idle' && (() => {
-                  const syncValidation = validateDraftVocalSynchronization(draft);
-                  const hasVerifiedTiming = Boolean(
-                    draft?.downstreamStatus?.timestampsValid &&
-                    syncValidation.wordSyncComplete &&
-                    syncValidation.shaMatchesAudio
-                  );
-                  const r1Eval = evaluateMasterFormatReadiness(draft, 'lyric_master_landscape', undefined, syncValidation);
-                  const r2Eval = evaluateMasterFormatReadiness(draft, 'clean_cinematic_landscape', undefined, syncValidation);
-                  const r3Eval = evaluateMasterFormatReadiness(draft, 'lyric_master_portrait', undefined, syncValidation);
-                  const r4Eval = evaluateMasterFormatReadiness(draft, 'clean_cinematic_portrait', undefined, syncValidation);
-                  const r1Ready = r1Eval.ready;
-                  const r2Ready = r2Eval.ready;
-                  const r3Ready = r3Eval.ready;
-                  const r4Ready = r4Eval.ready;
-                  const r1Stale = r1Eval.status === 'CAPTION UPDATE' || r1Eval.status === 'STALE REVISION';
-                  const r3Stale = r3Eval.status === 'CAPTION UPDATE' || r3Eval.status === 'STALE REVISION';
-                  const allFourExist = r1Ready && r2Ready && r3Ready && r4Ready;
-                  const anyBurnStale = r1Stale || r3Stale;
-                  const trulyComplete =
-                    productionStage === 'complete' &&
-                    hasVerifiedTiming &&
-                    syncValidation.multilingualComplete &&
-                    Boolean(draft?.downstreamStatus?.subtitlesValid) &&
-                    allFourExist &&
-                    !anyBurnStale;
-                  const needsRefresh = productionStage === 'complete' && !trulyComplete;
-
-                  const tel: any = (serverProduction as any)?.telemetry || null;
-                  const formatClock = (sec?: number | null) => {
-                    if (sec === null || sec === undefined || !Number.isFinite(sec) || sec < 0) return '—';
-                    const m = Math.floor(sec / 60);
-                    const s = Math.floor(sec % 60);
-                    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-                  };
-
-                  const hasImportedAudio = Boolean(
-                    draft?.masterAudio?.filePath ||
-                    Object.values(draft?.variants || {}).some((v: any) => v?.sourceType === 'audio_upload')
-                  );
-
-                  const inferredPercent = (() => {
-                    if (trulyComplete) return 100;
-                    if (typeof tel?.overallPercent === 'number') return tel.overallPercent;
-                    const doneFlags = [
-                      hasImportedAudio,
-                      Boolean(draft?.masterAudio?.filePath),
-                      hasVerifiedTiming,
-                      Boolean(draft?.downstreamStatus?.subtitlesValid),
-                      r1Ready && !r1Stale,
-                      r2Ready,
-                      r3Ready && !r3Stale,
-                      r4Ready,
-                    ];
-                    return Math.round((doneFlags.filter(Boolean).length / doneFlags.length) * 100);
-                  })();
-
-                  const activeEncoderDisplay =
-                    tel?.activeEncoder ||
-                    (draft?.video?.formats?.lyric_master_landscape as any)?.encoderUsed ||
-                    'CPU libx264';
-                  const fpsDisplay =
-                    typeof tel?.encodingFps === 'number' && tel.encodingFps > 0
-                      ? `${tel.encodingFps} FPS`
-                      : trulyComplete
-                      ? 'Verified'
-                      : '—';
-
-                  const intelligenceStages: Array<{
-                    uiStage: string;
-                    telKey: string;
-                    label: string;
-                    ready: boolean;
-                    stale?: boolean;
-                  }> = [
-                    { uiStage: 'fetching', telKey: 'audioIngestion', label: 'Audio ingestion', ready: hasImportedAudio },
-                    { uiStage: 'master', telKey: 'masterWav', label: 'Master WAV', ready: Boolean(draft?.masterAudio?.filePath) },
-                    { uiStage: 'aligning', telKey: 'vocalSync', label: 'Vocal synchronization', ready: hasVerifiedTiming },
-                    {
-                      uiStage: 'subtitles',
-                      telKey: 'multilingualTracks',
-                      label: 'Four language tracks',
-                      ready: Boolean(draft?.downstreamStatus?.subtitlesValid && syncValidation.multilingualComplete),
-                    },
-                    {
-                      uiStage: 'partc_cache',
-                      telKey: 'partCCache',
-                      label: 'Part C promotional assets',
-                      ready: Boolean(tel?.stages?.partCCache?.status === 'complete' || tel?.stages?.partCCache?.status === 'cache_hit' || allFourExist),
-                    },
-                    {
-                      uiStage: 'partb_cache',
-                      telKey: 'partBCache',
-                      label: 'Part B background assets',
-                      ready: Boolean(tel?.stages?.partBCache?.status === 'complete' || tel?.stages?.partBCache?.status === 'cache_hit' || allFourExist),
-                    },
-                    { uiStage: 'render1', telKey: 'lyricLandscape', label: 'Landscape Lyric', ready: r1Ready && !r1Stale, stale: r1Ready && r1Stale },
-                    { uiStage: 'render2', telKey: 'cleanLandscape', label: 'Landscape Clean', ready: r2Ready },
-                    { uiStage: 'render3', telKey: 'lyricPortrait', label: 'Portrait Lyric', ready: r3Ready && !r3Stale, stale: r3Ready && r3Stale },
-                    { uiStage: 'render4', telKey: 'cleanPortrait', label: 'Portrait Clean', ready: r4Ready },
-                  ];
-
-                  const failedStageMap: Record<string, string> = {
-                    align: 'aligning',
-                    subtitles: 'subtitles',
-                    render1: 'render1',
-                    render2: 'render2',
-                    render3: 'render3',
-                    render4: 'render4',
-                  };
-                  const failedUiStage = serverProduction?.failedStage
-                    ? failedStageMap[serverProduction.failedStage] || serverProduction.failedStage
-                    : null;
-
-                  return (
-                    <div
-                      data-testid="production-intelligence-panel"
-                      className="rounded-xl border border-white/15 bg-black/45 p-3.5 space-y-3"
-                      role="status"
-                      aria-live="polite"
-                    >
-                      {/* Header + Overall Progress % */}
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold tracking-wide text-white">
-                            SufiPulse Production Intelligence
-                          </span>
-                          <span
-                            className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold border ${
-                              productionStage === 'failed'
-                                ? 'border-red-400/40 bg-red-500/15 text-red-200'
-                                : trulyComplete
-                                ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
-                                : 'border-amber-400/40 bg-amber-500/15 text-amber-300'
-                            }`}
-                          >
-                            {trulyComplete
-                              ? 'COMPLETE'
-                              : needsRefresh
-                              ? anyBurnStale && allFourExist
-                                ? 'CAPTION UPDATE PENDING'
-                                : 'NEEDS RE-SYNC'
-                              : productionStage === 'failed'
-                              ? serverProduction?.state === 'cancelled'
-                                ? 'STOPPED'
-                                : 'FAILED'
-                              : 'RUNNING'}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-2.5">
-                          {productionRunning && (
-                            <button
-                              type="button"
-                              onClick={handleStopProduction}
-                              className="rounded border border-red-400/40 bg-red-500/15 hover:bg-red-500/25 px-2.5 py-0.5 text-[10px] font-semibold text-red-200 transition-colors"
-                            >
-                              Stop Render
-                            </button>
-                          )}
-                          <div className="text-right">
-                            <span className="text-[10px] text-white/50 mr-1.5">Overall progress</span>
-                            <span className="font-mono text-sm font-bold text-amber-300">{inferredPercent}%</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Smooth Progress Bar */}
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                        <div
-                          className={`h-full transition-all duration-500 ${
-                            productionStage === 'failed'
-                              ? 'bg-red-400'
-                              : trulyComplete
-                              ? 'bg-emerald-400'
-                              : 'bg-amber-400'
-                          }`}
-                          style={{ width: `${Math.max(2, Math.min(100, inferredPercent))}%` }}
-                        />
-                      </div>
-
-                      {/* 10-Stage Operational Telemetry Matrix */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                        {intelligenceStages.map((item) => {
-                          const telSt = tel?.stages?.[item.telKey];
-                          const isFailed =
-                            productionStage === 'failed' &&
-                            (failedUiStage === item.uiStage || telSt?.status === 'failed');
-                          const isCacheHit = !isFailed && !item.stale && telSt?.status === 'cache_hit';
-                          const isActive =
-                            !isFailed &&
-                            productionRunning &&
-                            (productionStage === item.uiStage || telSt?.status === 'running');
-                          const isDone =
-                            !isFailed &&
-                            !item.stale &&
-                            !isActive &&
-                            (item.ready || telSt?.status === 'complete' || isCacheHit);
-
-                          const statusBadge = isFailed
-                            ? 'Failed'
-                            : item.stale
-                            ? 'Caption update'
-                            : isActive
-                            ? telSt?.detail || (typeof telSt?.percent === 'number' && telSt.percent > 0 ? `Rendering ${telSt.percent}%` : 'Running')
-                            : isCacheHit
-                            ? 'Cache hit'
-                            : isDone
-                            ? 'Complete'
-                            : 'Queued';
-
-                          return (
-                            <div
-                              key={item.telKey}
-                              className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-[10px] ${
-                                isFailed
-                                  ? 'border-red-400/60 bg-red-500/15 text-red-200'
-                                  : isActive || item.stale
-                                  ? 'border-amber-400/60 bg-amber-500/15 text-amber-200'
-                                  : isCacheHit
-                                  ? 'border-cyan-400/35 bg-cyan-500/10 text-cyan-200'
-                                  : isDone
-                                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                                  : 'border-white/10 bg-white/[0.03] text-white/45'
-                              }`}
-                            >
-                              <span className="font-medium truncate">
-                                {isFailed ? '✕ ' : item.stale ? '↻ ' : isDone ? '✓ ' : isActive ? '● ' : '○ '}
-                                {item.label}
-                              </span>
-                              <span className="font-mono text-[9.5px] shrink-0 opacity-90">{statusBadge}</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-
-                      {/* Real-Time Throughput, Encoder & Cache Metrics */}
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 border-t border-white/10 text-[10px]">
-                        <div className="rounded-lg bg-white/[0.03] border border-white/10 px-2.5 py-1.5">
-                          <div className="text-white/45">Elapsed time</div>
-                          <div className="font-mono text-xs font-semibold text-white">
-                            {formatClock(tel?.elapsedSeconds)}
-                          </div>
-                        </div>
-                        <div className="rounded-lg bg-white/[0.03] border border-white/10 px-2.5 py-1.5">
-                          <div className="text-white/45">Estimated remaining</div>
-                          <div className="font-mono text-xs font-semibold text-white">
-                            {trulyComplete ? '00:00' : formatClock(tel?.estimatedRemainingSeconds)}
-                          </div>
-                        </div>
-                        <div className="rounded-lg bg-white/[0.03] border border-white/10 px-2.5 py-1.5">
-                          <div className="text-white/45">Active encoder</div>
-                          <div className="font-mono text-xs font-semibold text-amber-300 truncate" title={activeEncoderDisplay}>
-                            {activeEncoderDisplay}
-                          </div>
-                        </div>
-                        <div className="rounded-lg bg-white/[0.03] border border-white/10 px-2.5 py-1.5">
-                          <div className="text-white/45">Encoding speed</div>
-                          <div className="font-mono text-xs font-semibold text-emerald-300">{fpsDisplay}</div>
-                        </div>
-                      </div>
-
-                      {tel && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-[9.5px] font-mono text-white/45">
-                          <span>
-                            Cache: {tel.cacheHits ?? 0} hit(s) / {tel.cacheMisses ?? 0} miss(es)
-                            {tel.processedFrames ? ` • Frames: ${tel.processedFrames}/${tel.totalFrames || '?'}` : ''}
-                          </span>
-                          <span>
-                            CPU {tel.systemUtilization?.cpuPercent ?? 0}% • RAM {tel.systemUtilization?.memoryUsedMb ?? 0}MB
-                            {tel.retryCount ? ` • Retries: ${tel.retryCount}` : ''}
-                          </span>
-                        </div>
-                      )}
-
-                      <div className="text-[10px] text-white/55">
-                        {productionStage === 'fetching' && 'Fetching authorized Suno recording...'}
-                        {productionStage === 'master' && 'Building genuine 48kHz lossless master WAV...'}
-                        {productionStage === 'aligning' && 'Running high-accuracy lyric/audio alignment...'}
-                        {productionStage === 'subtitles' && 'Compiling synchronized SCRS v1.5 4-script subtitle masters...'}
-                        {productionStage === 'render1' && 'Rendering Landscape Lyric master (segment cache + lossless stream assembly)...'}
-                        {productionStage === 'render2' && 'Rendering Landscape Clean master (reusing cached Part A & Part C)...'}
-                        {productionStage === 'render3' && 'Rendering Portrait Lyric master (segment cache + lossless stream assembly)...'}
-                        {productionStage === 'render4' && 'Rendering Portrait Clean master (reusing cached Part A & Part C)...'}
-                        {trulyComplete && 'All four 1080p masters generated and verified against disk & SHA-256 checksums.'}
-                        {needsRefresh &&
-                          (anyBurnStale && allFourExist
-                            ? 'Clean masters remain valid; Lyric Master captions were updated — re-render only affected Lyric Master(s) when ready.'
-                            : !hasVerifiedTiming
-                            ? 'Word-level alignment needs verification — click "Auto-Sync Audio + Lyrics".'
-                            : 'One or more video masters need rendering.')}
-                        {productionStage === 'failed' &&
-                          'Production stopped at the failed stage. ' +
-                            (tel?.failureReason || serverProduction?.error || 'Correct the reported error and retry to resume from the last valid checkpoint.')}
-                      </div>
-                    </div>
-                  );
-                })()}
-              </form>
-            </div>
-
-            {/* 2. Multilingual Cockpit Panel & Synchronized Waveform Editor */}
-            <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6 space-y-6">
-              {/* Header with Title & Action Buttons */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-4">
-                <div className="flex items-center gap-2">
-                  <FileText className="w-5 h-5 text-amber-400" />
-                  <h3 className="text-base font-bold text-white">Multilingual Lyrics & Translations</h3>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
-                    onClick={handleGenerateMultilingual}
-                    disabled={generatingMulti || !hasMasterAudio}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 text-xs font-semibold border border-amber-500/40 disabled:opacity-50"
+                    type="button"
+                    data-testid="add-song-extension-top-btn"
+                    onClick={() => {
+                      setReplaceTarget(null);
+                      setIngestRoleMode('extension');
+                      setShowIngestDrawer((v) => !v);
+                      setTimeout(() => sunoUrlInputRef.current?.focus(), 120);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black text-xs font-extrabold shadow transition-colors"
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    {generatingMulti ? 'Processing...' : 'Run Multilingual Engine'}
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>{hasMasterAudio ? '+ Add Extension / Part 2' : '+ Import Recording'}</span>
                   </button>
+
+                  {hasMasterAudio && (
+                    <button
+                      type="button"
+                      data-testid="master-edit-cut-audio-btn"
+                      onClick={() => {
+                        setCuttingStudioScope('master');
+                        setCuttingStudioOpen((v) => !v);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-extrabold shadow transition-colors"
+                    >
+                      <Scissors className="w-3.5 h-3.5" />
+                      <span>{cuttingStudioOpen ? 'Hide Audio Cutter' : 'Edit & Cut Audio'}</span>
+                    </button>
+                  )}
+
                   <button
-                    onClick={handleAutoAlignOnly}
-                    disabled={autoAligning || !hasMasterAudio}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30 text-xs font-semibold border border-cyan-500/40 disabled:opacity-50"
-                    title="Align canonical lyrics to the Master WAV and export 4 subtitle tracks only (does not start video renders)"
+                    type="button"
+                    onClick={() => void handleRenderMaster()}
+                    disabled={
+                      renderingMaster ||
+                      Object.keys(draft.variants || {}).length === 0 ||
+                      onlyReferenceTone
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 text-xs font-semibold disabled:opacity-45"
                   >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    {autoAligning ? 'Auto-Syncing...' : 'Auto-Sync Audio + Lyrics'}
-                  </button>
-                  <button
-                    onClick={handleResetAlignment}
-                    disabled={isSavingTimeline || autoAligning || !hasMasterAudio}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/20 text-purple-300 hover:bg-purple-500/30 text-xs font-semibold border border-purple-500/40 disabled:opacity-50"
-                    title="Reset to natural phrase-based preview timing only"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Reset Phrasing
-                  </button>
-                  <button
-                    onClick={handleSaveTimeline}
-                    disabled={isSavingTimeline || editingLines.length === 0 || !audioAlignmentReviewed || editingLines.some(line => !Array.isArray(line.words) || line.words.length === 0)}
-                    title={saveTimestampsBlockReason || 'Save the reviewed word timestamps and regenerate all subtitle tracks'}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 text-xs font-semibold border border-emerald-500/40 disabled:opacity-50"
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    {isSavingTimeline ? 'Saving...' : 'Save Timestamps'}
-                  </button>
-                  <button
-                    onClick={handleCompileSubtitles}
-                    disabled={compilingSubtitles || !hasMasterAudio}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-500/20 text-blue-300 hover:bg-blue-500/30 text-xs font-semibold border border-blue-500/40 disabled:opacity-50"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    {compilingSubtitles ? 'Compiling...' : 'Export Subtitles'}
+                    <RefreshCw className={`w-3.5 h-3.5 ${renderingMaster ? 'animate-spin' : ''}`} />
+                    <span>{renderingMaster ? 'Rendering WAV…' : 'Re-render Master WAV'}</span>
                   </button>
                 </div>
               </div>
 
-              <div className="rounded-xl border border-amber-500/40 bg-amber-950/20 p-3 text-xs text-amber-100 space-y-2">
-                {draft.alignmentStatus && (
-                  <div className={`rounded-lg border px-2.5 py-1.5 text-[11px] ${
-                    draft.alignmentStatus.state === 'running'
-                      ? 'border-cyan-400/40 bg-cyan-500/10 text-cyan-200'
-                      : draft.alignmentStatus.state === 'done'
-                        ? 'border-emerald-400/40 bg-emerald-500/10 text-emerald-200'
-                        : 'border-red-400/40 bg-red-500/10 text-red-200'
-                  }`}>
-                    <strong>
-                      {draft.alignmentStatus.state === 'running' ? 'Auto-sync running…' : draft.alignmentStatus.state === 'done' ? 'Auto-sync finished' : 'Auto-sync failed'}
-                    </strong>{' '}
-                    {draft.alignmentStatus.message}
-                    {draft.alignmentStatus.state === 'running' && ' (runs in the background; this page updates by itself. Large-v3 on CPU can take 10–20 minutes.)'}
-                  </div>
-                )}
-                {timelineDirty && (
-                  <div className="rounded-lg border border-amber-400/60 bg-amber-500/15 px-2.5 py-1.5 text-[11px] text-amber-100">
-                    <strong>Unsaved timing edits.</strong> They are only in this page until you tick
-                    {' '}"I reviewed every lyric cue…" and click <strong>Save Timestamps</strong>. Saving rebuilds the subtitle
-                    files; Part B Preview and the four masters must then be re-rendered to show the new timing.
-                  </div>
-                )}
-                {saveTimestampsBlockReason && (
-                  <div className="rounded-lg border border-white/15 bg-black/30 px-2.5 py-1.5 text-[11px] text-amber-200">
-                    <strong>Save Timestamps is disabled:</strong> {saveTimestampsBlockReason}
-                  </div>
-                )}
-                <strong>Caption synchronization integrity</strong>
-                <div>{editingLines.length === 0 || editingLines.some(line => !Array.isArray(line.words) || line.words.length === 0)
-                  ? 'UNVERIFIED. Word-level alignment is missing. A proportional lyric preview is not synchronized singing. Import verified alignment with the genuine audio before final rendering.'
-                  : 'Word timestamps available. Audition the recording against the lyrics and confirm below before saving.'}</div>
-                <label className="flex items-center gap-2"><input type="checkbox" checked={audioAlignmentReviewed} onChange={e => setAudioAlignmentReviewed(e.target.checked)} /> I reviewed every lyric cue and word timing against actual master audio.</label>
-              </div>
-              {/* Synchronized Waveform Scrubber & Playhead Controller */}
-              {hasMasterAudio && (
-                <div className="p-4 rounded-xl border border-white/10 bg-black/40 space-y-3">
-                  <div className="flex items-center justify-between gap-4">
+              {/* Authoritative Master Audio Player + Before/After Source Comparison Toggle (`SC03`) */}
+              {hasMasterAudio ? (
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/[0.04] p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <button
+                        type="button"
                         onClick={toggleAudio}
-                        className="w-9 h-9 rounded-full bg-amber-500 hover:bg-amber-400 text-black flex items-center justify-center shrink-0 shadow"
+                        className="w-10 h-10 rounded-full bg-emerald-500 hover:bg-emerald-400 text-black flex items-center justify-center shrink-0 shadow-lg"
                       >
-                        {isPlayingAudio ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
+                        {isPlayingAudio ? (
+                          <Pause className="w-5 h-5 fill-current" />
+                        ) : (
+                          <Play className="w-5 h-5 fill-current ml-0.5" />
+                        )}
                       </button>
                       <div>
-                        <div className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                          <span>Waveform Scrubber</span>
-                          {isPlayingAudio && <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />}
+                        <div className="text-sm font-semibold text-white">
+                          {audioCompareSource === 'master'
+                            ? 'Authoritative Edited Master WAV'
+                            : `Original Untrimmed Source (${primaryOriginalVariant?.label || 'Part A'})`}
                         </div>
-                        <div className="text-[11px] text-white/60 font-mono">
-                          {audioCurrentTime.toFixed(2)}s / {audioDuration.toFixed(2)}s
+                        <div className="text-xs text-white/60 font-mono">
+                          {audioCompareSource === 'master'
+                            ? `${draft.masterAudio.durationSeconds.toFixed(2)}s (${formatVocalOnsetClock(
+                                draft.masterAudio.durationSeconds
+                              )}) • 48kHz / 16-bit PCM WAV`
+                            : `${Number(primaryOriginalVariant?.durationSeconds || 0).toFixed(2)}s Original Source`}
                         </div>
                       </div>
                     </div>
 
-                    {/* Active Singing Line Live Indicator */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {primaryOriginalVariant && (
+                        <div
+                          data-testid="before-after-audio-compare-toggle"
+                          className="inline-flex rounded-lg border border-white/15 bg-black/60 p-0.5 text-[11px]"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsPlayingAudio(false);
+                              setAudioCompareSource('master');
+                            }}
+                            className={`px-2.5 py-1 rounded font-semibold ${
+                              audioCompareSource === 'master'
+                                ? 'bg-emerald-500 text-black'
+                                : 'text-white/70 hover:text-white'
+                            }`}
+                          >
+                            After (Master {draft.masterAudio.durationSeconds.toFixed(1)}s)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsPlayingAudio(false);
+                              setAudioCompareSource('original_source');
+                            }}
+                            className={`px-2.5 py-1 rounded font-semibold ${
+                              audioCompareSource === 'original_source'
+                                ? 'bg-amber-400 text-black'
+                                : 'text-white/70 hover:text-white'
+                            }`}
+                          >
+                            Before (Source {Number(primaryOriginalVariant.durationSeconds).toFixed(1)}s)
+                          </button>
+                        </div>
+                      )}
+
+                      <a
+                        href={`/api/admin/pipeline/drafts/${draftId}/media?asset=master_audio`}
+                        download={`${draft.slug}-master.wav`}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-white/15 bg-white/5 text-xs text-white/80 hover:text-white"
+                      >
+                        <Download className="w-3.5 h-3.5" /> WAV
+                      </a>
+                    </div>
+                  </div>
+
+                  <RealWaveformCanvas
+                    draftId={draftId}
+                    target={audioCompareSource === 'original_source' && primaryOriginalVariant ? 'variant' : 'master'}
+                    variantId={
+                      audioCompareSource === 'original_source' && primaryOriginalVariant
+                        ? primaryOriginalVariant.variantId
+                        : undefined
+                    }
+                    shaKey={
+                      audioCompareSource === 'original_source' && primaryOriginalVariant
+                        ? primaryOriginalVariant.sha256
+                        : draft.masterAudio?.sha256
+                    }
+                    height={68}
+                    currentTimeSeconds={audioCurrentTime}
+                    durationOverride={
+                      audioCompareSource === 'original_source' && primaryOriginalVariant
+                        ? primaryOriginalVariant.durationSeconds
+                        : draft.masterAudio?.durationSeconds
+                    }
+                    firstVocalOnsetSeconds={onsetSec}
+                    instrumentalIntervals={
+                      draft.vocalOnsetConfig?.instrumentalIntervals ??
+                      draft.masterTimeline?.vocalOnsetConfig?.instrumentalIntervals
+                    }
+                    onSeek={handleSeekAudio}
+                  />
+                </div>
+              ) : onlyReferenceTone ? (
+                <div className="p-4 rounded-xl border border-amber-500/40 bg-amber-500/[0.06] space-y-2.5 text-xs">
+                  <div className="font-semibold text-amber-300">Genuine audio file needed</div>
+                  <p className="text-white/70">
+                    Upload the genuine MP3/WAV recording or fetch from Suno below to build the lossless 48kHz Master WAV.
+                  </p>
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 text-black font-semibold cursor-pointer hover:bg-amber-400">
+                    {uploadingVariant ? 'Uploading…' : 'Upload Genuine MP3 / WAV'}
+                    <input
+                      type="file"
+                      accept="audio/*,.mp3,.wav,.m4a,.flac"
+                      disabled={uploadingVariant}
+                      className="hidden"
+                      onChange={(e) => {
+                        void handleQuickUploadAudio(e.target.files?.[0] || null);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                </div>
+              ) : (
+                <div className="p-4 rounded-xl border border-dashed border-amber-500/35 bg-amber-500/[0.04] text-xs text-amber-200">
+                  {assemblyBlockedReason
+                    ? `Multi-part assembly pending review: ${assemblyBlockedReason}`
+                    : 'Import your first audio recording below to build the 48kHz Master WAV.'}
+                </div>
+              )}
+
+              {/* Imported Recordings Summary Cards */}
+              {Object.keys(draft.variants || {}).length > 0 && (
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-white/55">
+                    Imported Audio Sources ({Object.keys(draft.variants || {}).length})
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {Object.values(draft.variants || {}).map((v: any) => (
+                      <div
+                        key={v.variantId}
+                        className="p-3 rounded-xl border border-white/10 bg-white/[0.03] flex flex-wrap items-center justify-between gap-2 text-xs"
+                      >
+                        <div>
+                          <div className="font-semibold text-white">{v.label}</div>
+                          <div className="text-white/45 font-mono text-[11px]">
+                            {v.durationSeconds.toFixed(2)}s • {String(v.format || 'wav').toUpperCase()} • {v.sampleRate}Hz
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          {v.sourceType !== 'suno_url' && (
+                            <button
+                              type="button"
+                              data-testid={`source-card-edit-cut-${v.variantId}`}
+                              onClick={() => {
+                                setCuttingStudioScope('source');
+                                setCuttingStudioVariantId(v.variantId);
+                                setCuttingStudioOpen(true);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-rose-400/40 bg-rose-500/15 hover:bg-rose-500/25 px-2.5 py-1 text-[11px] font-bold text-rose-100"
+                            >
+                              <Scissors className="w-3 h-3" /> Cut Source
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setReplaceTarget({ variantId: v.variantId, label: v.label });
+                              setVariantLabel(v.label);
+                              setShowIngestDrawer(true);
+                            }}
+                            className="rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 px-2.5 py-1 text-[11px] text-white/75"
+                          >
+                            Replace
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Contextual Extension / Audio Importer Drawer */}
+              {(showIngestDrawer || !hasMasterAudio || Boolean(replaceTarget)) && (() => {
+                const hasExistingGenuineRecording = genuineVariants.length > 0;
+                const nextPartLetter = partIndexToLetter(genuineVariants.length);
+                return (
+                  <form
+                    ref={ingestFormRef}
+                    data-testid="add-extension-or-variant-form"
+                    onSubmit={handleAddVariant}
+                    className="rounded-xl border border-cyan-400/35 bg-gradient-to-br from-cyan-950/30 via-neutral-900/90 to-black p-4 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-cyan-200">
+                        {replaceTarget
+                          ? `Replace Source: ${replaceTarget.label}`
+                          : hasExistingGenuineRecording
+                          ? `Add Song Extension (Part ${nextPartLetter}) or Alternate Variant`
+                          : 'Import First Recording (Suno or File Upload)'}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <div className="inline-flex rounded-lg border border-white/15 bg-black/60 p-0.5 text-[11px]">
+                          <button
+                            type="button"
+                            onClick={() => setVariantSourceMode('url')}
+                            className={`px-2.5 py-1 rounded font-semibold ${
+                              variantSourceMode === 'url'
+                                ? 'bg-amber-500 text-black'
+                                : 'text-white/65 hover:text-white'
+                            }`}
+                          >
+                            Fetch from Suno
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setVariantSourceMode('file')}
+                            className={`px-2.5 py-1 rounded font-semibold ${
+                              variantSourceMode === 'file'
+                                ? 'bg-amber-500 text-black'
+                                : 'text-white/65 hover:text-white'
+                            }`}
+                          >
+                            Upload Audio
+                          </button>
+                        </div>
+                        {hasMasterAudio && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowIngestDrawer(false);
+                              setReplaceTarget(null);
+                            }}
+                            className="text-xs text-white/50 hover:text-white px-1.5"
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {hasExistingGenuineRecording && !replaceTarget && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        <button
+                          type="button"
+                          data-testid="ingest-role-extension-btn"
+                          onClick={() => setIngestRoleMode('extension')}
+                          className={`rounded-xl border p-2.5 text-left ${
+                            ingestRoleMode === 'extension'
+                              ? 'border-cyan-400 bg-cyan-500/15 text-white'
+                              : 'border-white/10 bg-white/[0.03] text-white/65'
+                          }`}
+                        >
+                          <div className="font-bold text-cyan-200">
+                            Song Extension (Part {nextPartLetter} Continuation)
+                          </div>
+                          <p className="text-[10.5px] text-white/65 mt-0.5">
+                            Appends after Part A with overlap crossfade; automatically locks &amp; protects Part A&apos;s verified lyric timings.
+                          </p>
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="ingest-role-variant-btn"
+                          onClick={() => setIngestRoleMode('variant')}
+                          className={`rounded-xl border p-2.5 text-left ${
+                            ingestRoleMode === 'variant'
+                              ? 'border-amber-400 bg-amber-500/15 text-white'
+                              : 'border-white/10 bg-white/[0.03] text-white/65'
+                          }`}
+                        >
+                          <div className="font-bold text-amber-200">Alternate Variant / Composite Take</div>
+                          <p className="text-[10.5px] text-white/65 mt-0.5">
+                            Imports as an alternate take for verse/chorus composite assembly.
+                          </p>
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                      <input
+                        type="text"
+                        value={variantLabel}
+                        onChange={(e) => setVariantLabel(e.target.value)}
+                        placeholder={
+                          hasExistingGenuineRecording && ingestRoleMode === 'extension'
+                            ? `Part ${nextPartLetter} (Extension)`
+                            : 'Label (e.g. Part A)'
+                        }
+                        className="sm:col-span-3 rounded-xl border border-white/15 bg-black/55 px-3 py-2 text-xs text-white"
+                      />
+                      {variantSourceMode === 'url' ? (
+                        <>
+                          <input
+                            ref={sunoUrlInputRef}
+                            data-testid="extension-suno-url-input"
+                            type="url"
+                            required
+                            value={sunoUrl}
+                            onChange={(e) => setSunoUrl(e.target.value)}
+                            placeholder="https://suno.com/song/25817792-..."
+                            className="sm:col-span-6 rounded-xl border border-white/15 bg-black/55 px-3 py-2 text-xs text-white font-mono"
+                          />
+                          <input
+                            type="text"
+                            value={sunoDuration}
+                            onChange={(e) => setSunoDuration(e.target.value)}
+                            placeholder="Duration (opt)"
+                            className="sm:col-span-3 rounded-xl border border-white/15 bg-black/55 px-3 py-2 text-xs text-white font-mono"
+                          />
+                        </>
+                      ) : (
+                        <input
+                          type="file"
+                          required
+                          accept="audio/*,.mp3,.wav,.m4a,.aac,.flac"
+                          onChange={(e) => setAudioFile(e.target.files?.[0] || null)}
+                          className="sm:col-span-9 rounded-xl border border-white/15 bg-black/55 px-3 py-1.5 text-xs text-white"
+                        />
+                      )}
+                    </div>
+
+                    {hasExistingGenuineRecording && !replaceTarget && ingestRoleMode === 'extension' && (
+                      <div
+                        data-testid="extension-overlap-controls"
+                        className="rounded-xl border border-cyan-400/30 bg-black/50 p-3 space-y-2 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-cyan-200">
+                            Seam Overlap / Crossfade (0–15s)
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1">
+                            {['0.00', '0.80', '1.50', '2.50', '4.00'].map((val) => (
+                              <button
+                                key={val}
+                                type="button"
+                                onClick={() => setExtensionOverlapSec(val)}
+                                className={`rounded border px-2 py-0.5 font-mono text-[10.5px] ${
+                                  Number(extensionOverlapSec) === Number(val)
+                                    ? 'border-cyan-400 bg-cyan-500/25 text-cyan-100 font-bold'
+                                    : 'border-white/10 bg-white/5 text-white/70'
+                                }`}
+                              >
+                                {val}s
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <label className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5">
+                            <span className="text-[11px] text-white/75">Crossfade Duration:</span>
+                            <input
+                              type="number"
+                              data-testid="extension-overlap-seconds-input"
+                              min={0}
+                              max={15}
+                              step={0.1}
+                              value={extensionOverlapSec}
+                              onChange={(e) => setExtensionOverlapSec(e.target.value)}
+                              className="w-16 rounded border border-white/20 bg-black px-2 py-0.5 text-right text-xs font-mono font-bold text-cyan-300"
+                            />
+                          </label>
+                          <label className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5">
+                            <span className="text-[11px] text-white/75">Trim Part {nextPartLetter} Lead-In:</span>
+                            <input
+                              type="number"
+                              data-testid="extension-trimin-seconds-input"
+                              min={0}
+                              max={120}
+                              step={0.1}
+                              value={extensionTrimInSec}
+                              onChange={(e) => setExtensionTrimInSec(e.target.value)}
+                              className="w-16 rounded border border-white/20 bg-black px-2 py-0.5 text-right text-xs font-mono font-bold text-amber-300"
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    )}
+
+                    {variantSourceMode === 'url' && (
+                      <label className="flex items-start gap-2 text-[11px] text-white/75 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={audioRightsConfirmed}
+                          onChange={(e) => setAudioRightsConfirmed(e.target.checked)}
+                        />
+                        <span>I own this recording or have permission to import it.</span>
+                      </label>
+                    )}
+
+                    <button
+                      type="submit"
+                      data-testid="submit-extension-or-variant-btn"
+                      disabled={
+                        uploadingVariant ||
+                        (variantSourceMode === 'url'
+                          ? !sunoUrl.trim() ||
+                            !audioRightsConfirmed ||
+                            sunoProviderStatus === 'missing' ||
+                            sunoProviderStatus === 'checking'
+                          : !audioFile)
+                      }
+                      className="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-black text-xs font-extrabold disabled:opacity-45"
+                    >
+                      {uploadingVariant
+                        ? 'Importing audio…'
+                        : replaceTarget
+                        ? `Replace "${replaceTarget.label}"`
+                        : hasExistingGenuineRecording && ingestRoleMode === 'extension'
+                        ? `Import Extension (Part ${nextPartLetter}) with ${Number(extensionOverlapSec || 0).toFixed(2)}s Overlap`
+                        : 'Import Audio Recording'}
+                    </button>
+                  </form>
+                );
+              })()}
+
+              {/* Precision Audio Cutting Studio (opens inline on demand) */}
+              {cuttingStudioOpen && !onlyReferenceTone && (
+                <div ref={cuttingStudioContainerRef}>
+                  <PrecisionAudioCuttingStudio
+                    draft={draft}
+                    draftId={draftId}
+                    initialScope={cuttingStudioScope}
+                    initialVariantId={cuttingStudioVariantId}
+                    onClose={() => setCuttingStudioOpen(false)}
+                    onDraftUpdated={() => void fetchDraft({ silent: true })}
+                  />
+                </div>
+              )}
+
+              {/* Multi-Source Master Assembly & Composition Mode EDL (auto-open for multi-part, collapsible for approved single) */}
+              <div className="pt-2 border-t border-white/10 space-y-3">
+                {!multiSourceActive && !assemblyBlockedReason && (
+                  <button
+                    type="button"
+                    data-testid="toggle-assembly-edl-drawer-btn"
+                    onClick={() => setShowAssemblyDrawer((v) => !v)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/75 hover:text-amber-300"
+                  >
+                    {showAssemblyDrawer ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                    <span>
+                      Composition Modes &amp; Multi-Source Master Assembly Editor (Single / Multi-Part / Composite / Medley)
+                    </span>
+                  </button>
+                )}
+
+                {(multiSourceActive || Boolean(assemblyBlockedReason) || showAssemblyDrawer) && (
+                  <MultiSourceAssemblyPanel
+                    draft={draft}
+                    draftId={draftId}
+                    onDraftUpdated={() => void fetchDraft({ silent: true })}
+                    onOpenPrecisionAudioCutter={(opts) => {
+                      setCuttingStudioScope(opts.scope);
+                      if (opts.variantId) setCuttingStudioVariantId(opts.variantId);
+                      setCuttingStudioOpen(true);
+                    }}
+                    onAuditionMasterAt={(sec) => {
+                      setAudioCompareSource('master');
+                      handleSeekAudio(sec);
+                      if (audioRef.current && !isPlayingAudio) {
+                        audioRef.current.play().then(() => setIsPlayingAudio(true)).catch(() => {});
+                      }
+                    }}
+                    onRequestAddOrReplaceSource={(opts) => {
+                      if (opts?.replaceVariantId) {
+                        setReplaceTarget({
+                          variantId: opts.replaceVariantId,
+                          label: opts.replaceLabel || 'Source',
+                        });
+                        setVariantLabel(opts.replaceLabel || '');
+                      } else {
+                        setReplaceTarget(null);
+                        setIngestRoleMode('extension');
+                      }
+                      setShowIngestDrawer(true);
+                    }}
+                    onStartApprovedProduction={() => void handleProduceAllMasters()}
+                    productionBusy={uploadingVariant || autoAligning || productionRunning}
+                  />
+                )}
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => setActiveStage(2)}
+                className="inline-flex items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-black shadow-lg"
+              >
+                <span>Continue to Stage 02 · Vocal Sync</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* ═══════════════════════════════════════════════════════════════════
+            STAGE 02 · VOCAL SYNCHRONIZATION (`SC02`, `SC04`)
+           ═══════════════════════════════════════════════════════════════════ */}
+        {activeStage === 2 && (
+          <section data-testid="studio-stage-2-sync" className="space-y-5">
+            {!hasMasterAudio ? (
+              <div className="rounded-2xl border border-amber-400/40 bg-amber-950/30 p-5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <span className="text-amber-200 font-semibold">
+                  {assemblyBlockedReason || 'Render or approve your Master WAV in Stage 01 before synchronizing vocals.'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveStage(1)}
+                  className="rounded-xl bg-amber-500 px-3.5 py-2 font-bold text-black"
+                >
+                  ← Go to Stage 01 · Audio
+                </button>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-5 space-y-5">
+                {/* Master Waveform Scrubber */}
+                <div className="p-4 rounded-xl border border-white/10 bg-black/45 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={toggleAudio}
+                        className="w-9 h-9 rounded-full bg-amber-500 hover:bg-amber-400 text-black flex items-center justify-center shrink-0 shadow"
+                      >
+                        {isPlayingAudio ? (
+                          <Pause className="w-4 h-4 fill-current" />
+                        ) : (
+                          <Play className="w-4 h-4 fill-current ml-0.5" />
+                        )}
+                      </button>
+                      <div>
+                        <div className="text-xs font-bold text-white uppercase tracking-wider">
+                          Master Waveform Scrubber &amp; Vocal Onset Deck
+                        </div>
+                        <div className="text-[11px] text-white/60 font-mono">
+                          {formatVocalOnsetClock(audioCurrentTime)} / {formatVocalOnsetClock(audioDuration)}
+                        </div>
+                      </div>
+                    </div>
+
                     {(() => {
                       const activeLine = editingLines.find(
-                        (l) => audioCurrentTime >= l.startSeconds && audioCurrentTime <= l.endSeconds && !l.isProductionDirection
+                        (l) =>
+                          audioCurrentTime >= l.startSeconds &&
+                          audioCurrentTime <= l.endSeconds &&
+                          !l.isProductionDirection
                       );
                       if (!activeLine) {
-                        const nextLine = editingLines.find(
-                          (l) => !l.isProductionDirection && Number(l.startSeconds) > audioCurrentTime
+                        return (
+                          <span className="text-xs text-white/45 font-mono">
+                            {audioCurrentTime < onsetSec
+                              ? `Instrumental Intro (${formatVocalOnsetClock(onsetSec)} vocal onset — captions hidden)`
+                              : 'Instrumental / Vocal Pause'}
+                          </span>
                         );
-                        const prevLine = [...editingLines]
-                          .reverse()
-                          .find((l) => !l.isProductionDirection && Number(l.endSeconds) < audioCurrentTime);
-                        if (nextLine) {
-                          const gapStart = prevLine ? Number(prevLine.endSeconds) : 0;
-                          const gapTotal = Number(nextLine.startSeconds) - gapStart;
-                          const remaining = Math.max(0, Math.ceil(Number(nextLine.startSeconds) - audioCurrentTime));
-                          if (gapTotal >= 3.5 && remaining > 0) {
-                            const label = !prevLine ? '🎵 INTRO' : '🎵 INSTRUMENTAL';
-                            return (
-                              <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-lg bg-purple-500/20 border border-purple-500/40 text-purple-200 text-xs animate-pulse">
-                                <span className="font-bold text-purple-300 font-mono">{label}</span>
-                                <span className="text-[11px] text-white/80">
-                                  Vocals resume in {remaining}s at #{nextLine.vocalIndex || nextLine.lineIndex + 1}
-                                </span>
-                              </div>
-                            );
-                          }
-                        }
-                        return <div className="text-xs text-white/30 italic">No vocals active</div>;
                       }
                       return (
-                        <div className="hidden sm:flex items-center gap-2 px-3 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs">
-                          <span className="font-bold text-amber-400 font-mono">#{activeLine.vocalIndex || activeLine.lineIndex + 1}</span>
-                          <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-[10px] uppercase font-semibold">
-                            {(() => {
-                               const speakerRoman: Record<string, string> = {
-                                 'शायर': 'Shayar', 'रब': 'Rab', 'नौजवान': 'Naujawan', 'कोरस': 'Chorus',
-                               };
-                               const sp = String(activeLine.speaker || 'शायर').trim();
-                               return speakerRoman[sp] || sp;
-                             })()}
+                        <div className="px-3 py-1 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-200 text-xs">
+                          <span className="font-bold text-amber-400 font-mono mr-2">
+                            #{activeLine.vocalIndex || activeLine.lineIndex + 1}
                           </span>
-                          <span className="truncate max-w-[280px] font-medium" title={toRomanUrdu(activeLine.romanUrdu) || toRomanUrdu(activeLine.text)}>
-                            {toRomanUrdu(activeLine.romanUrdu) || toRomanUrdu(activeLine.text)}
-                          </span>
+                          <span>{toRomanUrdu(activeLine.romanUrdu) || toRomanUrdu(activeLine.text)}</span>
                         </div>
                       );
                     })()}
                   </div>
 
-                  {/* Scrubber Range Slider with Simulated Waveform Bars */}
-                  <div className="relative pt-1">
-                    {/* Simulated Waveform Visualization Bars */}
-                    <div className="h-6 flex items-end gap-0.5 opacity-40 px-1 mb-1 pointer-events-none">
-                      {Array.from({ length: 70 }).map((_, i) => {
-                        const progress = i / 70;
-                        const isPast = (progress * audioDuration) <= audioCurrentTime;
-                        // Pseudo-amplitude waveform based on section cadence
-                        const h = 20 + Math.sin(i * 0.45) * 15 + ((i % 4) * 10);
-                        return (
-                          <div
-                            key={i}
-                            className={`flex-1 rounded-t transition-colors ${
-                              isPast ? 'bg-amber-400' : 'bg-white/20'
-                            }`}
-                            style={{ height: `${Math.min(100, Math.max(15, h))}%` }}
-                          />
+                  <RealWaveformCanvas
+                    draftId={draftId}
+                    target="master"
+                    shaKey={draft?.masterAudio?.sha256}
+                    height={70}
+                    currentTimeSeconds={audioCurrentTime}
+                    durationOverride={audioDuration}
+                    firstVocalOnsetSeconds={onsetSec}
+                    instrumentalIntervals={
+                      draft?.vocalOnsetConfig?.instrumentalIntervals ??
+                      draft?.masterTimeline?.vocalOnsetConfig?.instrumentalIntervals
+                    }
+                    onFirstVocalOnsetChange={async (sec) => {
+                      try {
+                        await fetch(
+                          `/api/admin/pipeline/drafts/${encodeURIComponent(draftId)}/vocal-onset`,
+                          {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              action: 'set_first_vocal_onset',
+                              firstVocalOnsetSeconds: sec,
+                              source: 'admin_waveform',
+                              lockOnset: true,
+                            }),
+                          }
                         );
-                      })}
+                        void fetchDraft({ silent: true });
+                      } catch {}
+                    }}
+                    onSeek={handleSeekAudio}
+                  />
+                </div>
+
+                {/* Authoritative Vocal Synchronization Control (Automatic / Manual / Hybrid) */}
+                <div ref={scrubberDeckRef}>
+                  <VocalOnsetInstrumentalPanel
+                    draft={draft}
+                    draftId={draftId}
+                    variant="full_scrubber_deck"
+                    currentPlayheadSeconds={audioCurrentTime}
+                    selectedLineIndex={scrubberSelectedLineIdx}
+                    onSelectLineIndex={(idx) => setScrubberSelectedLineIdx(idx)}
+                    onAuditionRange={(startSec, endSec) => {
+                      if (endSec !== undefined && endSec > startSec) {
+                        handlePlayPhrase(startSec, endSec);
+                      } else {
+                        handleSeekAudio(startSec);
+                      }
+                    }}
+                    onDraftUpdated={() => void fetchDraft({ silent: true })}
+                  />
+                </div>
+
+                {/* 4 Sacred Synchronization Quality Gates & Canonical Lyrics Reconciliation */}
+                <CanonicalSyncReconciliationPanel
+                  draft={draft}
+                  draftId={draftId}
+                  hasMasterAudio={hasMasterAudio}
+                  assemblyBlockedReason={assemblyBlockedReason}
+                  audioCurrentTime={audioCurrentTime}
+                  audioDuration={audioDuration}
+                  editingLines={editingLines}
+                  onReplaceEditingLines={(nextLines) => setEditingLines(nextLines)}
+                  onDraftUpdated={() => void fetchDraft({ silent: true })}
+                  autoAligning={autoAligning}
+                  onRunForceRealign={async (opts) => {
+                    await handleAutoAlignOnly(opts);
+                  }}
+                  lowConfidenceFilterOnly={lowConfidenceFilterOnly}
+                  onToggleLowConfidenceFilter={setLowConfidenceFilterOnly}
+                />
+              </div>
+            )}
+
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setActiveStage(1)}
+                className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-white"
+              >
+                ← Back to 01 · Audio
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveStage(3)}
+                className="inline-flex items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-black shadow-lg"
+              >
+                <span>Continue to Stage 03 · Languages</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* ═══════════════════════════════════════════════════════════════════
+            STAGE 03 · MULTILINGUAL LYRICS & PREVIEW (`SC02`, `SC05`, `SC10`)
+           ═══════════════════════════════════════════════════════════════════ */}
+        {activeStage === 3 && (
+          <section data-testid="studio-stage-3-languages" className="space-y-5">
+            {isInstrumental ? (
+              <div className="rounded-2xl border border-emerald-400/35 bg-emerald-950/25 p-6 text-center space-y-2 text-xs">
+                <div className="text-sm font-bold text-emerald-300">
+                  Instrumental Composition Preset Active
+                </div>
+                <p className="text-white/70">
+                  Lyric caption tracks are bypassed for instrumental compositions. Proceed directly to Stage 04 · Video to render Clean Cinematic 16:9 and 9:16 masters.
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Prominent 1-Click Four-Language Editorial Approval & Action Bar (`BUG-05`) */}
+                <div className="rounded-2xl border border-white/15 bg-neutral-900/90 p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-base font-bold text-white">
+                        Stage 03 · Four-Language Lyrics, 7-Check Scanner &amp; Live Preview
+                      </h2>
+                      <span
+                        className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold ${
+                          editorialApproval.approved
+                            ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
+                            : 'border-amber-400/45 bg-amber-500/15 text-amber-200'
+                        }`}
+                      >
+                        {editorialApproval.approved
+                          ? '4-Language Package Approved'
+                          : 'Editorial Approval Required Before Lyric Video Render'}
+                      </span>
                     </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={audioDuration || 285.2}
-                      step={0.1}
-                      value={audioCurrentTime}
-                      onChange={(e) => handleSeekAudio(parseFloat(e.target.value))}
-                      className="w-full accent-amber-400 cursor-pointer h-1.5 bg-white/10 rounded-lg appearance-none"
-                    />
+                    <p className="text-xs text-white/55">
+                      Editing translations or transliterations updates subtitle exports only — it never invalidates your Master WAV or Clean video masters.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={generatingMulti || !hasMasterAudio}
+                      onClick={() => void handleGenerateMultilingual()}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-2 text-xs font-semibold text-white disabled:opacity-45"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                      <span>{generatingMulti ? 'Hydrating 4 Tracks…' : 'Heal / Refresh 4 Tracks'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={compilingSubtitles || !hasMasterAudio}
+                      onClick={() => void handleCompileSubtitles()}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-blue-400/35 bg-blue-500/15 hover:bg-blue-500/25 px-3 py-2 text-xs font-semibold text-blue-200 disabled:opacity-45"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>{compilingSubtitles ? 'Compiling…' : 'Compile Subtitles'}</span>
+                    </button>
+
+                    {editorialApproval.approved ? (
+                      <button
+                        type="button"
+                        disabled={approvingFourLang}
+                        onClick={() => void handleApproveFourLanguagePackage(false)}
+                        className="rounded-xl border border-red-400/35 bg-red-500/15 hover:bg-red-500/25 px-3 py-2 text-xs font-semibold text-red-200"
+                      >
+                        Revoke Approval
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid="approve-four-language-package-stage3-btn"
+                        disabled={approvingFourLang || !defectScan.passed || vocalLines.length === 0}
+                        onClick={() => void handleApproveFourLanguagePackage(true)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-4 py-2 text-xs font-extrabold text-black shadow disabled:opacity-45"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>
+                          {approvingFourLang ? 'Approving…' : 'Approve 4-Language Package'}
+                        </span>
+                      </button>
+                    )}
                   </div>
                 </div>
-              )}
 
-              {/* Speaker Filters & 4-Language Complete Lyrics Interface */}
-              <div className="space-y-3">
-                {/*Vocal Synchronization Intelligence & Progressive Caption Preview*/}
+                {/* Authoritative 16:9 / 9:16 Quad-Script Caption Preview */}
                 {hasMasterAudio && (
                   <ProgressiveCaptionPreview
                     draftId={draftId}
@@ -2204,1534 +2474,765 @@ export default function PipelineCockpitPage() {
                     isPlayingAudio={isPlayingAudio}
                     draftUpdatedAt={draft?.updatedAt}
                     onSeek={handleSeekAudio}
-                    onModeChanged={() => fetchDraft({ silent: true })}
+                    onModeChanged={() => void fetchDraft({ silent: true })}
                   />
                 )}
 
-                {/* Speaker Filter Pills (only displays speakers actually present in the current song) */}
-                {(() => {
-                  const shayarCount = editingLines.filter((l) => (l.speaker || '').includes('शायर')).length;
-                  const rabCount = editingLines.filter((l) => (l.speaker || '').includes('रब')).length;
-                  const youthCount = editingLines.filter((l) => (l.speaker || '').includes('नौजवान')).length;
-                  const hasMultipleSpeakers = [shayarCount, rabCount, youthCount].filter((c) => c > 0).length > 1;
-                  if (!hasMultipleSpeakers) return null;
-                  return (
-                    <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-white/40 font-medium mr-1">Speaker Filter:</span>
-                        <button
-                          type="button"
-                          onClick={() => setTimelineFilterSpeaker('all')}
-                          className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] transition-colors ${
-                            timelineFilterSpeaker === 'all'
-                              ? 'bg-white/20 text-white border border-white/30'
-                              : 'bg-white/5 text-white/50 hover:text-white border border-transparent'
-                          }`}
-                        >
-                          All ({editingLines.length})
-                        </button>
-                        {shayarCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setTimelineFilterSpeaker('शायर')}
-                            className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] transition-colors ${
-                              timelineFilterSpeaker === 'शायर'
-                                ? 'bg-amber-500/30 text-amber-300 border border-amber-500/50'
-                                : 'bg-white/5 text-amber-300/60 hover:text-amber-200 border border-transparent'
-                            }`}
-                          >
-                            शायर / Poet ({shayarCount})
-                          </button>
-                        )}
-                        {rabCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setTimelineFilterSpeaker('रब')}
-                            className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] transition-colors ${
-                              timelineFilterSpeaker === 'रब'
-                                ? 'bg-purple-500/30 text-purple-300 border border-purple-500/50'
-                                : 'bg-white/5 text-purple-300/60 hover:text-purple-200 border border-transparent'
-                            }`}
-                          >
-                            रब / The Divine ({rabCount})
-                          </button>
-                        )}
-                        {youthCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => setTimelineFilterSpeaker('नौजवान')}
-                            className={`px-2.5 py-1 rounded-lg font-semibold text-[11px] transition-colors ${
-                              timelineFilterSpeaker === 'नौजवान'
-                                ? 'bg-emerald-500/30 text-emerald-300 border border-emerald-500/50'
-                                : 'bg-white/5 text-emerald-300/60 hover:text-emerald-200 border border-transparent'
-                            }`}
-                          >
-                            नौजवान / Youth ({youthCount})
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })()}
+                {/* Virtualized 4-Language & Word-Timing Cue Editor (`SC10` + `BUG-02`) */}
+                <VirtualizedLyricEditor
+                  draftId={draftId}
+                  lines={editingLines}
+                  storageRevision={draft.storageRevision}
+                  masterDurationSeconds={masterDurationSec || 450}
+                  audioCurrentTime={audioCurrentTime}
+                  vocalOnsetConfig={draft.vocalOnsetConfig || draft.masterTimeline?.vocalOnsetConfig}
+                  isInstrumentalComposition={isInstrumental}
+                  onAuditionSegment={(s, e) => handlePlayPhrase(s, e)}
+                  onSeekToTime={handleSeekAudio}
+                  onDraftUpdated={(nextDraft) => {
+                    if (nextDraft) {
+                      setDraft(nextDraft);
+                      if (nextDraft.masterTimeline?.lines) {
+                        setEditingLines(nextDraft.masterTimeline.lines);
+                      }
+                    } else {
+                      void fetchDraft({ silent: true });
+                    }
+                  }}
+                />
 
-                {/* 4-Language Representation Script Tabs (Wrap cleanly — zero horizontal scrollbar) */}
-                {(() => {
-                  const urCount = editingLines.filter((l) =>
-                    Boolean(normalizeRenderedCaptionLine(l.urduNastaliq) || devanagariToUrdu(l.text))
-                  ).length;
-                  const romCount = editingLines.filter((l) =>
-                    Boolean(normalizeRenderedCaptionLine(l.romanUrdu) || toRomanUrdu(l.text))
-                  ).length;
-                  const devaCount = editingLines.filter((l) =>
-                    Boolean(normalizeRenderedCaptionLine(l.devanagariUrdu || l.text))
-                  ).length;
-                  const enCount = editingLines.filter((l) =>
-                    Boolean(normalizeRenderedCaptionLine(l.englishTranslation))
-                  ).length;
-
-                  const tabs: Array<{ key: LangTab; label: string; count: number }> = [
-                    { key: 'ur', label: 'Urdu (Nastaliq)', count: urCount },
-                    { key: 'en-rom', label: 'Roman Urdu', count: romCount },
-                    { key: 'ur-deva', label: 'Hindi (Devanagari)', count: devaCount },
-                    { key: 'en', label: 'English', count: enCount },
-                  ];
-                  const activeTabMeta = tabs.find((t) => t.key === selectedLang) || tabs[0];
-
-                  return (
-                    <div className="space-y-2.5">
-                      <div
-                        role="tablist"
-                        aria-label="Multilingual lyric tracks"
-                        className="flex flex-wrap items-center border-b border-white/10 gap-1"
+                {/* Complete Subtitle Export Bar (`BUG-07` + `SC05`: All 4 .vtt, 4 .srt, and Quad/Dual .ass Masters) */}
+                {vocalLines.length > 0 && (
+                  <div
+                    data-testid="complete-subtitle-exports-bar"
+                    className="rounded-xl border border-white/10 bg-black/45 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  >
+                    <span className="font-semibold text-white/75">
+                      Download Synchronized Subtitles (.VTT · .SRT · .ASS):
+                    </span>
+                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+                      {(['ur', 'en-rom', 'ur-deva', 'en'] as const).map((lang) => (
+                        <React.Fragment key={lang}>
+                          <a
+                            href={`/api/admin/pipeline/drafts/${draftId}/media?asset=subtitle&lang=${lang}&ext=vtt`}
+                            download={`${draft.slug}-${lang}.vtt`}
+                            className="rounded border border-white/15 bg-white/5 hover:bg-white/15 px-2 py-1 text-white"
+                          >
+                            {lang}.vtt
+                          </a>
+                          <a
+                            href={`/api/admin/pipeline/drafts/${draftId}/media?asset=subtitle&lang=${lang}&ext=srt`}
+                            download={`${draft.slug}-${lang}.srt`}
+                            className="rounded border border-white/15 bg-white/5 hover:bg-white/15 px-2 py-1 text-white/80"
+                          >
+                            {lang}.srt
+                          </a>
+                        </React.Fragment>
+                      ))}
+                      <a
+                        href={`/api/admin/pipeline/drafts/${draftId}/media?asset=subtitle&lang=master_quad_roman_english_urdu_hindi&ext=ass`}
+                        download={`${draft.slug}-quad-16x9.ass`}
+                        className="rounded border border-amber-400/40 bg-amber-500/15 hover:bg-amber-500/25 px-2.5 py-1 font-bold text-amber-200"
                       >
-                        {tabs.map((tab) => {
-                          const isSelected = selectedLang === tab.key;
-                          return (
-                            <button
-                              key={tab.key}
-                              type="button"
-                              role="tab"
-                              aria-selected={isSelected}
-                              onClick={() => setSelectedLang(tab.key)}
-                              className={`px-3.5 py-2 text-xs font-semibold transition-colors border-b-2 inline-flex items-center gap-1.5 ${
-                                isSelected
-                                  ? 'border-amber-400 text-amber-300 bg-amber-500/[0.06]'
-                                  : 'border-transparent text-white/60 hover:text-white hover:bg-white/[0.03]'
-                              }`}
-                            >
-                              <span>{tab.label}</span>
-                              <span
-                                className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-                                  tab.count === editingLines.length && editingLines.length > 0
-                                    ? 'bg-emerald-500/15 text-emerald-300'
-                                    : 'bg-amber-500/20 text-amber-200'
-                                }`}
-                              >
-                                {tab.count}
-                              </span>
-                            </button>
-                          );
-                        })}
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            timelineDirtyRef.current = false;
-                            setTimelineDirty(false);
-                            await fetchDraft({ silent: true });
-                          }}
-                          className="ml-auto my-1 px-2.5 py-1 rounded bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 text-[10px] font-semibold"
-                          title="Reload fresh 4-language cues without resetting tab selection or scroll position"
-                        >
-                          ↻ Refresh Cues
-                        </button>
-                      </div>
-
-                      {/* Selected Track Active Status & Missing-Track Diagnostic Banner */}
-                      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white/[0.03] border border-white/10 text-xs">
-                        <div className="flex items-center gap-2">
-                          <span className="text-white/50">Selected track:</span>
-                          <strong className="text-amber-300">{activeTabMeta.label}</strong>
-                          <span className="text-white/40 font-mono text-[11px]">
-                            ({activeTabMeta.count} / {editingLines.length} synchronized lines)
-                          </span>
-                        </div>
-                        {editingLines.length > 0 && activeTabMeta.count < editingLines.length && (
-                          <button
-                            type="button"
-                            disabled={generatingMulti}
-                            onClick={handleGenerateMultilingual}
-                            className="px-2.5 py-1 rounded bg-amber-500 text-black font-semibold text-[11px] hover:bg-amber-400 disabled:opacity-50"
-                          >
-                            {generatingMulti ? 'Hydrating Track…' : `Populate Missing ${activeTabMeta.label} Lines`}
-                          </button>
-                        )}
-                      </div>
+                        quad_16x9.ass
+                      </a>
+                      <a
+                        href={`/api/admin/pipeline/drafts/${draftId}/media?asset=subtitle&lang=master_quad_portrait&ext=ass`}
+                        download={`${draft.slug}-quad-9x16.ass`}
+                        className="rounded border border-amber-400/40 bg-amber-500/15 hover:bg-amber-500/25 px-2.5 py-1 font-bold text-amber-200"
+                      >
+                        quad_9x16.ass
+                      </a>
                     </div>
-                  );
-                })()}
+                  </div>
+                )}
+              </>
+            )}
+
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setActiveStage(2)}
+                className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-white"
+              >
+                ← Back to 02 · Vocal Sync
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveStage(4)}
+                className="inline-flex items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-black shadow-lg"
+              >
+                <span>Continue to Stage 04 · Video</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* ═══════════════════════════════════════════════════════════════════
+            STAGE 04 · VIDEO PRODUCTION (`SC02`, `SC06`, `BUG-05`, `BUG-07`)
+           ═══════════════════════════════════════════════════════════════════ */}
+        {activeStage === 4 && (
+          <section data-testid="studio-stage-4-video" className="space-y-5">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-5 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+                <div className="flex items-center gap-2">
+                  <Video className="w-5 h-5 text-amber-400" />
+                  <div>
+                    <h2 className="text-base font-bold text-white">
+                      Stage 04 · Four-Format 1080p Video Production Studio
+                    </h2>
+                    <p className="text-xs text-white/55">
+                      Render 16:9 Landscape and 9:16 Portrait × Lyric Master and Clean Cinematic independently or in one smart batch.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowTypographyControls((v) => !v)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-white"
+                  >
+                    <Sliders className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Caption Typography &amp; Position</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedVideoAssets((v) => !v)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-white"
+                  >
+                    <ImageIcon className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>{showAdvancedVideoAssets ? 'Hide Part A/B/C Visuals' : 'Configure Part A / B / C Visuals'}</span>
+                  </button>
+                </div>
               </div>
 
-              {/* Complete Synchronized Lyric Track Content Panel */}
-              {(() => {
-                const filteredLines = editingLines
-                  .map((line: any, idx: number) => ({ line, idx }))
-                  .filter(({ line }) =>
-                    timelineFilterSpeaker === 'all' ||
-                    (line.speaker || '').toLowerCase().includes(timelineFilterSpeaker.toLowerCase())
-                  );
-
-                if (editingLines.length === 0) {
-                  return (
-                    <div className="p-8 text-center space-y-3 text-xs text-white/60 rounded-xl border border-amber-500/25 bg-amber-500/[0.04]">
-                      <div className="font-semibold text-amber-300">Track lyric dataset is not loaded yet</div>
-                      <p>
-                        {draft.masterAudio
-                          ? 'Master audio is ready. Click "Run Multilingual Engine" to load all 4 synchronized lyric tracks.'
-                          : 'Render the Master WAV first, then click "Run Multilingual Engine" to populate all 4 language tracks.'}
+              {/* Actionable Inline Dependency Gate Banner (`BUG-05` + `SC02`) */}
+              {!isInstrumental && (!stage2Ready || !editorialApproval.approved) && (
+                <div
+                  data-testid="video-inline-dependency-banner"
+                  className="rounded-xl border border-amber-400/45 bg-amber-950/35 p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="font-bold text-amber-200">
+                        {!stage2Ready
+                          ? 'Vocal Synchronization Needed Before Lyric Master Rendering'
+                          : '4-Language Editorial Sign-Off Required Before Burned Lyric Video Rendering'}
+                      </div>
+                      <p className="text-white/75 mt-0.5">
+                        {!stage2Ready
+                          ? 'Clean Cinematic masters can render anytime, while burned-in Lyric Masters require verified word synchronization.'
+                          : defectScan.passed
+                          ? 'All 4 language tracks passed the 7-Check Scanner! Approve the 4-language package with 1 click right here to unlock Lyric Master rendering.'
+                          : `${defectScan.blockingCount} caption defect(s) require review in Stage 03 before approving the 4-language package.`}
                       </p>
                     </div>
-                  );
-                }
-
-                if (filteredLines.length === 0) {
-                  return (
-                    <div className="p-6 text-center space-y-2.5 text-xs text-white/70 rounded-xl border border-amber-500/30 bg-amber-500/[0.05]">
-                      <div>No lyric lines match speaker filter <strong>{timelineFilterSpeaker}</strong>.</div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {!stage2Ready ? (
                       <button
                         type="button"
-                        onClick={() => setTimelineFilterSpeaker('all')}
-                        className="px-3 py-1.5 rounded-lg bg-amber-500 text-black font-semibold text-xs hover:bg-amber-400"
+                        onClick={() => setActiveStage(2)}
+                        className="rounded-xl bg-amber-500 hover:bg-amber-400 px-3.5 py-2 font-bold text-black"
                       >
-                        Show All {editingLines.length} Lines
+                        Go to 02 · Vocal Sync →
                       </button>
-                    </div>
-                  );
-                }
-
-                return (
-                  <div role="tabpanel" className="space-y-3 max-h-[560px] overflow-y-auto pr-1">
-                    {filteredLines.map(({ line, idx }) => {
-                    const isActiveSinging =
-                      audioCurrentTime >= line.startSeconds && audioCurrentTime <= line.endSeconds;
-                    const isAuditioning = auditioningIndex === idx;
-
-                    // Speaker Badge Coloring
-                    let speakerBadgeClass = 'bg-sky-500/20 text-sky-300 border-sky-500/30';
-                    let speakerLabel = line.speaker || 'शायर';
-                    if (speakerLabel.includes('शायर')) {
-                      speakerBadgeClass = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
-                    } else if (speakerLabel.includes('रब')) {
-                      speakerBadgeClass = 'bg-purple-500/20 text-purple-300 border-purple-500/40';
-                    } else if (speakerLabel.includes('नौजवान')) {
-                      speakerBadgeClass = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
-                    }
-
-                    // Display text based on selected language tab (normalized under global trailing-punctuation rule)
-                    let displayText = normalizeRenderedCaptionLine(line.text);
-                    let fontClass = '';
-                    let isRtl = false;
-
-                    if (selectedLang === 'ur') {
-                      const ur = normalizeRenderedCaptionLine(line.urduNastaliq);
-                      displayText = (ur && /[\u0600-\u06FF]/.test(ur))
-                        ? ur
-                        : normalizeRenderedCaptionLine(devanagariToUrdu(line.text));
-                      fontClass = 'font-nastaliq text-xl leading-[2.4] text-amber-100';
-                      isRtl = true;
-                    } else if (selectedLang === 'en') {
-                      const en = normalizeRenderedCaptionLine(line.englishTranslation);
-                      displayText = en || (generatingMulti ? '(Generating English translation...)' : '(English translation missing — click "Run Multilingual Engine")');
-                      fontClass = 'italic text-sm text-emerald-300 leading-relaxed';
-                    } else if (selectedLang === 'en-rom') {
-                      const roman = normalizeRenderedCaptionLine(line.romanUrdu);
-                      displayText = (roman && !/[\u0600-\u06FF\u0900-\u097F]/.test(roman))
-                        ? roman
-                        : normalizeRenderedCaptionLine(toRomanUrdu(line.text)) || '(Roman Urdu unavailable)';
-                      fontClass = 'text-sm text-amber-200';
-                    } else if (selectedLang === 'ur-deva') {
-                      const deva = normalizeRenderedCaptionLine(line.devanagariUrdu);
-                      displayText = (deva && /[\u0900-\u097F]/.test(deva))
-                        ? deva
-                        : (normalizeRenderedCaptionLine(line.text) || '(Devanagari unavailable)');
-                      fontClass = 'text-sm text-blue-200';
-                    }
-
-                    const isExpanded = expandedLineIndex === idx;
-
-                    return (
-                      <Fragment key={idx}>
-                        <div
-                          className={`p-3.5 rounded-xl border transition-all duration-200 space-y-3 ${
-                            isActiveSinging
-                              ? 'border-amber-400 bg-amber-500/[0.08] shadow-lg shadow-amber-500/10'
-                              : 'border-white/10 bg-white/5 hover:border-white/20'
-                          }`}
-                        >
-                        {/* Header Row: Index, Speaker Badge, Section, Audition Button, Editable Timestamps */}
-                        <div className="flex flex-wrap items-center justify-between gap-2.5 text-xs">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-[11px] font-mono font-bold text-white/50">
-                              #{line.vocalIndex || idx + 1}
-                            </span>
-                            <span className={`px-2 py-0.5 rounded-md font-semibold text-[10px] border uppercase ${speakerBadgeClass}`}>
-                              {speakerLabel}
-                            </span>
-                            {line.section && (
-                              <span className="px-2 py-0.5 rounded bg-white/5 text-white/40 text-[10px] truncate max-w-[200px]">
-                                {line.section}
-                              </span>
-                            )}
-                            {line.isProductionDirection && (
-                              <span className="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/40 text-[10px] font-semibold">
-                                Instrumental / Non-Vocal
-                              </span>
-                            )}
-                            <button
-                              onClick={() => handlePlayPhrase(line.startSeconds, line.endSeconds, idx)}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
-                                isAuditioning
-                                  ? 'bg-amber-400 text-black shadow'
-                                  : 'bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 border border-emerald-500/40'
-                              }`}
-                              title="Audition phrase in master audio"
-                            >
-                              <Play className="w-3 h-3 fill-current" />
-                              {isAuditioning ? 'Playing...' : 'Audition'}
-                            </button>
-                          </div>
-
-                          {/* Timestamp Adjustment Controls */}
-                          <div className="flex items-center gap-1.5 font-mono text-[11px]">
-                            {/* Start Time Nudge */}
-                            <div className="flex items-center bg-black/40 rounded-lg p-0.5 border border-white/10">
-                              <button
-                                onClick={() => handleNudgeTime(idx, 'startSeconds', -0.2)}
-                                className="px-1 text-[10px] text-white/50 hover:text-amber-300"
-                                title="Nudge start earlier by 0.2s"
-                              >
-                                -0.2
-                              </button>
-                              <input
-                                type="number"
-                                step="0.05"
-                                value={line.startSeconds}
-                                onChange={(e) =>
-                                  handleUpdateLineField(idx, 'startSeconds', parseFloat(e.target.value) || 0)
-                                }
-                                className="w-14 bg-transparent text-center text-amber-300 text-xs font-mono focus:outline-none"
-                              />
-                              <button
-                                onClick={() => handleNudgeTime(idx, 'startSeconds', 0.2)}
-                                className="px-1 text-[10px] text-white/50 hover:text-amber-300"
-                                title="Nudge start later by 0.2s"
-                              >
-                                +0.2
-                              </button>
-                            </div>
-
-                            <span className="text-white/40">&rarr;</span>
-
-                            {/* End Time Nudge */}
-                            <div className="flex items-center bg-black/40 rounded-lg p-0.5 border border-white/10">
-                              <button
-                                onClick={() => handleNudgeTime(idx, 'endSeconds', -0.2)}
-                                className="px-1 text-[10px] text-white/50 hover:text-amber-300"
-                                title="Nudge end earlier by 0.2s"
-                              >
-                                -0.2
-                              </button>
-                              <input
-                                type="number"
-                                step="0.05"
-                                value={line.endSeconds}
-                                onChange={(e) =>
-                                  handleUpdateLineField(idx, 'endSeconds', parseFloat(e.target.value) || 0)
-                                }
-                                className="w-14 bg-transparent text-center text-amber-300 text-xs font-mono focus:outline-none"
-                              />
-                              <button
-                                onClick={() => handleNudgeTime(idx, 'endSeconds', 0.2)}
-                                className="px-1 text-[10px] text-white/50 hover:text-amber-300"
-                                title="Nudge end later by 0.2s"
-                              >
-                                +0.2
-                              </button>
-                            </div>
-
-                            {/* Duration & Confidence */}
-                            <span className="px-1.5 py-0.5 rounded bg-white/5 text-white/60 text-[10px]">
-                              {(line.endSeconds - line.startSeconds).toFixed(2)}s
-                            </span>
-                            <span className="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 text-[10px] border border-emerald-500/20">
-                              {Array.isArray(line.words) && line.words.length > 0 ? `${Math.round((line.confidence || 0) * 100)}%` : 'Timing unverified'}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Content Row: Selected Language Text Display */}
-                        <div
-                          dir={isRtl ? 'rtl' : 'ltr'}
-                          className={`font-medium ${fontClass}`}
-                        >
-                          {displayText}
-                        </div>
-
-                        {/* Expandable 4-Language Inline Editor Drawer */}
-                        <div>
-                          <button
-                            onClick={() => setExpandedLineIndex(isExpanded ? null : idx)}
-                            className="text-[11px] text-white/40 hover:text-amber-300 flex items-center gap-1 transition-colors"
-                          >
-                            {isExpanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-                            {isExpanded ? 'Hide Language Editor' : 'Edit 4 Scripts Inline'}
-                          </button>
-
-                          {isExpanded && (
-                            <div className="mt-3 p-3 rounded-lg bg-black/60 border border-white/10 space-y-2.5 text-xs">
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                <div>
-                                  <label className="text-[10px] font-semibold text-amber-400 block mb-1">
-                                    1. Urdu (Nastaliq)
-                                  </label>
-                                  <input
-                                    dir="rtl"
-                                    type="text"
-                                    value={line.urduNastaliq || ''}
-                                    onChange={(e) => handleUpdateLineField(idx, 'urduNastaliq', e.target.value)}
-                                    className="w-full px-2.5 py-1.5 rounded bg-white/5 border border-white/10 text-white font-serif text-sm focus:outline-none focus:border-amber-400"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="text-[10px] font-semibold text-amber-300 block mb-1">
-                                    2. Roman Urdu
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={line.romanUrdu || ''}
-                                    onChange={(e) => handleUpdateLineField(idx, 'romanUrdu', e.target.value)}
-                                    className="w-full px-2.5 py-1.5 rounded bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-amber-300"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="text-[10px] font-semibold text-blue-300 block mb-1">
-                                    3. Hindi (Devanagari)
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={line.devanagariUrdu || ''}
-                                    onChange={(e) => handleUpdateLineField(idx, 'devanagariUrdu', e.target.value)}
-                                    className="w-full px-2.5 py-1.5 rounded bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-blue-300"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="text-[10px] font-semibold text-emerald-400 block mb-1">
-                                    4. English
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={line.englishTranslation || ''}
-                                    onChange={(e) => handleUpdateLineField(idx, 'englishTranslation', e.target.value)}
-                                    className="w-full px-2.5 py-1.5 rounded bg-white/5 border border-white/10 text-white text-xs focus:outline-none focus:border-emerald-400"
-                                  />
-                                </div>
-                              </div>
-                              <div className="flex items-center justify-between pt-1 border-t border-white/10">
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateLineField(idx, 'isProductionDirection', !line.isProductionDirection)}
-                                  className={`px-2.5 py-1 rounded text-[11px] font-medium border transition-colors ${
-                                    line.isProductionDirection
-                                      ? 'bg-purple-500/20 text-purple-300 border-purple-500/40'
-                                      : 'bg-white/5 text-white/50 border-white/10 hover:text-white'
-                                  }`}
-                                >
-                                  {line.isProductionDirection ? '✓ Marked as Instrumental (Omit from Subtitles)' : 'Mark as Instrumental (Omit from Subtitles)'}
-                                </button>
-                                <span className="text-[10px] text-white/40">
-                                  {line.isProductionDirection ? 'Line is preserved in poem text, but omitted from video subtitle burn.' : 'Line burns in video subtitle.'}
-                                </span>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </Fragment>
-                    );
-                  })}
-                  </div>
-                );
-              })()}
-
-              {/* Subtitle Bundle Download Bar */}
-              {hasSubtitles && (
-                <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <span className="text-white/60 font-medium">Exported Subtitle Formats:</span>
-                  <div className="flex items-center gap-2">
-                    <a
-                      href={`/api/admin/pipeline/drafts/${draftId}/media?asset=subtitle&lang=ur&ext=vtt`}
-                      download={`${draft.slug}-ur.vtt`}
-                      className="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-white font-mono text-[11px]"
-                    >
-                      ur.vtt
-                    </a>
-                    <a
-                      href={`/api/admin/pipeline/drafts/${draftId}/media?asset=subtitle&lang=en&ext=vtt`}
-                      download={`${draft.slug}-en.vtt`}
-                      className="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-white font-mono text-[11px]"
-                    >
-                      en.vtt
-                    </a>
-                    <a
-                      href={`/api/admin/pipeline/drafts/${draftId}/media?asset=subtitle&lang=master_dual_urdu_english&ext=ass`}
-                      download={`${draft.slug}-dual.ass`}
-                      className="px-2.5 py-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono text-[11px] font-semibold"
-                    >
-                      master_dual.ass (Karaoke)
-                    </a>
+                    ) : defectScan.passed ? (
+                      <button
+                        type="button"
+                        data-testid="approve-four-language-package-stage4-btn"
+                        disabled={approvingFourLang}
+                        onClick={() => void handleApproveFourLanguagePackage(true)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-3.5 py-2 font-extrabold text-black"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>{approvingFourLang ? 'Approving…' : 'Approve 4-Language Package Now'}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setActiveStage(3)}
+                        className="rounded-xl bg-amber-500 hover:bg-amber-400 px-3.5 py-2 font-bold text-black"
+                      >
+                        Review in 03 · Languages →
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
-            </div>
-          </div>
 
-          {/* Right Column: 5 Cols (Video Studio, Human Approval, Publishing) */}
-          <div className="lg:col-span-5 space-y-6">
-            {/* 3. Dual-Master Video Studio */}
-            <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6 space-y-5">
-              <div className="flex items-center justify-between border-b border-white/10 pb-4">
-                <div className="flex items-center gap-2">
-                  <Video className="w-5 h-5 text-amber-400" />
-                  <h3 className="text-base font-bold text-white">Video Studio</h3>
-                </div>
-                <span className="text-[11px] font-mono text-white/50 bg-white/5 px-2 py-0.5 rounded">
-                  1080p Full HD
-                </span>
-              </div>
-
-              {/* Format Radio Selection */}
-              <div className="space-y-2">
-                <label className="text-xs uppercase tracking-wider font-semibold text-white/70 block">
-                  Select Video Master Format:
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleSelectVideoFormat('lyric_master')}
-                    className={`p-3 rounded-xl border text-left transition-all ${
-                      videoFormat === 'lyric_master'
-                        ? 'border-amber-400 bg-amber-500/10 text-white'
-                        : 'border-white/10 bg-white/5 text-white/60 hover:text-white'
-                    }`}
-                  >
-                    <div className="font-semibold text-xs text-white">1. Lyric Master</div>
-                    <div className="text-[11px] text-white/50 mt-0.5">Burned Roman Urdu + English + Urdu + Hindi</div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleSelectVideoFormat('clean_cinematic')}
-                    className={`p-3 rounded-xl border text-left transition-all ${
-                      videoFormat === 'clean_cinematic'
-                        ? 'border-amber-400 bg-amber-500/10 text-white'
-                        : 'border-white/10 bg-white/5 text-white/60 hover:text-white'
-                    }`}
-                  >
-                    <div className="font-semibold text-xs text-white">2. Clean Cinematic</div>
-                    <div className="text-[11px] text-white/50 mt-0.5">Unburned canvas (Toggleable CC)</div>
-                  </button>
-                </div>
-              </div>
-
-              {/* Aspect Ratio / Canvas Layout Selection */}
-              <div className="space-y-2">
-                <label className="text-xs uppercase tracking-wider font-semibold text-white/70 block">
-                  Canvas Aspect Ratio & Layout:
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleSelectVideoOrientation('landscape')}
-                    className={`p-2.5 rounded-xl border text-center transition-all ${
-                      videoOrientation === 'landscape'
-                        ? 'border-amber-400 bg-amber-500/10 text-white'
-                        : 'border-white/10 bg-white/5 text-white/60 hover:text-white'
-                    }`}
-                  >
-                    <div className="font-semibold text-xs text-white">16:9 Landscape</div>
-                    <div className="text-[10px] text-white/50 mt-0.5">1920x1080 (YouTube Master)</div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleSelectVideoOrientation('portrait')}
-                    className={`p-2.5 rounded-xl border text-center transition-all ${
-                      videoOrientation === 'portrait'
-                        ? 'border-amber-400 bg-amber-500/10 text-white'
-                        : 'border-white/10 bg-white/5 text-white/60 hover:text-white'
-                    }`}
-                  >
-                    <div className="font-semibold text-xs text-white">9:16 Portrait</div>
-                    <div className="text-[10px] text-white/50 mt-0.5">1080x1920 (Shorts / Reels)</div>
-                  </button>
-                </div>
-              </div>
-
-              {/* Four-Format Master Production Matrix */}
-              {(() => {
-                const matrix = [
-                  { key: 'lyric_master_landscape', legacy: 'lyric_master', fmt: 'lyric_master' as const, ori: 'landscape' as const, name: 'Landscape Lyric', res: '1920 × 1080', ratio: '16:9', cc: 'Burned CC' },
-                  { key: 'clean_cinematic_landscape', legacy: 'clean_cinematic', fmt: 'clean_cinematic' as const, ori: 'landscape' as const, name: 'Landscape Clean', res: '1920 × 1080', ratio: '16:9', cc: 'No CC' },
-                  { key: 'lyric_master_portrait', legacy: null, fmt: 'lyric_master' as const, ori: 'portrait' as const, name: 'Portrait Lyric', res: '1080 × 1920', ratio: '9:16', cc: 'Mobile CC' },
-                  { key: 'clean_cinematic_portrait', legacy: null, fmt: 'clean_cinematic' as const, ori: 'portrait' as const, name: 'Portrait Clean', res: '1080 × 1920', ratio: '9:16', cc: 'No CC' },
-                ];
-                return (
-                  <div className="p-3.5 rounded-xl border border-white/10 bg-black/40 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-white/80 uppercase tracking-wider text-[10px] flex items-center gap-1.5">
-                        <Layers className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                        Four-Format Production Matrix (Independent Settings)
-                      </span>
-                      <span className="font-mono text-amber-300 text-[10px] bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20 whitespace-nowrap">
-                        Active: {videoOrientation === 'portrait' ? '9:16 Portrait' : '16:9 Landscape'} • {videoFormat === 'lyric_master' ? 'Lyric Master' : 'Clean Cinematic'}
-                      </span>
-                    </div>
-                    <div
-                      role="radiogroup"
-                      aria-label="Video master format"
-                      className="grid gap-2"
-                      style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr))' }}
+              {/* Configurable Subtitle Typography & Vertical Position Controls (`SC06`) */}
+              {showTypographyControls && (
+                <div
+                  data-testid="subtitle-typography-controls"
+                  className="rounded-xl border border-amber-400/30 bg-black/55 p-4 space-y-3 text-xs"
+                >
+                  <div className="font-bold text-amber-300">
+                    Subtitle Typography Scale &amp; Safe Vertical Position Override
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                    <label className="space-y-1">
+                      <span className="text-white/70">Font Size Scale (0.75× – 1.35×):</span>
+                      <input
+                        type="number"
+                        step={0.05}
+                        min={0.75}
+                        max={1.35}
+                        value={captionFontScale}
+                        onChange={(e) => setCaptionFontScale(parseFloat(e.target.value) || 1.0)}
+                        className="w-full rounded-lg border border-white/15 bg-black px-3 py-1.5 font-mono text-white"
+                      />
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-white/70">Vertical Offset px (-180 to +180):</span>
+                      <input
+                        type="number"
+                        step={5}
+                        min={-180}
+                        max={180}
+                        value={captionVerticalOffsetPx}
+                        onChange={(e) => setCaptionVerticalOffsetPx(parseInt(e.target.value, 10) || 0)}
+                        className="w-full rounded-lg border border-white/15 bg-black px-3 py-1.5 font-mono text-white"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      disabled={savingTypography || !hasMasterAudio}
+                      onClick={() => void handleSaveTypographyOverrides()}
+                      className="rounded-xl bg-amber-500 hover:bg-amber-400 px-4 py-2 font-bold text-black disabled:opacity-45"
                     >
-                      {matrix.map((m) => {
-                        const selected = videoFormat === m.fmt && videoOrientation === m.ori;
-                        const readiness = evaluateMasterFormatReadiness(draft, m.key as MasterFormatKey);
-                        const isRendering = renderingVideo && selected;
-                        const status = isRendering ? 'RENDERING' : readiness.status;
-                        const statusClass =
-                          status === 'READY'
-                            ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30'
-                            : status === 'RENDERING' || status === 'CAPTION UPDATE' || status === 'STALE REVISION' || status === 'SYNC INCOMPLETE' || status === 'UNVERIFIED'
-                              ? 'text-amber-300 bg-amber-500/10 border-amber-500/30'
-                              : 'text-white/50 bg-white/5 border-white/10';
-                        return (
-                          <button
-                            key={m.key}
-                            type="button"
-                            role="radio"
-                            aria-checked={selected}
-                            onClick={() => { handleSelectVideoFormat(m.fmt); handleSelectVideoOrientation(m.ori); }}
-                            className={`min-w-0 min-h-[8.5rem] flex flex-col justify-between gap-2 p-3 rounded-lg border text-left transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 ${
-                              selected
-                                ? 'border-amber-400 bg-amber-500/15 shadow-md shadow-amber-500/10'
-                                : 'border-white/10 bg-white/5 hover:border-white/25'
+                      {savingTypography ? 'Applying…' : 'Apply & Recompile Subtitles'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Unified Four-Format Production Matrix with Independent Per-Format Render/Retry (`SC06`) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {[
+                  {
+                    key: 'lyric_master_landscape' as MasterFormatKey,
+                    fmt: 'lyric_master' as const,
+                    ori: 'landscape' as const,
+                    name: 'Landscape Lyric',
+                    res: '1920 × 1080 (16:9)',
+                    cc: 'Burned 4-Script CC',
+                  },
+                  {
+                    key: 'clean_cinematic_landscape' as MasterFormatKey,
+                    fmt: 'clean_cinematic' as const,
+                    ori: 'landscape' as const,
+                    name: 'Landscape Clean',
+                    res: '1920 × 1080 (16:9)',
+                    cc: 'Clean Canvas (No Burn)',
+                  },
+                  {
+                    key: 'lyric_master_portrait' as MasterFormatKey,
+                    fmt: 'lyric_master' as const,
+                    ori: 'portrait' as const,
+                    name: 'Portrait Lyric',
+                    res: '1080 × 1920 (9:16)',
+                    cc: 'Mobile 4-Script CC',
+                  },
+                  {
+                    key: 'clean_cinematic_portrait' as MasterFormatKey,
+                    fmt: 'clean_cinematic' as const,
+                    ori: 'portrait' as const,
+                    name: 'Portrait Clean',
+                    res: '1080 × 1920 (9:16)',
+                    cc: 'Clean Canvas (No Burn)',
+                  },
+                ].map((m) => {
+                  const selected = videoFormat === m.fmt && videoOrientation === m.ori;
+                  const readiness = evaluateMasterFormatReadiness(draft, m.key);
+                  const isThisRendering = renderingSingleKey === m.key;
+                  const status = isThisRendering ? 'RENDERING' : readiness.status;
+                  const lyricBlocked =
+                    m.fmt === 'lyric_master' && (!stage2Ready || !editorialApproval.approved);
+
+                  return (
+                    <div
+                      key={m.key}
+                      data-testid={`video-format-card-${m.key}`}
+                      className={`rounded-xl border p-3.5 flex flex-col justify-between gap-3 transition-all ${
+                        selected
+                          ? 'border-amber-400 bg-amber-500/10'
+                          : 'border-white/10 bg-black/40'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => void handleSelectVideoCombo(m.fmt, m.ori)}
+                        className="text-left space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-bold text-white">{m.name}</span>
+                          <span
+                            className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${
+                              status === 'READY'
+                                ? 'border-emerald-400/35 bg-emerald-500/15 text-emerald-300'
+                                : 'border-amber-400/35 bg-amber-500/15 text-amber-200'
                             }`}
                           >
-                            <div className="min-w-0 space-y-0.5">
-                              <div className="text-xs font-semibold text-white break-words">{m.name}</div>
-                              <div className="text-sm font-mono text-white whitespace-nowrap">{m.res}</div>
-                              <div className="text-[11px] text-white/60">{m.ratio}</div>
-                              <div className="text-[11px] text-white/60">{m.cc}</div>
-                            </div>
-                            <div className={`self-start text-[10px] font-mono font-semibold px-2 py-0.5 rounded border whitespace-nowrap ${statusClass}`}>
-                              {status}
-                            </div>
-                          </button>
-                        );
-                      })}
+                            {status}
+                          </span>
+                        </div>
+                        <div className="text-xs font-mono text-white/85">{m.res}</div>
+                        <div className="text-[11px] text-white/55">{m.cc}</div>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={
+                          renderingVideo ||
+                          productionRunning ||
+                          !hasMasterAudio ||
+                          lyricBlocked
+                        }
+                        onClick={() => void handleRenderSpecificVideoFormat(m.fmt, m.ori)}
+                        className="w-full rounded-lg border border-white/20 bg-white/10 hover:bg-amber-500 hover:text-black px-2.5 py-1.5 text-[11px] font-bold text-white disabled:opacity-40 transition-colors"
+                      >
+                        {isThisRendering
+                          ? 'Rendering…'
+                          : status === 'READY'
+                          ? 'Re-render This Format'
+                          : 'Render This Format'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Dynamic Three-Part Duration Planner (`BUG-07` fixed — zero hardcoded `(4:45.2)`!) */}
+              {(() => {
+                const aSec = Number(partADuration || 0);
+                const bSec = Number(draft?.masterAudio?.durationSeconds || 0);
+                const cSec = partCEnabled ? Number(draft?.video?.partC?.durationSeconds || 608) : 0;
+                const total = Math.max(0.1, aSec + bSec + cSec);
+                return (
+                  <div
+                    data-testid="three-part-duration-planner"
+                    className="p-3.5 rounded-xl border border-white/15 bg-black/45 space-y-2.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-white/80 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-amber-400" />
+                        Dynamic Video Runtime Planner
+                      </span>
+                      <span className="font-mono text-amber-300 font-bold">
+                        {formatVocalOnsetClock(total)} ({total.toFixed(2)}s total)
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-[11px] font-mono text-center">
+                      <div className="p-2 rounded bg-amber-500/10 border border-amber-500/20 text-amber-300">
+                        <span className="block font-semibold">Part A · Opener</span>
+                        <span>{aSec.toFixed(1)}s ({formatVocalOnsetClock(aSec)})</span>
+                      </div>
+                      <div className="p-2 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-300">
+                        <span className="block font-semibold">Part B · Master Song</span>
+                        <span>
+                          {bSec.toFixed(2)}s ({formatVocalOnsetClock(bSec)})
+                        </span>
+                      </div>
+                      <div className="p-2 rounded bg-blue-500/10 border border-blue-500/20 text-blue-300">
+                        <span className="block font-semibold">Part C · Outro</span>
+                        <span>
+                          {partCEnabled ? `${cSec.toFixed(1)}s (${formatVocalOnsetClock(cSec)})` : 'Excluded (0.0s)'}
+                        </span>
+                      </div>
                     </div>
                   </div>
                 );
               })()}
 
-              {/* Three-Part Video Composition: Part A + Part B + Part C */}
-              <div className="rounded-xl border border-white/10 bg-white/5 p-4 space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-amber-400"></span>
-                    Three-Part Video Composition
-                  </div>
-                  <span className="text-[11px] font-mono text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
-                    Part A (Thumbnail) + Part B (Suno Song) + Part C (Promo)
+              {/* Primary Batch Production CTA + Stop Button */}
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => void handleProduceAllMasters()}
+                  disabled={
+                    renderingVideo ||
+                    productionRunning ||
+                    autoAligning ||
+                    uploadingVariant ||
+                    !hasMasterAudio ||
+                    (!isInstrumental && !editorialApproval.approved)
+                  }
+                  className="flex-1 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-extrabold text-xs shadow-lg transition-colors disabled:opacity-45 flex items-center justify-center gap-2"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>
+                    {productionRunning
+                      ? `Producing 4 Video Masters (${productionStage})…`
+                      : 'Produce All 4 Video Masters (Smart Skip Healthy Formats)'}
                   </span>
-                </div>
+                </button>
+                {productionRunning && (
+                  <button
+                    type="button"
+                    onClick={() => void handleStopProduction()}
+                    className="rounded-xl border border-red-400/50 bg-red-500/20 hover:bg-red-500/30 px-4 py-3 text-xs font-bold text-red-200"
+                  >
+                    Stop Render
+                  </button>
+                )}
+              </div>
 
-                {/* ─── PART A: OPENER / INTRODUCTION (VIDEO OR IMAGE) ───────────────── */}
-                <div className="p-3.5 rounded-xl border border-amber-500/20 bg-amber-500/5 space-y-3 text-xs">
-                  <div className="flex items-center justify-between font-semibold text-amber-300">
-                    <div className="flex items-center gap-1.5">
-                      {draft?.video?.partA?.mediaType === 'video' ? (
-                        <VideoIcon className="w-4 h-4 text-amber-400" />
-                      ) : (
-                        <ImageIcon className="w-4 h-4 text-amber-400" />
-                      )}
-                      <span>PART A: {draft?.video?.partA?.mediaType === 'video' ? 'Video Opener' : 'Thumbnail Intro'} (Opening Screen)</span>
-                    </div>
-                    <span className="text-[10px] font-mono bg-amber-500/20 px-2 py-0.5 rounded border border-amber-400/30 text-amber-200">
-                      {draft?.video?.partA?.mediaType === 'video' ? '🎬 Video' : '🖼️ Image'} • {partADuration.toFixed(1)}s • {draft?.video?.partA?.audioPolicy === 'suno_starts_at_part_a' ? 'Song + Captions' : draft?.video?.partA?.audioPolicy === 'preserve_part_a_audio' ? 'Video Audio' : 'Silent'}
-                    </span>
-                  </div>
-
-                  <div className="text-[11px] text-white/70">
-                    {draft?.video?.partA?.audioPolicy === 'suno_starts_at_part_a'
-                      ? <>The Suno song and lyric captions begin immediately on Part A; Part B continues seamlessly at t = {partADuration.toFixed(1)}s without restarting.</>
-                      : draft?.video?.partA?.audioPolicy === 'preserve_part_a_audio'
-                      ? <>Part A plays the uploaded video with its original embedded audio; the Suno song and lyric captions begin when Part B starts at t = {partADuration.toFixed(1)}s.</>
-                      : <>Opening visual screen is silent. The Suno song and lyric captions begin when Part B starts at t = {partADuration.toFixed(1)}s.</>}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-lg border border-amber-500/20 bg-black/30">
-                    <span className="text-[11px] text-white/70 font-semibold">Part A Audio:</span>
-                    <button
-                      type="button"
-                      onClick={() => handleUpdatePartAAudioPolicy('suno_starts_at_part_b')}
-                      className={`px-3 py-1 rounded-lg border text-[11px] font-medium ${draft?.video?.partA?.audioPolicy === 'suno_starts_at_part_b' || (!draft?.video?.partA?.audioPolicy && draft?.video?.partA?.mediaType !== 'video') ? 'border-amber-400 bg-amber-500/20 text-white' : 'border-white/10 bg-white/5 text-white/60'}`}
-                    >
-                      Silent Intro
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleUpdatePartAAudioPolicy('suno_starts_at_part_a')}
-                      className={`px-3 py-1 rounded-lg border text-[11px] font-medium ${draft?.video?.partA?.audioPolicy === 'suno_starts_at_part_a' ? 'border-amber-400 bg-amber-500/20 text-white' : 'border-white/10 bg-white/5 text-white/60'}`}
-                    >
-                      Song + Captions
-                    </button>
-                    {draft?.video?.partA?.mediaType === 'video' && (
-                      <button
-                        type="button"
-                        onClick={() => handleUpdatePartAAudioPolicy('preserve_part_a_audio')}
-                        className={`px-3 py-1 rounded-lg border text-[11px] font-medium ${draft?.video?.partA?.audioPolicy === 'preserve_part_a_audio' ? 'border-amber-400 bg-amber-500/20 text-white' : 'border-white/10 bg-white/5 text-white/60'}`}
-                      >
-                        Original Video Audio
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Configurable Duration Selector */}
-                  <div className="space-y-1.5 p-2.5 rounded-lg border border-amber-500/20 bg-black/30">
-                    <label className="text-[11px] text-white/70 font-semibold block flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-amber-400" />
-                      Introductory Screen Duration:
-                    </label>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {[
-                        { label: '3 sec', sec: 3 },
-                        { label: '5 sec (Default)', sec: 5 },
-                        { label: '10 sec', sec: 10 },
-                        ...(draft?.video?.partA?.mediaType === 'video' && draft?.video?.partA?.durationSeconds
-                          ? [{ label: `Video (${Number(draft.video.partA.durationSeconds).toFixed(1)}s)`, sec: Math.round(draft.video.partA.durationSeconds * 10) / 10 }]
-                          : []),
-                      ].map((item) => (
+              {/* Configurable Part A / Part B / Part C Visual Assets Drawer (`SC06`) */}
+              {showAdvancedVideoAssets && (
+                <div className="rounded-xl border border-white/15 bg-black/45 p-4 space-y-4 text-xs">
+                  {/* Part A */}
+                  <div className="p-3.5 rounded-xl border border-amber-500/25 bg-amber-500/5 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-amber-300 flex items-center gap-1.5">
+                        {draft?.video?.partA?.mediaType === 'video' ? (
+                          <VideoIcon className="w-4 h-4" />
+                        ) : (
+                          <ImageIcon className="w-4 h-4" />
+                        )}
+                        Part A · Opening Screen / Cover Thumbnail ({partADuration.toFixed(1)}s)
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        {[3, 5, 10].map((sec) => (
+                          <button
+                            key={sec}
+                            type="button"
+                            onClick={() => void handleUpdatePartADuration(sec)}
+                            className={`px-2.5 py-1 rounded border text-[11px] ${
+                              partADuration === sec && partADurationPreset !== 'custom'
+                                ? 'border-amber-400 bg-amber-500/20 text-white font-bold'
+                                : 'border-white/15 bg-white/5 text-white/65'
+                            }`}
+                          >
+                            {sec}s
+                          </button>
+                        ))}
                         <button
-                          key={item.label}
                           type="button"
-                          onClick={() => handleUpdatePartADuration(item.sec)}
-                          className={`px-3 py-1 rounded-lg border text-[11px] font-medium transition-all ${
-                            partADuration === item.sec && partADurationPreset !== 'custom'
-                              ? 'border-amber-400 bg-amber-500/20 text-white font-semibold'
-                              : 'border-white/10 bg-white/5 text-white/60 hover:text-white'
+                          onClick={() => void handleUpdatePartAAudioPolicy('suno_starts_at_part_b')}
+                          className={`px-2.5 py-1 rounded border text-[11px] ${
+                            draft?.video?.partA?.audioPolicy !== 'suno_starts_at_part_a'
+                              ? 'border-amber-400 bg-amber-500/20 text-white'
+                              : 'border-white/15 text-white/60'
                           }`}
                         >
-                          {item.label}
+                          Silent Intro
                         </button>
-                      ))}
+                        <button
+                          type="button"
+                          onClick={() => void handleUpdatePartAAudioPolicy('suno_starts_at_part_a')}
+                          className={`px-2.5 py-1 rounded border text-[11px] ${
+                            draft?.video?.partA?.audioPolicy === 'suno_starts_at_part_a'
+                              ? 'border-amber-400 bg-amber-500/20 text-white'
+                              : 'border-white/15 text-white/60'
+                          }`}
+                        >
+                          Song + Captions
+                        </button>
+                      </div>
+                    </div>
 
-                      <div className="flex items-center gap-1.5 ml-auto text-[11px]">
-                        <span className="text-white/50">Custom:</span>
+                    <CoverCopyPanel
+                      draftId={draftId}
+                      revision={draft?.video?.partA?.uploadedAt || draft?.video?.partA?.thumbnailPath || ''}
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => setShowCustomThumbStudio((v) => !v)}
+                      className="text-[11px] text-amber-300 underline"
+                    >
+                      {showCustomThumbStudio ? 'Hide Custom Opener Upload' : 'Upload Custom Cover Image / Video Opener'}
+                    </button>
+
+                    {showCustomThumbStudio && (
+                      <form onSubmit={handleUploadCustomThumbnail} className="flex flex-wrap items-center gap-2 pt-1">
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm"
+                          onChange={(e) => setCustomThumbFile(e.target.files?.[0] || null)}
+                          className="text-[11px] text-white/75"
+                        />
+                        <button
+                          type="submit"
+                          disabled={!customThumbFile || uploadingCustomThumb}
+                          className="rounded-lg bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-black disabled:opacity-45"
+                        >
+                          {uploadingCustomThumb ? 'Uploading…' : 'Attach Opener'}
+                        </button>
                         <input
                           type="number"
                           step="0.5"
-                          min="1"
-                          max="60"
-                          value={partADuration}
-                          onChange={(e) => {
-                            const val = parseFloat(e.target.value) || 0;
-                            handleUpdatePartADuration(val);
-                          }}
-                          className="w-16 px-2 py-0.5 rounded bg-white/10 border border-white/20 text-white font-mono text-[11px] text-center"
-                        />
-                        <span className="text-white/50">sec</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Active Visual Preview & Controls */}
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-3 p-2.5 rounded-lg bg-black/40 border border-amber-500/20">
-                      {draft?.video?.partA?.mediaType === 'video' ? (
-                        <div className="relative w-28 h-16 rounded border border-white/10 shrink-0 bg-black overflow-hidden">
-                          <img
-                            src={`/api/admin/pipeline/drafts/${draftId}/media?asset=thumbnail&v=${encodeURIComponent(draft?.video?.partA?.uploadedAt || draft?.updatedAt || '')}`}
-                            alt="Active Video Thumbnail"
-                            className="w-full h-full object-cover"
-                          />
-                          <span className="absolute bottom-1 right-1 px-1 py-0.2 bg-black/80 text-[8px] font-mono text-amber-300 rounded border border-amber-400/30">
-                            VIDEO
-                          </span>
-                        </div>
-                      ) : (
-                        <img
-                          src={`/api/admin/pipeline/drafts/${draftId}/media?asset=thumbnail&v=${encodeURIComponent(draft?.video?.partA?.uploadedAt || draft?.updatedAt || '')}`}
-                          alt="Active Thumbnail"
-                          className="w-28 h-16 object-cover rounded border border-white/10 shrink-0 bg-black/60"
-                        />
-                      )}
-                      <div className="space-y-1 min-w-0 text-[11px]">
-                        <div className="text-white font-medium flex items-center gap-1.5">
-                          <span>{draft?.video?.partA?.mediaType === 'video' ? 'Active Video Opener & Cover' : 'Active Release Thumbnail & Video Opener'}</span>
-                          <span className="text-emerald-400 font-mono text-[9px] bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20 flex items-center gap-0.5">
-                            <Check className="w-2.5 h-2.5" /> Verified
-                          </span>
-                        </div>
-                        <div className="text-white/50 text-[10px]">
-                          {draft?.video?.partA?.mediaType === 'video' ? 'Animated Video Opener' : 'Independent YouTube Cover'} ({partADuration.toFixed(1)}s • {draft?.video?.partA?.audioPolicy === 'suno_starts_at_part_a' ? 'song + caption intro' : draft?.video?.partA?.audioPolicy === 'preserve_part_a_audio' ? 'video audio' : 'silent intro'})
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setShowCustomThumbStudio(!showCustomThumbStudio)}
-                          className="text-[10px] text-amber-400 hover:text-amber-300 underline font-medium"
-                        >
-                          {showCustomThumbStudio ? 'Hide Upload / Thumbnail Controls' : 'Change / Upload Video Opener or Cover Image'}
-                        </button>
-                      </div>
-                    </div>
-
-                    <CoverCopyPanel draftId={draftId} revision={draft?.video?.partA?.uploadedAt || draft?.video?.partA?.thumbnailPath || ""} />
-                    {showCustomThumbStudio && (
-                      <div className="p-3 rounded-lg border border-white/10 bg-black/30 space-y-2.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => handleExtractThumbnailFrame(0.0)}
-                            disabled={extractingThumbnail}
-                            className="px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-white text-[10px] font-medium border border-white/20"
-                          >
-                            First Frame (t=0.0s)
-                          </button>
-
-                          <div className="flex items-center gap-1.5 text-[10px]">
-                            <span className="text-white/50">Frame at (s):</span>
-                            <input
-                              type="number"
-                              step="0.5"
-                              min="0"
-                              max={draft?.video?.partA?.mediaType === 'video' ? (draft?.video?.partA?.durationSeconds || 60) : (draft?.masterAudio?.durationSeconds || 285)}
-                              value={customThumbTimestamp}
-                              onChange={(e) => setCustomThumbTimestamp(e.target.value)}
-                              className="w-14 px-1.5 py-0.5 rounded bg-white/10 border border-white/20 text-white font-mono text-[10px]"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleExtractThumbnailFrame(parseFloat(customThumbTimestamp) || 0)}
-                              disabled={extractingThumbnail}
-                              className="px-2 py-1 rounded bg-amber-500 text-black font-semibold text-[10px] hover:bg-amber-400 disabled:opacity-50"
-                            >
-                              {extractingThumbnail ? 'Extracting...' : 'Extract Frame'}
-                            </button>
-                          </div>
-                        </div>
-
-                        {/* Custom Media Upload Form (Image or Video) */}
-                        <form onSubmit={handleUploadCustomThumbnail} className="pt-2 border-t border-white/10 space-y-2">
-                          <div className="flex items-center justify-between">
-                            <label className="text-[10px] text-white/70 font-semibold">Upload Image Cover or Video Opener:</label>
-                            <span className="text-[9px] text-white/40 font-mono">PNG, JPG, WebP, MP4, MOV, WebM</span>
-                          </div>
-                          <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr),auto] items-center gap-2">
-                            <input
-                              type="file"
-                              accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
-                              onChange={(e) => setCustomThumbFile(e.target.files?.[0] || null)}
-                              className="min-w-0 w-full max-w-full text-[10px] text-white/70 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-[9px] file:bg-white/10 file:text-white file:font-semibold hover:file:bg-white/20"
-                            />
-                            <button
-                              type="submit"
-                              disabled={!customThumbFile || uploadingCustomThumb}
-                              className="w-full sm:w-auto px-3.5 py-1.5 rounded bg-emerald-500 text-black text-[10px] font-semibold hover:bg-emerald-400 disabled:opacity-40 transition-colors whitespace-nowrap"
-                            >
-                              {uploadingCustomThumb ? 'Uploading…' : customThumbFile && /\.(mp4|mov|webm|mkv)$/i.test(customThumbFile.name) ? 'Attach Video Opener' : 'Attach Cover Image'}
-                            </button>
-                          </div>
-                          <p className="text-[9px] text-white/50">
-                            💡 If you upload a video, it plays as the animated Part A opening hook and frame t=0 is automatically extracted as the YouTube cover thumbnail.
-                          </p>
-                        </form>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* ─── PART B: MAIN SUNO SONG (DYNAMIC DURATION MATCHING) ───────── */}
-                <div className="p-3.5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 space-y-3 text-xs">
-                  <div className="flex items-center justify-between font-semibold text-emerald-300">
-                    <div className="flex items-center gap-1.5">
-                      <Music className="w-4 h-4 text-emerald-400" />
-                      <span>PART B: Main Suno Song (Core Lyric Video)</span>
-                      <span className="text-[10px] font-mono bg-emerald-500/20 px-1.5 py-0.5 rounded border border-emerald-400/30 text-emerald-200">
-                        {draft?.video?.partB?.canvaDesignId || 'DAHa7St5CYs'}
-                      </span>
-                    </div>
-                    <a
-                      href={draft?.video?.partB?.canvaUrl || 'https://canva.link/ezqj8ymddv6yl2d'}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] text-emerald-400 hover:text-emerald-300 underline font-normal"
-                    >
-                      Open in Canva
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </div>
-
-                  {/* Dynamic Duration Matching Status Banner */}
-                  <div className="p-2.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-white/70 font-semibold uppercase tracking-wider text-[10px] flex items-center gap-1">
-                        <Repeat className="w-3 h-3 text-emerald-400" />
-                        Dynamic Duration Matching
-                      </span>
-                      <span className="font-mono text-emerald-300 font-bold">
-                        {hasMasterAudio ? `${draft?.masterAudio?.durationSeconds?.toFixed(1)}s` : 'Pending Master'}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 text-[11px] pt-1 border-t border-emerald-500/20">
-                      <div>
-                        <span className="text-white/50 block text-[10px]">Source clip length</span>
-                        <span className="font-mono text-white font-medium">
-                          {draft?.video?.partB?.sourceDurationSeconds?.toFixed(1) || 4.0}s (Visual Loop)
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-white/50 block text-[10px]">Part B render length</span>
-                        <span className="font-mono text-emerald-300 font-bold">
-                          {draft.masterAudio ? draft.masterAudio.durationSeconds.toFixed(1) + 's (full song)' : 'Pending master WAV'}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="text-[10px] text-emerald-200/80 pt-0.5">
-                      During render, SufiPulse {partBPlaybackMode === 'freeze_last_frame' ? 'holds the last frame' : partBPlaybackMode === 'stretch' ? 'stretches the animation' : partBPlaybackMode === 'custom_range' ? 'repeats the selected range' : 'repeats the source clip'} to fill Part B.
-                    </div>
-                    <div className="text-[10px] text-white/60 flex items-center gap-1 pt-0.5">
-                      <Sparkles className="w-3 h-3 text-emerald-400 shrink-0" />
-                      <span>{draft.masterTimeline?.lines?.length || 0} lyric cues available for the Lyric Master</span>
-                    </div>
-                  </div>
-
-                  {/* Background Source Diagnostics (Requirement 6) */}
-                  <div className="p-3 rounded-lg border border-emerald-500/30 bg-black/40 space-y-2 text-[11px]">
-                    <div className="flex items-center justify-between border-b border-emerald-500/20 pb-1.5">
-                      <span className="font-semibold text-emerald-300 uppercase tracking-wider text-[10px] flex items-center gap-1.5">
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        Background Source Diagnostics
-                      </span>
-                      <span className="font-mono text-[9px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded border border-emerald-400/30 font-bold">
-                        VERIFIED CANVA ASSET
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px]">
-                      <div className="bg-white/5 p-2 rounded border border-white/5">
-                        <span className="text-white/50 block text-[9px] uppercase tracking-wider">Selected Source</span>
-                        <span className="font-mono text-white font-semibold truncate block" title={draft?.video?.partB?.sourceFile || 'canva_part_b_original_4s.mp4'}>
-                          {draft?.video?.partB?.sourceFile || 'canva_part_b_original_4s.mp4'}
-                        </span>
-                        <span className="text-white/40 text-[9px] block">part a.mp4</span>
-                      </div>
-
-                      <div className="bg-white/5 p-2 rounded border border-white/5">
-                        <span className="text-white/50 block text-[9px] uppercase tracking-wider">Source Origin</span>
-                        <span className="font-semibold text-amber-300 block">Canva DAHa7St5CYs</span>
-                        <span className="text-white/40 text-[9px] block">Kashmir Gold Landscape</span>
-                      </div>
-
-                      <div className="bg-white/5 p-2 rounded border border-white/5">
-                        <span className="text-white/50 block text-[9px] uppercase tracking-wider">Resolution & Time</span>
-                        <span className="font-mono text-white font-medium block">3840 × 2160 (4K UHD)</span>
-                        <span className="text-emerald-400 font-mono text-[9px] block">Duration: 4.0s (Looped)</span>
-                      </div>
-
-                      <div className="bg-white/5 p-2 rounded border border-white/5">
-                        <span className="text-white/50 block text-[9px] uppercase tracking-wider">Integrity Status</span>
-                        <div className="flex items-center gap-1 text-emerald-400 font-bold">
-                          <Check className="w-2.5 h-2.5" /> Media: VERIFIED
-                        </div>
-                        <div className="text-[9px] text-emerald-300">
-                          Fallback Active: <strong className="text-emerald-400">NO</strong>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between pt-1 border-t border-white/5 text-[10px] text-white/60">
-                      <div className="flex items-center gap-2">
-                        <span>Preview/Render Match: <strong className="text-emerald-400">YES</strong></span>
-                        <span>•</span>
-                        <span>Loop Mode: <strong className="text-white">{partBPlaybackMode === 'seamless_loop' ? 'Seamless Loop (4.0s -> ' + (draft?.masterAudio?.durationSeconds?.toFixed(1) || '285.2') + 's)' : partBPlaybackMode}</strong></span>
-                      </div>
-                      <span className="font-mono text-white/40 text-[9px]">Zero-Silent-Fallback Enforced</span>
-                    </div>
-                  </div>
-
-                  {(() => {
-                    const rendered = draft.video?.formats?.[videoFormat + '_' + videoOrientation];
-                    const duration = rendered?.partBSeconds ?? 0;
-                    const base = '/api/admin/pipeline/drafts/' + draftId + '/media?asset=';
-                    const quick: any = draft.video?.partB?.preview;
-                    const quickExists = Boolean(quick?.path && quick.orientation === videoOrientation);
-                    // The full-master Part B clip is stale once captions/timing were edited (videoValid=false)
-                    // or when a newer quick preview exists: always show the freshest one.
-                    const masterClipFresh = Boolean(rendered?.outputPath && duration > 0) &&
-                      draft.downstreamStatus?.videoValid !== false &&
-                      !(quickExists && new Date(quick.renderedAt).getTime() > new Date(draft.video?.renderedAt || 0).getTime());
-                    const preview = masterClipFresh;
-                    const quickReady = Boolean(!preview && quickExists);
-                    const src = preview
-                      ? base + 'part_b_rendered&format=' + videoFormat + '&orientation=' + videoOrientation + '&v=' + rendered.sha256
-                      : quickReady
-                        ? base + 'part_b_preview&orientation=' + videoOrientation + '&v=' + (quick.sha256 || quick.key)
-                        : base + 'part_b_video';
-                    return (
-                      <div className="space-y-2">
-                        <div className="mx-auto w-full overflow-hidden rounded-lg border border-emerald-500/20 bg-black/40" style={{ aspectRatio: videoOrientation === "portrait" ? "9 / 16" : "16 / 9", maxWidth: videoOrientation === "portrait" ? "min(100%, 36.5625vh)" : undefined }}>
-                          <video
-                            key={src}
-                            controls
-                            muted={!preview && !quickReady}
-                            preload="metadata"
-                            className="block h-full w-full object-cover"
-                            src={src}
-                          />
-                        </div>
-                        <p className="text-xs text-white/65">{preview
-                          ? 'Rendered Part B (' + duration.toFixed(2) + 's) with the Suno master' + (videoFormat === 'lyric_master' ? ' and burned lyrics.' : '.')
-                          : quickReady
-                            ? 'Part B preview (' + Number(quick.durationSeconds || 0).toFixed(1) + 's): full Suno song' + (quick.hasBurnedLyrics ? ' with burned lyrics.' : ' (no lyrics burned yet — compile subtitles first).')
-                            : 'Source clip only. Click "Render Part B Preview" to hear the full Suno song over this background' + (hasSubtitles ? ' with the burned lyrics.' : '.')}</p>
-                        <button
-                          type="button"
-                          onClick={handleRenderPartBPreview}
-                          disabled={renderingPartBPreview || !hasMasterAudio}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[11px] font-semibold hover:bg-emerald-500/30 disabled:opacity-50"
-                        >
-                          {renderingPartBPreview ? 'Rendering Part B preview…' : quickReady || preview ? 'Re-render Part B Preview' : 'Render Part B Preview'}
-                        </button>
-                        {!hasMasterAudio && <span className="ml-2 text-[11px] text-amber-300/80">Needs the genuine master WAV first.</span>}
-                      </div>
-                    );
-                  })()}
-
-                  {/* Playback Mode Selection */}
-                  <div className="space-y-1.5 pt-1">
-                    <label className="text-[11px] text-white/70 font-semibold block flex items-center gap-1">
-                      <Sliders className="w-3 h-3 text-emerald-400" />
-                      Part B Playback Mode:
-                    </label>
-                    <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-                      <button
-                        type="button"
-                        onClick={() => handleUpdatePartBPlayback('seamless_loop')}
-                        disabled={savingPartBPlayback}
-                        className={`px-2 py-1.5 rounded-lg border text-left font-medium transition-all ${
-                          partBPlaybackMode === 'seamless_loop'
-                            ? 'border-emerald-400 bg-emerald-500/20 text-white font-semibold'
-                            : 'border-white/10 bg-white/5 text-white/60 hover:text-white'
-                        }`}
-                      >
-                        <div>1. Seamless Loop (Default)</div>
-                        <div className="text-[9px] text-white/40">Repeats visual to song end</div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleUpdatePartBPlayback('freeze_last_frame')}
-                        disabled={savingPartBPlayback}
-                        className={`px-2 py-1.5 rounded-lg border text-left font-medium transition-all ${
-                          partBPlaybackMode === 'freeze_last_frame'
-                            ? 'border-emerald-400 bg-emerald-500/20 text-white font-semibold'
-                            : 'border-white/10 bg-white/5 text-white/60 hover:text-white'
-                        }`}
-                      >
-                        <div>2. Freeze Last Frame</div>
-                        <div className="text-[9px] text-white/40">Holds final frame until audio end</div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleUpdatePartBPlayback('stretch')}
-                        disabled={savingPartBPlayback}
-                        className={`px-2 py-1.5 rounded-lg border text-left font-medium transition-all ${
-                          partBPlaybackMode === 'stretch'
-                            ? 'border-emerald-400 bg-emerald-500/20 text-white font-semibold'
-                            : 'border-white/10 bg-white/5 text-white/60 hover:text-white'
-                        }`}
-                      >
-                        <div>3. Stretch Animation</div>
-                        <div className="text-[9px] text-white/40">Slows animation to match runtime</div>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleUpdatePartBPlayback('custom_range')}
-                        disabled={savingPartBPlayback}
-                        className={`px-2 py-1.5 rounded-lg border text-left font-medium transition-all ${
-                          partBPlaybackMode === 'custom_range'
-                            ? 'border-emerald-400 bg-emerald-500/20 text-white font-semibold'
-                            : 'border-white/10 bg-white/5 text-white/60 hover:text-white'
-                        }`}
-                      >
-                        <div>4. Custom Loop Range</div>
-                        <div className="text-[9px] text-white/40">Trimmed loop In &rarr; Out</div>
-                      </button>
-                    </div>
-
-                    {partBPlaybackMode === 'custom_range' && (
-                      <div className="p-2 rounded-lg bg-black/40 border border-white/10 flex items-center gap-2 text-[10px]">
-                        <span className="text-white/60">Loop In (s):</span>
-                        <input
-                          type="number"
-                          step="0.1"
                           min="0"
-                          value={partBLoopStart}
-                          onChange={(e) => setPartBLoopStart(parseFloat(e.target.value) || 0)}
-                          className="w-16 px-1.5 py-0.5 rounded bg-white/10 border border-white/20 text-white font-mono"
-                        />
-                        <span className="text-white/60">Out (s):</span>
-                        <input
-                          type="number"
-                          step="0.1"
-                          min="0.1"
-                          value={partBLoopEnd}
-                          onChange={(e) => setPartBLoopEnd(parseFloat(e.target.value) || 4)}
-                          className="w-16 px-1.5 py-0.5 rounded bg-white/10 border border-white/20 text-white font-mono"
+                          value={customThumbTimestamp}
+                          onChange={(e) => setCustomThumbTimestamp(e.target.value)}
+                          className="w-16 rounded border border-white/20 bg-black px-2 py-1 font-mono text-[11px]"
                         />
                         <button
                           type="button"
-                          onClick={() => handleUpdatePartBPlayback('custom_range')}
-                          className="px-2 py-0.5 rounded bg-emerald-500 text-black font-semibold hover:bg-emerald-400 ml-auto"
+                          disabled={extractingThumbnail}
+                          onClick={() => void handleExtractThumbnailFrame(parseFloat(customThumbTimestamp) || 0)}
+                          className="rounded border border-white/20 bg-white/10 px-2.5 py-1 text-[11px]"
                         >
-                          Save Range
+                          Extract Frame
                         </button>
-                      </div>
+                      </form>
                     )}
                   </div>
 
-                  {/* Upload / Replace Part B Background Visual Loop */}
-                  <div className="pt-2 border-t border-emerald-500/20">
-                    {!showReplacePartB ? (
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-emerald-400 flex items-center gap-1 font-medium">
-                          <Check className="w-3.5 h-3.5" /> Source clip attached ({draft?.video?.partB?.sourceDurationSeconds?.toFixed(1) || 4.0}s Video Loop)
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setShowReplacePartB(true)}
-                          className="text-[10px] text-emerald-400 hover:text-emerald-300 underline font-medium"
-                        >
-                          Replace source clip
-                        </button>
-                      </div>
-                    ) : (
-                      <form onSubmit={handleUploadPartBTheme} className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <label className="text-[11px] text-white/60 block">
-                            Replace Canva Background Loop (MP4):
-                          </label>
+                  {/* Part B */}
+                  <div className="p-3.5 rounded-xl border border-emerald-500/25 bg-emerald-500/5 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-emerald-300 flex items-center gap-1.5">
+                        <Repeat className="w-4 h-4" />
+                        Part B · Main Song Visual Background ({partBPlaybackMode})
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {(['seamless_loop', 'freeze_last_frame', 'stretch', 'custom_range'] as const).map((pm) => (
                           <button
+                            key={pm}
                             type="button"
-                            onClick={() => setShowReplacePartB(false)}
-                            className="text-[10px] text-white/40 hover:text-white underline"
+                            disabled={savingPartBPlayback}
+                            onClick={() => void handleUpdatePartBPlayback(pm)}
+                            className={`px-2.5 py-1 rounded border text-[11px] ${
+                              partBPlaybackMode === pm
+                                ? 'border-emerald-400 bg-emerald-500/20 text-white font-bold'
+                                : 'border-white/15 bg-white/5 text-white/65'
+                            }`}
                           >
-                            Cancel
+                            {pm.replace(/_/g, ' ')}
                           </button>
-                        </div>
-                        <div className="flex gap-2">
-                          <input
-                            type="file"
-                            accept="video/mp4,video/quicktime,image/png,image/jpeg"
-                            onChange={(e) => setPartBFile(e.target.files?.[0] || null)}
-                            className="text-[11px] text-white/70 file:py-1 file:px-2 file:rounded file:border-0 file:text-[10px] file:bg-white/10 file:text-white hover:file:bg-white/20"
-                          />
-                          <button
-                            type="submit"
-                            disabled={!partBFile || uploadingPartB}
-                            className="px-3 py-1 rounded-lg bg-emerald-500 text-black text-[11px] font-semibold hover:bg-emerald-400 disabled:opacity-40 shrink-0"
-                          >
-                            {uploadingPartB ? 'Uploading...' : 'Attach Loop'}
-                          </button>
-                        </div>
-                      </form>
-                    )}
-                  </div>
-                </div>
-
-                {/* ─── PART C: CANVA PROMOTIONAL VIDEO (FIXED) ──────────────────── */}
-                <div className="p-3.5 rounded-xl border border-blue-500/20 bg-blue-500/5 space-y-3 text-xs">
-                  <div className="flex items-center justify-between font-semibold text-blue-300">
-                    <div className="flex items-center gap-1.5">
-                      <Video className="w-4 h-4 text-blue-400" />
-                      <span>PART C: Protected Promotional Video</span>
-                      <span className="text-[10px] font-mono bg-blue-500/20 px-1.5 py-0.5 rounded border border-blue-400/30 text-blue-200">
-                        {draft?.video?.partC?.canvaDesignId || 'DAHa7eJOcbI'}
-                      </span>
-                    </div>
-                    <a
-                      href={draft?.video?.partC?.canvaUrl || 'https://canva.link/qvmwwc830dm623g'}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[11px] text-blue-400 hover:text-blue-300 underline font-normal"
-                    >
-                      Open in Canva
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
-                  </div>
-
-                  <div className="text-[11px] text-white/70 flex items-center justify-between">
-                    <div>
-                      <strong className="text-white">Heading:</strong> {draft?.video?.partC?.title || 'Part 2'} (19 Scenes &bull; {draft?.video?.partC?.formattedDuration || '10:08'} &bull; 1920x1080)
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handleUseSharedPartCAsset}
-                      disabled={linkingSharedPartC}
-                      className="px-2 py-0.5 rounded bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 border border-blue-400/30 text-[10px] font-medium transition-all"
-                    >
-                      {linkingSharedPartC ? 'Linking...' : 'Use Verified Shared Asset (10:08)'}
-                    </button>
-                  </div>
-
-                  <label className="flex items-center gap-2 rounded-lg bg-black/30 border border-blue-500/20 p-3 text-[11px] text-white">
-                    <input type="checkbox" checked={partCEnabled} disabled={savingPartCEnabled} onChange={(e) => handleSetPartCEnabled(e.target.checked)} />
-                    Include Part C after the Suno song (required for full master approval)
-                  </label>
-                  <p className="text-[11px] text-blue-200/80">Protected source: changing or excluding Part C requires confirmation. Replacing it affects this draft only; prior source videos are retained for recovery, including after draft deletion.</p>
-                  {/* Playback Scope Option */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] text-white/60 font-medium block">Part C Playback Scope:</label>
-                    <div className="grid grid-cols-2 gap-1.5 text-[11px]">
-                      <button
-                        type="button"
-                        onClick={() => handleUpdatePartCSettings('full_19_scenes', undefined)}
-                        className={`px-2.5 py-1.5 rounded-lg border text-left font-medium transition-colors ${
-                          partCPlaybackMode === 'full_19_scenes'
-                            ? 'border-blue-400 bg-blue-500/20 text-blue-200'
-                            : 'border-white/10 bg-white/5 text-white/50 hover:text-white'
-                        }`}
-                      >
-                        All 19 Scenes (Full Original)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleUpdatePartCSettings('trimmed', undefined)}
-                        className={`px-2.5 py-1.5 rounded-lg border text-left font-medium transition-colors ${
-                          partCPlaybackMode === 'trimmed'
-                            ? 'border-blue-400 bg-blue-500/20 text-blue-200'
-                            : 'border-white/10 bg-white/5 text-white/50 hover:text-white'
-                        }`}
-                      >
-                        Custom Trimmed Range
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Audio Policy Option */}
-                  <div className="space-y-1">
-                    <label className="text-[11px] text-white/60 font-medium block">Part C Audio Policy:</label>
-                    <div className="grid grid-cols-3 gap-1 text-[10px]">
-                      <button
-                        type="button"
-                        onClick={() => handleUpdatePartCSettings(undefined, 'preserve_canva_audio')}
-                        className={`px-2 py-1 rounded border text-center font-medium transition-colors ${
-                          partCAudioMode === 'preserve_canva_audio'
-                            ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
-                            : 'border-white/10 bg-white/5 text-white/50 hover:text-white'
-                        }`}
-                      >
-                        Preserve Audio
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleUpdatePartCSettings(undefined, 'crossfade')}
-                        className={`px-2 py-1 rounded border text-center font-medium transition-colors ${
-                          partCAudioMode === 'crossfade'
-                            ? 'border-amber-400 bg-amber-500/20 text-amber-200'
-                            : 'border-white/10 bg-white/5 text-white/50 hover:text-white'
-                        }`}
-                      >
-                        Crossfade 1.5s
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleUpdatePartCSettings(undefined, 'mute')}
-                        className={`px-2 py-1 rounded border text-center font-medium transition-colors ${
-                          partCAudioMode === 'mute'
-                            ? 'border-red-400 bg-red-500/20 text-red-200'
-                            : 'border-white/10 bg-white/5 text-white/50 hover:text-white'
-                        }`}
-                      >
-                        Mute Part C
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Upload / Attached Status & Interactive In-Browser Player */}
-                  <div className="pt-2 border-t border-blue-500/20 space-y-2">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="text-emerald-400 flex items-center gap-1.5 font-medium">
-                        <Check className="w-3.5 h-3.5" /> MP4 Attached & Verified ({draft?.video?.partC?.durationSeconds || 608}s &bull; 1920x1080 &bull; Audio Stream)
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setShowReplacePartC(!showReplacePartC)}
-                        className="text-[10px] text-blue-400 hover:text-blue-300 underline font-medium"
-                      >
-                        {showReplacePartC ? 'Hide Replace Form' : 'Replace MP4'}
-                      </button>
-                    </div>
-
-                    <div className="relative rounded-lg overflow-hidden border border-blue-500/20 aspect-video bg-black/40">
-                      <video
-                        key={draft?.video?.partC?.uploadedAt || 'part-c'}
-                        controls
-                        preload="metadata"
-                        className="w-full h-full object-cover"
-                        src={`/api/admin/pipeline/drafts/${draftId}/media?asset=part_c_video&v=${encodeURIComponent(draft?.video?.partC?.uploadedAt || '')}`}
-                      />
-                      <div className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/70 backdrop-blur-sm text-[10px] font-mono text-blue-300 border border-blue-400/20">
-                        Part C Promo Video &bull; 19 Scenes ({draft?.video?.partC?.durationSeconds || 608}s)
+                        ))}
+                        <button
+                          type="button"
+                          disabled={renderingPartBPreview || !hasMasterAudio}
+                          onClick={() => void handleRenderPartBPreview()}
+                          className="rounded border border-emerald-400/40 bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-200"
+                        >
+                          {renderingPartBPreview ? 'Rendering Preview…' : 'Render Part B Preview'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowReplacePartB((v) => !v)}
+                          className="text-[11px] text-emerald-300 underline"
+                        >
+                          Replace Loop
+                        </button>
                       </div>
                     </div>
+                    {showReplacePartB && (
+                      <form onSubmit={handleUploadPartBTheme} className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="file"
+                          accept="video/mp4,video/quicktime,image/png,image/jpeg"
+                          onChange={(e) => setPartBFile(e.target.files?.[0] || null)}
+                          className="text-[11px]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={!partBFile || uploadingPartB}
+                          className="rounded-lg bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-black disabled:opacity-45"
+                        >
+                          {uploadingPartB ? 'Uploading…' : 'Attach Visual'}
+                        </button>
+                      </form>
+                    )}
+                  </div>
 
-                    {showReplacePartC && (
-                      <form onSubmit={handleUploadPartC} className="space-y-2 pt-2 border-t border-white/10">
-                        <label className="text-[11px] text-white/60 block">
-                          Attach Alternate Canva MP4:
-                        </label>
-                        <div className="flex gap-2">
-                          <input
-                            type="file"
-                            accept="video/mp4"
-                            onChange={(e) => setPartCFile(e.target.files?.[0] || null)}
-                            className="text-[11px] text-white/70 file:py-1 file:px-2 file:rounded file:border-0 file:text-[10px] file:bg-white/10 file:text-white hover:file:bg-white/20"
-                          />
+                  {/* Part C */}
+                  <div className="p-3.5 rounded-xl border border-blue-500/25 bg-blue-500/5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="inline-flex items-center gap-2 font-bold text-blue-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={partCEnabled}
+                          disabled={savingPartCEnabled}
+                          onChange={(e) => void handleSetPartCEnabled(e.target.checked)}
+                        />
+                        <span>Part C · Optional Promotional Outro Video</span>
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={linkingSharedPartC}
+                          onClick={() => void handleUseSharedPartCAsset()}
+                          className="rounded border border-blue-400/35 bg-blue-500/15 px-2.5 py-1 text-[11px] text-blue-200"
+                        >
+                          Link Shared Outro
+                        </button>
+                        {(['preserve_canva_audio', 'crossfade', 'mute'] as const).map((am) => (
                           <button
-                            type="submit"
-                            disabled={!partCFile || uploadingPartC}
-                            className="px-3 py-1 rounded-lg bg-blue-500 text-white text-[11px] font-semibold hover:bg-blue-400 disabled:opacity-40"
+                            key={am}
+                            type="button"
+                            onClick={() => void handleUpdatePartCSettings(undefined, am)}
+                            className={`px-2 py-1 rounded border text-[10.5px] ${
+                              partCAudioMode === am
+                                ? 'border-blue-400 bg-blue-500/20 text-white'
+                                : 'border-white/15 text-white/60'
+                            }`}
                           >
-                            {uploadingPartC ? 'Uploading...' : 'Attach MP4'}
+                            {am === 'preserve_canva_audio' ? 'Keep Audio' : am}
                           </button>
-                        </div>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => setShowReplacePartC((v) => !v)}
+                          className="text-[11px] text-blue-300 underline"
+                        >
+                          Replace MP4
+                        </button>
+                      </div>
+                    </div>
+                    {showReplacePartC && (
+                      <form onSubmit={handleUploadPartC} className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="file"
+                          accept="video/mp4"
+                          onChange={(e) => setPartCFile(e.target.files?.[0] || null)}
+                          className="text-[11px]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={!partCFile || uploadingPartC}
+                          className="rounded-lg bg-blue-500 px-3 py-1.5 text-[11px] font-bold text-white"
+                        >
+                          {uploadingPartC ? 'Uploading…' : 'Attach Outro MP4'}
+                        </button>
                       </form>
                     )}
                   </div>
                 </div>
+              )}
 
-                {/* ─── THREE-PART DURATION PLANNER BAR ─────────────────────────── */}
-                <div className="p-3 rounded-xl border border-white/15 bg-black/40 space-y-2.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-white/80 font-semibold uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-amber-400" />
-                      Three-Part Duration Planner
-                    </span>
-                    <span className="font-mono text-amber-300 font-bold text-sm">
-                      {(() => {
-                        const aSec = partADuration;
-                        const bSec = draft?.masterAudio?.durationSeconds || 285.16;
-                        const cSec = draft?.video?.partC?.durationSeconds || 608.0;
-                        const total = aSec + bSec + cSec;
-                        const mins = Math.floor(total / 60);
-                        const secs = (total % 60).toFixed(2);
-                        return `${mins}:${Number(secs) < 10 ? '0' : ''}${secs} (${total.toFixed(2)}s)`;
-                      })()}
-                    </span>
-                  </div>
-
-                  {/* Multi-segment visual bar */}
-                  <div className="w-full h-3 rounded-full bg-white/10 overflow-hidden flex">
-                    {/* Part A Segment */}
-                    <div
-                      style={{
-                        width: `${Math.max(
-                          2,
-                          (partADuration / (partADuration + (draft?.masterAudio?.durationSeconds || 285.16) + 608.0)) * 100
-                        )}%`,
-                      }}
-                      className="bg-amber-400 h-full"
-                      title={`Part A (Thumbnail Intro): ${partADuration.toFixed(1)}s`}
-                    />
-                    {/* Part B Segment */}
-                    <div
-                      style={{
-                        width: `${(
-                          ((draft?.masterAudio?.durationSeconds || 285.16) /
-                            (partADuration + (draft?.masterAudio?.durationSeconds || 285.16) + 608.0)) *
-                          100
-                        )}%`,
-                      }}
-                      className="bg-emerald-500 h-full"
-                      title={`Part B (Suno Master Song): ${(draft?.masterAudio?.durationSeconds || 285.16).toFixed(1)}s`}
-                    />
-                    {/* Part C Segment */}
-                    <div
-                      style={{
-                        width: `${(
-                          (608.0 / (partADuration + (draft?.masterAudio?.durationSeconds || 285.16) + 608.0)) *
-                          100
-                        )}%`,
-                      }}
-                      className="bg-blue-500 h-full"
-                      title="Part C (Canva Promotional Video): 608.0s (10:08)"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2 text-[10px] font-mono pt-1 text-center">
-                    <div className="p-1.5 rounded bg-amber-500/10 border border-amber-500/20 text-amber-300">
-                      <span className="block font-semibold">Part A: Thumbnail</span>
-                      <span>{partADuration.toFixed(1)}s</span>
-                    </div>
-                    <div className="p-1.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-300">
-                      <span className="block font-semibold">Part B: Suno Master</span>
-                      <span>{(draft?.masterAudio?.durationSeconds || 285.16).toFixed(1)}s (4:45.2)</span>
-                    </div>
-                    <div className="p-1.5 rounded bg-blue-500/10 border border-blue-500/20 text-blue-300">
-                      <span className="block font-semibold">Part C: Canva Promo</span>
-                      <span>{draft?.video?.partC?.formattedDuration || '10:08'} (608.0s)</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Render Master Video Buttons */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  onClick={handleRenderVideo}
-                  disabled={renderingVideo || productionRunning || !hasMasterAudio}
-                  className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-semibold text-xs shadow-lg shadow-amber-500/20 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-                >
-                  <Video className={`w-4 h-4 ${renderingVideo ? 'animate-spin' : ''}`} />
-                  {renderingVideo
-                    ? 'Rendering Selected Master...'
-                    : `Render ${videoOrientation === 'portrait' ? '9:16 Portrait' : '1080p Landscape'} ${videoFormat === 'lyric_master' ? 'Lyric Master' : 'Clean Cinematic'}`}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleProduceAllMasters(false)}
-                  disabled={renderingVideo || productionRunning || autoAligning || uploadingVariant || (!hasMasterAudio && !canResumeImportedMaster)}
-                  className="w-full py-3 rounded-xl border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 font-semibold text-xs transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
-                  title="Render any outdated masters across all 4 formats (skips masters that are already up to date)"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  {productionRunning ? 'Rendering All 4 Masters...' : canResumeImportedMaster ? 'Resume Imported Recording & Produce' : 'Produce All 4 Masters (Smart Skip)'}
-                </button>
-              </div>
-
-              {/* Video Player Preview / Status for Selected Combination */}
+              {/* Selected Video Format In-Browser Preview & Provenance Trace (`SC06`) */}
               {(() => {
                 const comboKey = `${videoFormat}_${videoOrientation}` as MasterFormatKey;
                 const formatsMap = draft?.video?.formats || {};
                 const comboReadiness = evaluateMasterFormatReadiness(draft, comboKey);
-                const comboMeta = formatsMap[comboKey] || (videoOrientation === 'landscape' ? formatsMap[videoFormat] : null);
+                const comboMeta =
+                  formatsMap[comboKey] ||
+                  (videoOrientation === 'landscape' ? formatsMap[videoFormat] : null);
                 const isComboReady = Boolean(
                   comboMeta?.outputPath && comboReadiness.status !== 'NOT RENDERED'
                 );
 
-                return isComboReady ? (
+                return (
                   <div className="space-y-3 pt-3 border-t border-white/10">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-white flex items-center gap-1.5">
-                        <Play className="w-3.5 h-3.5 text-emerald-400" />
-                        Part D Preview: {videoOrientation === 'portrait' ? '9:16 Portrait' : '16:9 Landscape'} ({videoFormat === 'lyric_master' ? 'Lyric Master' : 'Clean Cinematic'})
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-white">
+                        Preview: {videoOrientation === 'portrait' ? '9:16 Portrait' : '16:9 Landscape'} •{' '}
+                        {videoFormat === 'lyric_master' ? 'Lyric Master' : 'Clean Cinematic'}
                       </span>
-                      <span className="text-emerald-400 font-mono text-[11px] bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                        {videoOrientation === 'portrait' ? '1080 × 1920 MP4' : '1920 × 1080 MP4'} • {comboMeta?.durationSeconds?.toFixed(1) || 898.2}s
-                      </span>
-                    </div>
-                    <div className="flex justify-center bg-black/60 rounded-xl p-3 border border-white/10">
-                      <video
-                        key={`${videoFormat}_${videoOrientation}_${comboMeta?.sha256 || draft?.updatedAt}`}
-                        controls
-                        className={`rounded-lg border border-white/15 bg-black shadow-2xl ${
-                          videoOrientation === 'portrait' ? 'max-h-[580px] aspect-[9/16]' : 'w-full aspect-video'
-                        }`}
-                        src={`/api/admin/pipeline/drafts/${draftId}/media?asset=master_video&format=${videoFormat}&orientation=${videoOrientation}`}
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-3 pt-3 border-t border-white/10">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-white/70">
-                        Part D Preview: {videoOrientation === 'portrait' ? '9:16 Portrait' : '16:9 Landscape'} ({videoFormat === 'lyric_master' ? 'Lyric Master' : 'Clean Cinematic'})
-                      </span>
-                      <span className="text-amber-400 font-mono text-[10px] bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20 font-bold">
-                        NOT YET RENDERED
+                      <span
+                        data-testid="video-provenance-trace"
+                        className="font-mono text-[10.5px] text-white/55"
+                      >
+                        Audio SHA: {String(draft.masterAudio?.sha256 || '—').slice(0, 10)} • Sync Rev:{' '}
+                        {draft.currentRevision} • Editorial:{' '}
+                        {String(draft.multilingualApproval?.approvedLinesFingerprint || '—').slice(0, 10)}
                       </span>
                     </div>
-                    <div
-                      className={`rounded-xl border border-dashed border-white/20 bg-black/30 flex flex-col items-center justify-center p-8 text-center ${
-                        videoOrientation === 'portrait' ? 'max-h-[420px] aspect-[9/16] mx-auto' : 'w-full aspect-video'
-                      }`}
-                    >
-                      <Video className="w-10 h-10 text-white/20 mb-3" />
-                      <div className="text-xs font-semibold text-white">
-                        {videoOrientation === 'portrait' ? '1080 × 1920 Portrait' : '1920 × 1080 Landscape'} {videoFormat === 'lyric_master' ? 'Lyric Master' : 'Clean Cinematic'} Not Rendered
+
+                    {isComboReady ? (
+                      <div className="flex justify-center bg-black/60 rounded-xl p-3 border border-white/10">
+                        <video
+                          key={`${videoFormat}_${videoOrientation}_${comboMeta?.sha256 || draft?.updatedAt}`}
+                          controls
+                          className={`rounded-lg border border-white/15 bg-black shadow-2xl ${
+                            videoOrientation === 'portrait'
+                              ? 'max-h-[520px] aspect-[9/16]'
+                              : 'w-full max-w-4xl aspect-video'
+                          }`}
+                          src={`/api/admin/pipeline/drafts/${draftId}/media?asset=master_video&format=${videoFormat}&orientation=${videoOrientation}`}
+                        />
                       </div>
-                      <p className="text-[11px] text-white/50 max-w-sm mt-1.5 leading-relaxed">
-                        This format combination has not been generated yet. Click the button above to render the {videoOrientation === 'portrait' ? 'mobile 9:16' : '16:9 widescreen'} master.
-                      </p>
-                    </div>
+                    ) : (
+                      <div className="rounded-xl border border-dashed border-white/20 bg-black/30 p-8 text-center text-xs text-white/55">
+                        Selected format ({videoOrientation} {videoFormat.replace('_', ' ')}) has not been rendered yet. Click &ldquo;Render This Format&rdquo; on its card above.
+                      </div>
+                    )}
                   </div>
                 );
               })()}
             </div>
 
-            {/* 4. Mandatory Human Approval Gate */}
-            <div className="rounded-2xl border border-purple-500/30 bg-purple-500/[0.03] p-6 space-y-4">
-              <div className="flex items-center justify-between border-b border-purple-500/20 pb-3">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-5 h-5 text-purple-400" />
-                  <h3 className="text-base font-bold text-white">Human Approval Gate</h3>
-                </div>
-                {isApproved && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Transferred to CMS
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-white/60 leading-relaxed">
-                Approval validates source audio, subtitle timing and all three video segments. A successful approval transfers the master to CMS Releases as an authoritative editorial record. YouTube publishing is a separate action.
-              </p>
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setActiveStage(3)}
+                className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-white"
+              >
+                ← Back to 03 · Languages
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveStage(5)}
+                className="inline-flex items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-black shadow-lg"
+              >
+                <span>Continue to Stage 05 · Publish</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </section>
+        )}
 
-              <div className="p-3.5 rounded-xl border border-purple-500/20 bg-purple-500/5 space-y-3">
-                <label className="flex items-start gap-3 cursor-pointer">
+        {/* ═══════════════════════════════════════════════════════════════════
+            STAGE 05 · APPROVAL AND PUBLISHING (`SC02`, `SC12`, `BUG-08` FIXED)
+           ═══════════════════════════════════════════════════════════════════ */}
+        {activeStage === 5 && (
+          <section data-testid="studio-stage-5-publish" className="space-y-5">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {/* 1. Mandatory Human Approval Gate */}
+              <div className="rounded-2xl border border-purple-500/35 bg-purple-500/[0.04] p-6 space-y-4">
+                <div className="flex items-center justify-between border-b border-purple-500/20 pb-3">
+                  <div className="flex items-center gap-2">
+                    <ShieldCheck className="w-5 h-5 text-purple-400" />
+                    <h2 className="text-base font-bold text-white">1. Mandatory Human Approval Gate</h2>
+                  </div>
+                  {isApproved && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Transferred to CMS
+                    </span>
+                  )}
+                </div>
+
+                <p className="text-xs text-white/65 leading-relaxed">
+                  Validates master audio continuity, vocal synchronization, 4-language editorial approval, and rendered video masters, then transfers an authoritative record to CMS Releases. Never auto-publishes externally.
+                </p>
+
+                <label className="flex items-start gap-3 cursor-pointer rounded-xl border border-purple-500/25 bg-black/35 p-3">
                   <input
                     type="checkbox"
                     checked={Boolean(approvalConfirmed)}
                     onChange={(e) => setApprovalConfirmed(e.target.checked)}
-                    className="mt-1 w-4 h-4 rounded border-purple-400 text-purple-600 focus:ring-purple-500"
+                    className="mt-0.5 w-4 h-4 rounded border-purple-400"
                   />
-                  <div className="text-xs text-white/80">
-                    <span className="font-semibold text-white">I approve this final master for transfer to CMS Releases.</span>
-                    <p className="text-[11px] text-white/50 mt-0.5">
-                      I have verified audio master continuity, confirmed the Roman Urdu / Urdu / Hindi / English caption layout, and checked synchronized lyrics.
-                    </p>
-                  </div>
+                  <span className="text-xs text-white/85">
+                    I have reviewed the rendered audio/video master and approve transfer to CMS Releases.
+                  </span>
                 </label>
 
                 <textarea
                   rows={2}
-                  value={approvalNotes || ''}
+                  value={approvalNotes}
                   onChange={(e) => setApprovalNotes(e.target.value)}
-                  placeholder="Review notes (optional): e.g. Crossfade at 12s verified, four-line caption layout checked."
-                  className="w-full rounded-xl border border-purple-500/20 bg-black/40 p-2.5 text-xs text-white placeholder-white/30 focus:border-purple-400 focus:outline-none"
+                  placeholder="Optional editorial review notes…"
+                  className="w-full rounded-xl border border-purple-500/25 bg-black/45 p-2.5 text-xs text-white"
                 />
 
-                <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                <div className="flex flex-wrap gap-2">
                   <button
-                    onClick={handleSaveApproval}
+                    type="button"
+                    onClick={() => void handleSaveApproval()}
                     disabled={savingApproval}
-                    className="flex-1 py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold disabled:opacity-50 flex items-center justify-center gap-2"
                   >
                     {savingApproval ? (
                       <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        Validating Master &amp; Saving to CMS...
+                        <Loader2 className="w-4 h-4 animate-spin" /> Validating &amp; Saving to CMS…
                       </>
                     ) : isApproved ? (
                       'Re-Validate & Update CMS Release'
@@ -3741,158 +3242,76 @@ export default function PipelineCockpitPage() {
                   </button>
                   {isApproved && (
                     <Link
-                      href={`/admin/cms-releases/${draft.downstreamStatus?.cmsReleaseId || ('studio_' + draftId)}`}
-                      className="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors text-center inline-flex items-center justify-center gap-1.5"
+                      href={`/admin/cms-releases/${draft.downstreamStatus?.cmsReleaseId || 'studio_' + draftId}`}
+                      className="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1"
                     >
-                      Open CMS Release &rarr;
+                      Open CMS Release <ExternalLink className="w-3.5 h-3.5" />
                     </Link>
                   )}
                 </div>
               </div>
-            </div>
 
-            {/* 5. Recoverable Publishing State Machine */}
-            <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6 space-y-4">
-              <div className="flex items-center gap-2 border-b border-white/10 pb-3">
-                <Send className="w-5 h-5 text-amber-400" />
-                <h3 className="text-base font-bold text-white">Publishing Engine</h3>
-              </div>
-
-              <div className="space-y-2 text-xs text-white/60">
-                <div className="flex items-center justify-between">
-                  <span>Human Gate Approval:</span>
-                  <span className={isApproved ? 'text-emerald-400 font-semibold' : 'text-amber-400 font-semibold'}>
-                    {isApproved ? 'APPROVED' : 'PENDING'}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span>Subtitles (4 Tracks):</span>
-                  <span className={hasSubtitles ? 'text-emerald-400 font-semibold' : 'text-white/40'}>
-                    {hasSubtitles ? 'READY' : 'PENDING'}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span>1080p Video Master:</span>
-                  <span className={hasVideo ? 'text-emerald-400 font-semibold' : 'text-white/40'}>
-                    {hasVideo ? 'RENDERED' : 'PENDING'}
-                  </span>
-                </div>
-              </div>
-
-              {isApproved ? (
-                <div className="space-y-2 pt-2">
-                  <YouTubeUploadPanel
-                    draftId={draftId}
-                    cmsReleaseId={draft.downstreamStatus?.cmsReleaseId || 'studio_' + draftId}
-                    onLinked={fetchDraft}
-                  />
-                  <SocialDistributionPanel draftId={draftId} youtubeVideoId={draft.publishingTx?.youtubeVideoId} title={draft.title} playhead={audioCurrentTime} onSeek={handleSeekAudio} onAudition={(start, end) => handlePlayPhrase(start, end, -1)} />
-                  <Link
-                    href={`/admin/cms-releases/${draft.downstreamStatus?.cmsReleaseId || ('studio_' + draftId)}`}
-                    className="block text-center w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-bold text-xs uppercase tracking-wider transition-colors shadow-lg shadow-amber-400/10"
-                  >
-                    Open Release in CMS Editor
-                  </Link>
-                  <Link
-                    href="/admin/cms-releases"
-                    className="block text-center w-full py-2.5 rounded-xl border border-white/20 bg-white/5 hover:bg-white/10 text-white font-medium text-xs transition-colors"
-                  >
-                    View All CMS Releases Catalog
-                  </Link>
-                </div>
-              ) : (
-                <div className="space-y-3 pt-2">
-                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300/90 leading-relaxed">
-                    <strong>Draft Not Transferred Yet:</strong> Complete the <strong>Human Approval Gate</strong> above and click &quot;Approve Final &amp; Transfer to CMS&quot; to transfer this master into the CMS Releases catalog.
-                  </div>
-                  <Link
-                    href="/admin/cms-releases"
-                    className="block text-center w-full py-2.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white font-medium text-xs transition-colors"
-                  >
-                    Open Existing CMS Releases Catalog
-                  </Link>
-                </div>
-              )}
-
-              <p className="text-[11px] text-amber-300/70">
-                Approved video upload is available above. Upload is PRIVATE first and links to the existing CMS release. Uploading four YouTube caption tracks, metadata reconciliation and public unveiling are separate verified steps.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Modal: Publish Confirmation & State Machine Execution */}
-        {showPublishModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
-            <div className="w-full max-w-lg rounded-2xl border border-white/20 bg-neutral-900 p-6 shadow-2xl space-y-5">
-              <div className="flex items-center justify-between border-b border-white/10 pb-4">
-                <div className="flex items-center gap-2">
+              {/* 2. Private-First Publishing & Distribution Engine */}
+              <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6 space-y-4">
+                <div className="flex items-center gap-2 border-b border-white/10 pb-3">
                   <Send className="w-5 h-5 text-amber-400" />
-                  <h3 className="text-lg font-bold text-white">Execute Publishing State Machine</h3>
-                </div>
-                {!publishing && (
-                  <button onClick={() => setShowPublishModal(false)} className="text-white/40 hover:text-white">
-                    ✕
-                  </button>
-                )}
-              </div>
-
-              <div className="space-y-4">
-                <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
-                  <p className="font-semibold text-white mb-1">Durable 4-Phase Transaction Execution:</p>
-                  <ol className="list-decimal list-inside space-y-1 text-white/80">
-                    <li>Upload Master Video to YouTube in Private mode</li>
-                    <li>Upload 4 Subtitle Tracks (Urdu, English, Roman, Devanagari) to YouTube CC</li>
-                    <li>Commit new release to SufiPulse catalog (.data/cms-releases.json)</li>
-                    <li>Unveil YouTube video visibility to {publishVisibility.toUpperCase()}</li>
-                  </ol>
+                  <h2 className="text-base font-bold text-white">
+                    2. Private-First YouTube &amp; Distribution Engine
+                  </h2>
                 </div>
 
-                <div>
-                  <label className="block text-xs uppercase tracking-wider font-semibold text-white/70 mb-1.5">
-                    Target YouTube Visibility:
-                  </label>
-                  <select
-                    value={publishVisibility}
-                    onChange={(e: any) => setPublishVisibility(e.target.value)}
-                    disabled={publishing}
-                    className="w-full rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs text-white focus:border-amber-400 focus:outline-none"
-                  >
-                    <option value="public" className="bg-neutral-900 text-white">Public (Global Premiere)</option>
-                    <option value="unlisted" className="bg-neutral-900 text-white">Unlisted (Private Share Link)</option>
-                  </select>
-                </div>
-
-                {publishing && (
-                  <div className="p-4 rounded-xl border border-white/10 bg-white/5 space-y-2 text-center">
-                    <RefreshCw className="w-6 h-6 text-amber-400 animate-spin mx-auto" />
-                    <p className="text-xs text-white font-medium">Executing Publishing Transaction...</p>
-                    <p className="text-[11px] text-white/40">Ledger recorded at .data/pipeline-drafts/{draftId}/publish-tx.json</p>
+                {isApproved ? (
+                  <div className="space-y-3">
+                    <YouTubeUploadPanel
+                      draftId={draftId}
+                      cmsReleaseId={draft.downstreamStatus?.cmsReleaseId || 'studio_' + draftId}
+                      onLinked={() => void fetchDraft({ silent: true })}
+                    />
+                    <SocialDistributionPanel
+                      draftId={draftId}
+                      youtubeVideoId={draft.publishingTx?.youtubeVideoId}
+                      title={draft.title}
+                      playhead={audioCurrentTime}
+                      onSeek={handleSeekAudio}
+                      onAudition={(start, end) => handlePlayPhrase(start, end)}
+                    />
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-4 text-xs text-amber-200 leading-relaxed">
+                    Complete the <strong>Mandatory Human Approval Gate</strong> on the left first. Once approved and transferred to CMS Releases, idempotent <strong>Private-First YouTube Upload</strong> (preventing duplicate uploads across retries) unlocks here.
                   </div>
                 )}
               </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
-                <button
-                  type="button"
-                  disabled={publishing}
-                  onClick={() => setShowPublishModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs text-white/60 hover:text-white"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={publishing}
-                  onClick={handleExecutePublish}
-                  className="px-5 py-2.5 rounded-xl text-xs font-bold bg-amber-500 text-black hover:bg-amber-400 transition-colors disabled:opacity-50"
-                >
-                  {publishing ? 'Publishing...' : 'Confirm & Publish Globally'}
-                </button>
-              </div>
             </div>
-          </div>
+
+            <div className="flex justify-start">
+              <button
+                type="button"
+                onClick={() => setActiveStage(4)}
+                className="rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-white"
+              >
+                ← Back to 04 · Video
+              </button>
+            </div>
+          </section>
         )}
+
+        {/* Integrated Modals (`SC11` Templates & `SC16` Operator Guide) */}
+        <StudioOperatorGuideModal
+          open={isHelpOpen}
+          onClose={() => setIsHelpOpen(false)}
+          onJumpToStage={(st) => setActiveStage(st)}
+        />
+        <StudioTemplatesModal
+          open={showTemplatesModal}
+          draftId={draftId}
+          appliedTemplateId={draft.appliedTemplateId}
+          onClose={() => setShowTemplatesModal(false)}
+          onTemplateApplied={(nextDraft) => {
+            if (nextDraft) setDraft(nextDraft);
+            else void fetchDraft({ silent: true });
+          }}
+        />
       </div>
     </DashboardLayout>
   );

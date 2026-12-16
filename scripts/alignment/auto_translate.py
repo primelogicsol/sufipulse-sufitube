@@ -61,11 +61,22 @@ def load_engine():
     return translator, tokenizer
 
 
+ROMAN_URDU_HINT_RE = re.compile(
+    r"\b(hai|hain|hoon|nahin|nahi|karta|karti|karte|raha|rahi|rahe|gaya|gayi|tu|tum|tujh|tujhe|tera|teri|tere|"
+    r"mera|meri|mere|woh|wohi|yeh|kya|kaun|kyun|kaise|khud|apna|apni|apne|mein|se|ko|ka|ki|ke|bhi|magar|lekin|"
+    r"noor|rooh|haq|ishq|zikr|amaanat|pehchaan|khamosh|khamoshi|mehsoos)\b",
+    re.IGNORECASE,
+)
+
+
 def detect_nllb_source_lang(text: str) -> str:
     if re.search(r"[\u0900-\u097F]", text):
         return "hin_Deva"
     if re.search(r"[\u0600-\u06FF]", text):
         return "urd_Arab"
+    # Never classify Roman Urdu Latin text as English (`eng_Latn`)
+    if len(ROMAN_URDU_HINT_RE.findall(text)) >= 2:
+        return "urd_Latn"
     return "eng_Latn"
 
 
@@ -123,11 +134,19 @@ def main():
 
     payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
     raw_lines = payload.get("lines") or []
+    explicit_src_langs = payload.get("srcLangs") or []
     cleaned = [clean_line(str(x)) for x in raw_lines]
 
     non_empty_indices = [i for i, line in enumerate(cleaned) if line]
     non_empty_lines = [cleaned[i] for i in non_empty_indices]
-    src_langs = [detect_nllb_source_lang(line) for line in non_empty_lines]
+    src_langs = []
+    for i in non_empty_indices:
+        explicit = explicit_src_langs[i] if i < len(explicit_src_langs) else None
+        lang = explicit if explicit in ("urd_Arab", "hin_Deva", "eng_Latn") else detect_nllb_source_lang(cleaned[i])
+        # NLLB-200 expects Perso-Arabic script for Urdu; callers convert Roman Urdu -> urd_Arab beforehand
+        if lang == "urd_Latn":
+            lang = "urd_Arab"
+        src_langs.append(lang)
 
     if not non_empty_lines:
         Path(args.output).write_text(json.dumps({"translations": []}, ensure_ascii=False, indent=2), encoding="utf-8")

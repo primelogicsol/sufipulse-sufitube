@@ -24,6 +24,10 @@
  */
 
 import type { MultilingualPackage } from './multilingual-pipeline';
+import {
+  buildInstrumentalMapFromTimeline,
+  isLineVerifiedForGoldWordHighlighting,
+} from '@/lib/vocal-onset-instrumental';
 import { hexColorToAssBgr, type CaptionStyleOverrides } from '@/lib/hybrid-studio-dependencies';
 import {
   devanagariToRoman,
@@ -31,6 +35,12 @@ import {
   PROHIBITED_TRAILING_CAPTION_PUNCT_RE,
   toRomanUrdu,
 } from '@/lib/transliteration';
+import {
+  validateDevanagariTrack,
+  validateEnglishTrack,
+  validateRomanUrduTrack,
+  validateUrduTrack,
+} from '@/lib/language-script-intelligence';
 import {
   measureAllPhrasesWithLibass,
   solveProtectedZonesFromPixels,
@@ -703,24 +713,68 @@ export function buildPerformedPhrases(
   const maxHoldSeconds = 0.35;
   const legacyStanzaWordThreshold = 10;
 
+  const effectiveOnsetConfig = buildInstrumentalMapFromTimeline({
+    lines: (pkg.lines || []).map((l) => ({
+      startSeconds: l.startSeconds,
+      endSeconds: l.endSeconds,
+      alignmentMode: l.alignmentMode,
+      confidence: l.confidence,
+      isProductionDirection: l.isProductionDirection,
+      text: l.originalText || l.romanUrdu,
+    })),
+    durationSeconds: Number(pkg.masterDurationSeconds || 0),
+    existingConfig: pkg.vocalOnsetConfig || null,
+  });
+  const firstVerifiedVocalOnset = Math.max(0, Number(effectiveOnsetConfig.firstVocalOnsetSeconds || 0));
+  const lockedLastVocalEnd =
+    effectiveOnsetConfig.lockedLastVocalEnd && typeof effectiveOnsetConfig.lastVocalEndSeconds === 'number'
+      ? Number(effectiveOnsetConfig.lastVocalEndSeconds)
+      : null;
+  const blockedInstrumentalIntervals = (effectiveOnsetConfig.instrumentalIntervals || []).filter(
+    (iv) => iv.kind === 'introduction' || iv.source === 'admin_override'
+  );
+
   const phrases: ScheduledPhraseBlock[] = [];
 
   for (const entry of pkg.lines) {
     if (entry.isProductionDirection) continue;
-    const lineStart = Number(entry.startSeconds || 0);
-    const lineEnd = Number(entry.endSeconds || 0);
-    if (!(lineEnd > lineStart)) continue;
+    // STRICT VOCAL ONSET & INSTRUMENTAL GUARD:
+    // All four caption lines remain 100% invisible before `firstVerifiedVocalOnset`, after `lockedLastVocalEnd`,
+    // and inside any administrator-marked instrumental region!
+    const rawLineStart = Number(entry.startSeconds || 0);
+    const rawLineEnd = Number(entry.endSeconds || 0);
+    let lineStart = Math.max(firstVerifiedVocalOnset, rawLineStart);
+    let lineEnd = lockedLastVocalEnd !== null ? Math.min(lockedLastVocalEnd, rawLineEnd) : rawLineEnd;
 
-    const romanFull = sanitizeCaptionText(entry.romanUrdu || entry.originalText || '');
+    let completelyInsideInstrumental = false;
+    for (const iv of blockedInstrumentalIntervals) {
+      if (iv.kind === 'introduction') continue;
+      if (lineStart >= iv.startSeconds - 0.01 && lineEnd <= iv.endSeconds + 0.01) {
+        completelyInsideInstrumental = true;
+        break;
+      }
+      if (lineStart < iv.startSeconds && lineEnd > iv.startSeconds && lineEnd <= iv.endSeconds) {
+        lineEnd = iv.startSeconds;
+      } else if (lineStart >= iv.startSeconds && lineStart < iv.endSeconds && lineEnd > iv.endSeconds) {
+        lineStart = iv.endSeconds;
+      }
+    }
+    if (completelyInsideInstrumental) continue;
+    if (!(lineEnd > lineStart + 0.02)) continue;
+    if (pkg.masterDurationSeconds > 0 && lineStart >= pkg.masterDurationSeconds - 0.02) continue;
+
+    const lineWordSyncVerified = isLineVerifiedForGoldWordHighlighting(entry);
+
+    // STRICT NO-FALLBACK INVARIANT: Never substitute `entry.originalText` or another script for a missing track!
+    const romanFull = sanitizeCaptionText(entry.romanUrdu || '');
     const urduFull = sanitizeCaptionText(entry.urduNastaliq || '');
-    const hindiFull = sanitizeCaptionText(entry.devanagariUrdu || entry.originalText || '');
+    const hindiFull = sanitizeCaptionText(entry.devanagariUrdu || '');
     const englishFull = sanitizeCaptionText(entry.englishTranslation || '');
     if (!romanFull && !urduFull && !hindiFull && !englishFull) continue;
 
-    const totalRomanWords = (romanFull || hindiFull).split(/\s+/).filter(Boolean);
-    if (totalRomanWords.length === 0) continue;
-
-    const sentenceClauses = splitCompleteSentences(romanFull || hindiFull);
+    const totalRomanWords = romanFull.split(/\s+/).filter(Boolean);
+    const clauseSeed = romanFull || urduFull || hindiFull || englishFull;
+    const sentenceClauses = splitCompleteSentences(clauseSeed);
     const isMultiSentenceLegacyStanza =
       totalRomanWords.length > legacyStanzaWordThreshold && sentenceClauses.length > 1;
 
@@ -810,9 +864,11 @@ export function buildPerformedPhrases(
         }
       }
 
-      const mapped = mapRomanWordsToVerifiedTimings(cleanRWords, unitSourceWords);
+      const mapped = lineWordSyncVerified
+        ? mapRomanWordsToVerifiedTimings(cleanRWords, unitSourceWords)
+        : { hasVerifiedWordTimings: false, wordTimings: [] };
 
-      const unitStart =
+      const rawUnitStart =
         mapped.hasVerifiedWordTimings && mapped.wordTimings.length > 0
           ? unitCount === 1
             ? Math.min(lineStart, mapped.wordTimings[0].startSeconds)
@@ -820,6 +876,7 @@ export function buildPerformedPhrases(
           : unitCount === 1
           ? lineStart
           : lineStart + (u / unitCount) * (lineEnd - lineStart);
+      const unitStart = Math.max(firstVerifiedVocalOnset, rawUnitStart);
 
       const unitEnd =
         mapped.hasVerifiedWordTimings && mapped.wordTimings.length > 0
@@ -861,6 +918,16 @@ export function buildPerformedPhrases(
 
     cur.endSeconds = Number(Math.min(Math.max(cur.startSeconds + 0.04, cur.endSeconds), maxAllowedEnd).toFixed(3));
     cur.holdEndSeconds = Number(Math.min(Math.max(cur.endSeconds, cur.holdEndSeconds), maxAllowedEnd).toFixed(3));
+
+    // Clamp against any explicit instrumental bridge or ending interval so captions clear cleanly during instrumentals
+    for (const iv of blockedInstrumentalIntervals) {
+      if (iv.kind === 'introduction') {
+        cur.startSeconds = Math.max(cur.startSeconds, iv.endSeconds);
+      } else if (cur.startSeconds < iv.startSeconds && cur.holdEndSeconds > iv.startSeconds) {
+        cur.holdEndSeconds = Number(Math.max(cur.startSeconds + 0.04, iv.startSeconds).toFixed(3));
+        cur.endSeconds = Number(Math.min(cur.endSeconds, cur.holdEndSeconds).toFixed(3));
+      }
+    }
 
     // Clamp verified word timings non-destructively within [cur.startSeconds, cur.holdEndSeconds]
     if (cur.hasVerifiedWordTimings && cur.wordTimings.length > 0) {
@@ -962,41 +1029,47 @@ export function buildProgressiveStepsForPhrase(
       rawIntervals.push({ start: cursor, end: actStart, activeIdx: null });
     }
 
-    let actEnd = Math.max(actStart + 0.02, Math.min(phrase.holdEndSeconds, w.endSeconds));
+    let actEnd = Math.min(phrase.holdEndSeconds, Math.max(actStart + 0.015, w.endSeconds));
     if (nextStart !== null) {
-      if (nextStart < actEnd) {
+      const clampedNext = Math.min(phrase.holdEndSeconds, nextStart);
+      if (clampedNext < actEnd) {
         // Overlapping word boundary: hand off cleanly at next word's genuine onset
-        actEnd = Math.max(actStart + 0.015, nextStart);
-      } else if (nextStart - actEnd < INTRA_PAUSE_THRESHOLD_SEC) {
+        actEnd = Math.min(phrase.holdEndSeconds, Math.max(actStart + 0.01, clampedNext));
+      } else if (clampedNext - actEnd < INTRA_PAUSE_THRESHOLD_SEC) {
         // Continuous legato singing (< 80ms micro-gap): seamless word-to-word handoff
-        actEnd = nextStart;
+        actEnd = clampedNext;
       }
     }
 
-    if (actEnd > actStart + 0.005) {
+    if (actEnd > actStart + 0.009) {
       rawIntervals.push({ start: actStart, end: actEnd, activeIdx: i + 1 });
       cursor = actEnd;
     }
 
     // Intra-sentence vocal pause (>= 80ms before next word starts): maintain complete sentence in static White!
-    if (nextStart !== null && nextStart > cursor + 0.02) {
-      rawIntervals.push({ start: cursor, end: nextStart, activeIdx: null });
-      cursor = nextStart;
+    if (nextStart !== null) {
+      const clampedNext = Math.min(phrase.holdEndSeconds, nextStart);
+      if (clampedNext > cursor + 0.02) {
+        rawIntervals.push({ start: cursor, end: clampedNext, activeIdx: null });
+        cursor = clampedNext;
+      }
     }
   }
 
   // Post-word hold until cue disappears: complete sentence remains static White with no active word highlighted
   if (phrase.holdEndSeconds > cursor + 0.02) {
     rawIntervals.push({ start: cursor, end: phrase.holdEndSeconds, activeIdx: null });
-  } else if (rawIntervals.length > 0) {
+  } else if (rawIntervals.length > 0 && phrase.holdEndSeconds > rawIntervals[rawIntervals.length - 1].start + 0.01) {
     rawIntervals[rawIntervals.length - 1].end = phrase.holdEndSeconds;
   }
 
-  if (rawIntervals.length === 0) {
+  const monotonicIntervals = rawIntervals.filter((iv) => iv.end > iv.start + 0.009);
+  if (monotonicIntervals.length === 0) {
+    if (phrase.holdEndSeconds <= phrase.startSeconds + 0.009) return [];
     return [makeStep(0, phrase.startSeconds, phrase.holdEndSeconds, null)];
   }
 
-  return rawIntervals.map((iv, idx) => makeStep(idx, iv.start, iv.end, iv.activeIdx));
+  return monotonicIntervals.map((iv, idx) => makeStep(idx, iv.start, iv.end, iv.activeIdx));
 }
 
 type RowKey = 'roman' | 'urdu' | 'hindi' | 'english';
@@ -1651,10 +1724,58 @@ export function compileProgressiveQuadAss(
         : '';
 
     const fullUrStr = stripFrameEdgePunctuation(phrase.urduWords.join(' '));
+    const fullRomStr = stripFrameEdgePunctuation(phrase.romanWords.join(' '));
     const fullHiStr = stripFrameEdgePunctuation(phrase.hindiWords.join(' '));
     const fullEnStr = stripFrameEdgePunctuation(phrase.englishClause);
 
-    if (phraseStartAss !== phraseEndAss) {
+    // Phrase-level 4-Track Completeness, Purity & Rendered Nastaliq Verification (ZERO silent track omission!)
+    if (!fullUrStr) {
+      scriptLeakCount++;
+      issues.push(`Phrase #${phrase.phraseIndex + 1} (Urdu): Missing Urdu Nastaliq track (cross-language fallback prohibited).`);
+    } else {
+      const urCheck = validateUrduTrack(fullUrStr);
+      if (!urCheck.valid) {
+        scriptLeakCount++;
+        issues.push(`Phrase #${phrase.phraseIndex + 1} (Urdu): ${urCheck.defects.join('; ')}`);
+      }
+      const measuredUr = latestMeasuredByIdx.get(pIdx)?.urdu;
+      if (enablePixelPreflight && measuredUr && measuredUr.empty) {
+        scriptLeakCount++;
+        issues.push(`Phrase #${phrase.phraseIndex + 1} (Urdu): Rendered Nastaliq glyph ink box is empty — verify Noto Nastaliq Urdu font.`);
+      }
+    }
+    if (!fullRomStr) {
+      scriptLeakCount++;
+      issues.push(`Phrase #${phrase.phraseIndex + 1} (Roman Urdu): Missing Roman Urdu track (cross-language fallback prohibited).`);
+    } else {
+      const romCheck = validateRomanUrduTrack(fullRomStr);
+      if (!romCheck.valid) {
+        scriptLeakCount++;
+        issues.push(`Phrase #${phrase.phraseIndex + 1} (Roman Urdu): ${romCheck.defects.join('; ')}`);
+      }
+    }
+    if (!fullHiStr) {
+      scriptLeakCount++;
+      issues.push(`Phrase #${phrase.phraseIndex + 1} (Devanagari): Missing Devanagari track (cross-language fallback prohibited).`);
+    } else {
+      const hiCheck = validateDevanagariTrack(fullHiStr);
+      if (!hiCheck.valid) {
+        scriptLeakCount++;
+        issues.push(`Phrase #${phrase.phraseIndex + 1} (Devanagari): ${hiCheck.defects.join('; ')}`);
+      }
+    }
+    if (!fullEnStr) {
+      scriptLeakCount++;
+      issues.push(`Phrase #${phrase.phraseIndex + 1} (English): Missing English translation track (cross-language fallback prohibited).`);
+    } else {
+      const enCheck = validateEnglishTrack(fullEnStr, fullRomStr);
+      if (!enCheck.valid) {
+        scriptLeakCount++;
+        issues.push(`Phrase #${phrase.phraseIndex + 1} (English): ${enCheck.defects.join('; ')}`);
+      }
+    }
+
+    if (phrase.holdEndSeconds > phrase.startSeconds + 0.009 && phraseStartAss !== phraseEndAss) {
       if (fullUrStr) {
         const formattedUr = wrapBalancedByWidth(fullUrStr, 'urdu', layout.fs.urdu, layout.maxWidthPx).join('\\N');
         if (formattedUr.includes('\\N')) multilineBreakCount++;
@@ -1687,9 +1808,11 @@ export function compileProgressiveQuadAss(
       }
       prevStepEnd = step.endSeconds;
 
-      // Script purity, stray quote, and mandatory trailing-punctuation checks
+      // Step-level script purity, stray quote, and mandatory trailing-punctuation checks
       if (/[\u0900-\u097F\u0600-\u06FF]/.test(step.romanText)) scriptLeakCount++;
-      if (/[\u0900-\u097F]/.test(step.urduText)) scriptLeakCount++;
+      if (/[A-Za-z\u0900-\u097F]/.test(step.urduText)) scriptLeakCount++;
+      if (/[A-Za-z\u0600-\u06FF]/.test(step.hindiText)) scriptLeakCount++;
+      if (/[\u0900-\u097F\u0600-\u06FF]/.test(step.englishText)) scriptLeakCount++;
       if (/^'[^']*'/.test(step.romanText) || /^'[A-Z]/.test(step.englishText)) strayQuoteCount++;
       if (
         hasProhibitedTrailingPunctuation(step.urduText) ||
@@ -1701,6 +1824,7 @@ export function compileProgressiveQuadAss(
         issues.push(`Phrase #${phrase.phraseIndex + 1} step ${step.stepIndex + 1} ended with prohibited trailing punctuation.`);
       }
 
+      if (step.endSeconds <= step.startSeconds + 0.009) continue;
       const start = formatAssTime(step.startSeconds);
       const end = formatAssTime(step.endSeconds);
       if (start === end) continue;

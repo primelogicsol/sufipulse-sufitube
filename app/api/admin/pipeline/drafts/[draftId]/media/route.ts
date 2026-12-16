@@ -43,6 +43,30 @@ export async function GET(
         const wavs = fs.readdirSync(audioDir).filter((f) => f.endsWith('.wav'));
         if (wavs.length > 0) filePath = path.join(audioDir, wavs[0]);
       }
+    } else if (asset === 'assembly_preview') {
+      contentType = 'audio/wav';
+      if (draft.assembly?.previewAudio?.filePath && fs.existsSync(draft.assembly.previewAudio.filePath)) {
+        filePath = draft.assembly.previewAudio.filePath;
+      } else if (draft.masterAudio?.filePath && fs.existsSync(draft.masterAudio.filePath)) {
+        filePath = draft.masterAudio.filePath;
+      }
+    } else if (asset === 'cut_preview') {
+      contentType = 'audio/wav';
+      const previewFile = path.basename(String(searchParams.get('file') || ''));
+      if (previewFile && previewFile.endsWith('.wav')) {
+        const candidate = path.join(
+          process.cwd(),
+          '.data',
+          'pipeline-drafts',
+          draftId,
+          'audio',
+          'cut-previews',
+          previewFile
+        );
+        if (fs.existsSync(candidate)) {
+          filePath = candidate;
+        }
+      }
     } else if (asset === 'variant' && variantId) {
       const variant = draft.variants[variantId];
       if (variant) {

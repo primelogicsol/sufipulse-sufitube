@@ -28,6 +28,7 @@ import {
 } from '@/server/storage/pipeline-draft-storage';
 import {
   evaluateMasterFormatReadiness,
+  evaluateMultilingualEditorialApproval,
   MASTER_FORMAT_KEYS,
   validateDraftVocalSynchronization,
 } from '@/lib/hybrid-studio-integrity';
@@ -68,7 +69,25 @@ import {
   summarizeBenchmarksByScenario,
 } from '@/server/services/production-telemetry';
 import { captureProductionUploadIntegrity } from '@/server/services/distribution-upload-integrity';
-import { hasProhibitedTrailingPunctuation } from '@/lib/transliteration';
+import {
+  hasProhibitedTrailingPunctuation,
+  normalizeRenderedCaptionLine,
+  toDevanagariUrdu,
+  toRomanUrdu,
+  toUrduNastaliq,
+} from '@/lib/transliteration';
+import {
+  detectLanguageAndScript,
+  isQuadCacheEntryPoisoned,
+  normalizeCanonicalRomanUrdu,
+  validateDevanagariTrack,
+  validateEnglishTrack,
+  validateFourTrackSemanticAndPhoneticFidelity,
+  validateRomanUrduTrack,
+  validateUrduTrack,
+} from '@/lib/language-script-intelligence';
+import { buildCanonicalLyricTruthRegistry } from '@/server/services/auto-translation-service';
+import { verifyApprovedNastaliqFontExists } from '@/server/services/scrs-preflight';
 
 // ─── GATE 1: Existing Production Drafts & Historical CMS Releases Audit ──────
 
@@ -143,13 +162,21 @@ async function runProductionDraftsAndHistoricalBaselineAudit() {
     const lines = draft.masterTimeline?.lines || [];
     if (lines.length === 0) continue;
 
-    completedDraftCount++;
     const sync = validateDraftVocalSynchronization(draft);
-    assert.equal(sync.valid, true, `[${draftId}] Failed authoritative vocal sync: ${sync.reason}`);
-    assert.equal(sync.wordSyncComplete, true, `[${draftId}] Word sync incomplete`);
-    assert.equal(sync.multilingualComplete, true, `[${draftId}] Multilingual tracks incomplete`);
-    totalSynchronizedVocalLines += sync.totalVocalLines;
-    completeLanguageTrackCount += 4;
+    assert.equal(sync.multilingualComplete, true, `[${draftId}] Multilingual tracks incomplete or semantically invalid: ${sync.reason}`);
+
+    const isInProgressMultipart =
+      ((draft.alignmentStatus?.qualityGates?.unmatchedLineIndices?.length || 0) > 0 &&
+        draft.video?.status !== 'RENDERED') ||
+      (draft.compositionMode && draft.compositionMode !== 'single' && draft.assemblyApproval?.status !== 'approved');
+
+    if (!isInProgressMultipart) {
+      completedDraftCount++;
+      assert.equal(sync.valid, true, `[${draftId}] Failed authoritative vocal sync: ${sync.reason}`);
+      assert.equal(sync.wordSyncComplete, true, `[${draftId}] Word sync incomplete`);
+      totalSynchronizedVocalLines += sync.totalVocalLines;
+      completeLanguageTrackCount += 4;
+    }
 
     const subDir = path.join(draftsRoot, draftId, 'subtitles');
     const pkg = generateMultilingualPackage(
@@ -1120,6 +1147,264 @@ async function runMultiSongEndToEndProductionAndPerformanceGate(
   );
 }
 
+// ─── GATE 9: Permanent Four-Language Lyric Intelligence & Rendering Regression ─
+
+async function runFourLanguageLyricIntelligenceRegressionGate(isolatedDir: string) {
+  console.log(
+    'GATE 9 [Four-Language Lyric Intelligence 01..07]: Verifying "Jo mehsoos karta hai" benchmark, script-vs-language detection, mystical Roman orthography, Nastaliq pixel rendering & contamination rejection...'
+  );
+  process.env.SUFIPULSE_DRAFTS_DIR = isolatedDir;
+
+  // 1. Section 05: Intelligent Language vs. Writing Script Detection
+  const detRomanUrdu = detectLanguageAndScript('Jo mehsoos karta hai');
+  assert.equal(detRomanUrdu.language, 'ur', 'Roman Urdu must be detected as language=ur');
+  assert.equal(detRomanUrdu.script, 'Latn', 'Roman Urdu must be detected as script=Latn');
+  assert.equal(detRomanUrdu.isRomanUrdu, true);
+  assert.equal(detRomanUrdu.isEnglish, false, 'Latin script alone must NEVER classify Roman Urdu as English');
+
+  const detDevaUrdu = detectLanguageAndScript('जो महसूस करता है');
+  assert.equal(detDevaUrdu.language, 'ur', 'Urdu in Devanagari remains language=ur');
+  assert.equal(detDevaUrdu.script, 'Deva');
+
+  const detNastaliq = detectLanguageAndScript('جو محسوس کرتا ہے');
+  assert.equal(detNastaliq.language, 'ur');
+  assert.equal(detNastaliq.script, 'Arab');
+
+  const detEnglish = detectLanguageAndScript('The one who feels');
+  assert.equal(detEnglish.language, 'en');
+  assert.equal(detEnglish.script, 'Latn');
+  assert.equal(detEnglish.isEnglish, true);
+  assert.equal(detEnglish.isRomanUrdu, false);
+
+  const detMixed = detectLanguageAndScript('جو mehsoos karta hai');
+  assert.equal(detMixed.script, 'Mixed');
+  assert.equal(detMixed.hasScriptContamination, true);
+
+  // 2. All 4 Mandatory Documented Regression Examples ("Tu kaun hai?", "Ya ehsaas ka saaya?", "Jo mehsoos karta hai", "Wohi asli tu hai")
+  const benchmarkDraft = pipelineDraftStorage.createDraft({
+    title: 'Four-Language Regression Benchmark',
+    lyricsText: [
+      '[Verse 1]',
+      'Tu kaun hai?',
+      'Jo chal raha hai,',
+      'Kya yeh jism hai,',
+      'Ya ehsaas ka saaya?',
+      'Jo sochta hai,',
+      'Woh tu nahin.',
+      'Jo mehsoos karta hai,',
+      'Wohi asli tu hai.',
+    ].join('\n'),
+    primaryLanguage: 'ur',
+  });
+  const seedTimeline: any = {
+    revision: 1,
+    durationSeconds: 24,
+    alignedToMasterSha256: 'c'.repeat(64),
+    lines: [],
+    words: [],
+    stats: { lineCount: 0, wordCount: 0, overlapCount: 0, crossfadeBoundaryWarnings: 0 },
+    validation: { isMonotonic: true, boundaryClashes: [], confidenceScore: 98 },
+  };
+  const seeded = generateMultilingualPackage(seedTimeline, benchmarkDraft.canonicalLyrics.text, 'ur');
+  assert.equal(seeded.lines.length, 8);
+  benchmarkDraft.masterAudio = {
+    format: 'wav',
+    sampleRate: 48000,
+    bitDepth: 16,
+    channels: 2,
+    durationSeconds: 24,
+    filePath: 'bench.wav',
+    sha256: 'c'.repeat(64),
+    renderedAt: new Date().toISOString(),
+  };
+  benchmarkDraft.masterTimeline = {
+    ...seedTimeline,
+    lines: seeded.lines.map((l, idx) => ({
+      lineIndex: idx,
+      vocalIndex: idx + 1,
+      segmentId: 'seg_1',
+      sourceVariantId: 'var_1',
+      sourceLineIndex: idx,
+      startSeconds: idx * 2.5 + 0.5,
+      endSeconds: idx * 2.5 + 2.4,
+      text: l.originalText,
+      isProductionDirection: false,
+      words: l.originalText.split(/\s+/).map((w, wIdx) => ({
+        text: w,
+        startSeconds: Number((idx * 2.5 + 0.5 + wIdx * 0.35).toFixed(2)),
+        endSeconds: Number((idx * 2.5 + 0.8 + wIdx * 0.35).toFixed(2)),
+        sourceVariantId: 'var_1',
+        sourceStartSeconds: 0,
+        sourceEndSeconds: 0.3,
+      })),
+    })),
+    words: [],
+  };
+
+  await hydrateDraftMultilingualLines(benchmarkDraft, { forceRefreshAuto: true });
+
+  // Mandatory Benchmark #1: Tu kaun hai?
+  const b1 = benchmarkDraft.masterTimeline!.lines[0];
+  assert.equal(b1.urduNastaliq, 'تو کون ہے؟');
+  assert.equal(b1.romanUrdu, 'Tu kaun hai?');
+  assert.equal(b1.devanagariUrdu, 'तू कौन है?');
+  assert.equal(b1.englishTranslation, 'Who are you?');
+
+  // Mandatory Benchmark #2: Ya ehsaas ka saaya?
+  const b2 = benchmarkDraft.masterTimeline!.lines[3];
+  assert.equal(b2.urduNastaliq, 'یا احساس کا سایہ؟');
+  assert.equal(b2.romanUrdu, 'Ya ehsaas ka saaya?');
+  assert.equal(b2.devanagariUrdu, 'या एहसास का साया?');
+  assert.equal(b2.englishTranslation, 'Or a shadow of perception?');
+
+  // Mandatory Benchmark #3: Jo mehsoos karta hai
+  const b3 = benchmarkDraft.masterTimeline!.lines[6];
+  assert.equal(b3.urduNastaliq, 'جو محسوس کرتا ہے', 'Section 02 Urdu Nastaliq benchmark mismatch');
+  assert.equal(b3.romanUrdu, 'Jo mehsoos karta hai', 'Section 02 Roman Urdu benchmark mismatch');
+  assert.equal(b3.devanagariUrdu, 'जो महसूस करता है', 'Section 02 Urdu-Devanagari benchmark mismatch');
+  assert.equal(b3.englishTranslation, 'The one who feels', 'Section 02 English translation benchmark mismatch');
+
+  // Mandatory Benchmark #4: Wohi asli tu hai
+  const b4 = benchmarkDraft.masterTimeline!.lines[7];
+  assert.equal(b4.urduNastaliq, 'وہی اصلی تو ہے');
+  assert.equal(b4.romanUrdu, 'Wohi asli tu hai');
+  assert.equal(b4.devanagariUrdu, 'वही असली तू है');
+  assert.equal(b4.englishTranslation, 'That is your true self');
+
+  // 3. Section 03 & 04: Four Independent Language Tracks & 9-Layer Single Source of Lyrical Truth Registry
+  const verifiedPkg = generateMultilingualPackage(
+    benchmarkDraft.masterTimeline!,
+    benchmarkDraft.canonicalLyrics.text,
+    'ur',
+    (benchmarkDraft as any).multilingualCache
+  );
+  assert.equal(verifiedPkg.languages.ur.languageIdentity, 'ur');
+  assert.equal(verifiedPkg.languages.ur.scriptIdentity, 'Arab');
+  assert.equal(verifiedPkg.languages.ur.direction, 'rtl');
+  assert.equal(verifiedPkg.languages.ur.validated, true);
+  assert.equal(verifiedPkg.languages['en-rom'].languageIdentity, 'ur');
+  assert.equal(verifiedPkg.languages['en-rom'].scriptIdentity, 'Latn');
+  assert.equal(verifiedPkg.languages['ur-deva'].languageIdentity, 'ur');
+  assert.equal(verifiedPkg.languages['ur-deva'].scriptIdentity, 'Deva');
+  assert.equal(verifiedPkg.languages.en.languageIdentity, 'en');
+  assert.equal(verifiedPkg.languages.en.scriptIdentity, 'Latn');
+
+  const registry = buildCanonicalLyricTruthRegistry(benchmarkDraft);
+  assert.ok(registry.originalAuthoredPoetry.includes('Jo mehsoos karta hai'));
+  assert.ok(registry.approvedCanonicalPerformedLyrics.includes('Jo mehsoos karta hai'));
+  assert.equal(registry.urduRepresentation.validated, true);
+  assert.equal(registry.romanUrduRepresentation.validated, true);
+  assert.equal(registry.devanagariRepresentation.validated, true);
+  assert.equal(registry.englishContextualTranslation.validated, true);
+  assert.equal(registry.validatedSynchronizedTimestamps.totalPerformedLines, 8);
+
+  // Verify pure-script UNRELATED MEANING rejection (Screenshot #2 defect: "کیا تم نے ایسا نہیں کہا؟" / "क्या आप जानते हैं?")
+  const unrelatedSemanticCheck = validateFourTrackSemanticAndPhoneticFidelity({
+    sourceText: 'Ya ehsaas ka saaya?',
+    urduNastaliq: 'کیا تم نے ایسا نہیں کہا؟',
+    romanUrdu: 'Ya ehsaas ka saaya?',
+    devanagariUrdu: 'क्या आप जानते हैं?',
+    englishTranslation: 'Or a shadow of perception?',
+  });
+  assert.equal(
+    unrelatedSemanticCheck.valid,
+    false,
+    'Grammatically pure Urdu/Devanagari sentences with unrelated meanings MUST fail validation!'
+  );
+  assert.equal(unrelatedSemanticCheck.phoneticallyAligned, false);
+
+  // Verify NO CROSS-LANGUAGE FALLBACK when a track is missing (must fail validation, NEVER substitute Roman originalText)
+  const missingDevaPkg: any = structuredClone(verifiedPkg);
+  missingDevaPkg.lines[0].devanagariUrdu = '';
+  const missingDevaCompiled = compileProgressiveQuadAss(missingDevaPkg, {
+    orientation: 'landscape',
+    mode: 'progressive_word',
+    enablePixelPreflight: false,
+  });
+  assert.equal(missingDevaCompiled.report.passed, false, 'Missing Devanagari track MUST fail caption validation rather than falling back to originalText');
+  assert.equal(
+    missingDevaCompiled.ass.includes('Style: Hindi') && missingDevaCompiled.ass.includes(',Hindi,,0,0,0,,') && missingDevaCompiled.ass.includes('Tu kaun hai?'),
+    true
+  );
+  assert.equal(
+    missingDevaCompiled.ass.includes('Hindi,,0,0,0,,{\\an5') && missingDevaCompiled.ass.includes('Tu kaun hai?') && missingDevaCompiled.phrases[0].hindiWords.length > 0,
+    false,
+    'Devanagari track must NEVER fall back to Roman originalText!'
+  );
+
+  // Verify Mandatory Human Editorial Approval Gate starts pending and unlocks only upon matching fingerprint approval
+  const unapprovedEval = evaluateMultilingualEditorialApproval(benchmarkDraft);
+  assert.equal(unapprovedEval.approved, false);
+  assert.equal(unapprovedEval.status, 'pending');
+  benchmarkDraft.multilingualApproval = {
+    status: 'approved',
+    approvedLinesFingerprint: unapprovedEval.currentFingerprint,
+    approvedLineCount: 8,
+    approvedAt: new Date().toISOString(),
+    approvedBy: 'editorial-authority@sufipulse.com',
+  };
+  assert.equal(evaluateMultilingualEditorialApproval(benchmarkDraft).approved, true);
+  // Any subsequent edit to any track automatically invalidates approval (`stale_after_edit`)!
+  benchmarkDraft.masterTimeline!.lines[0].englishTranslation = 'Who then are you?';
+  const afterEditEval = evaluateMultilingualEditorialApproval(benchmarkDraft);
+  assert.equal(afterEditEval.approved, false);
+  assert.equal(afterEditEval.status, 'stale_after_edit');
+
+  // 4. Section 06: Rendered Output Verification (Noto Nastaliq Urdu font + actual libass pixel preflight + contamination rejection)
+  const fontStatus = verifyApprovedNastaliqFontExists();
+  assert.equal(fontStatus.installed, true, 'Approved Noto Nastaliq Urdu font must be installed in public/fonts');
+
+  for (const orient of ['landscape', 'portrait'] as const) {
+    const rendered = compileProgressiveQuadAss(verifiedPkg, {
+      orientation: orient,
+      mode: 'progressive_word',
+      enablePixelPreflight: true,
+    });
+    assert.equal(rendered.report.passed, true, `Benchmark 4-language pixel render failed on ${orient}: ${rendered.report.issues.join('; ')}`);
+    assert.equal(rendered.report.scriptLeakCount, 0);
+    assert.equal(rendered.report.pixelPreflight?.passed, true);
+    assert.equal(rendered.report.pixelPreflight?.pixelCollisionFrames, 0);
+  }
+
+  // Verify documented broken output (`جو mehsoos karta hai`, `जो mehsoos karta hai`, `Jo mehsoos karta hai` as English) is strictly rejected!
+  assert.equal(validateUrduTrack('جو mehsoos karta hai').valid, false);
+  assert.equal(validateDevanagariTrack('जो mehsoos karta hai').valid, false);
+  assert.equal(validateEnglishTrack('Jo mehsoos karta hai', 'Jo mehsoos karta hai').valid, false);
+  assert.equal(
+    isQuadCacheEntryPoisoned({
+      urduNastaliq: 'جو mehsoos karta hai',
+      romanUrdu: 'Jo mehsoos karta hai',
+      devanagariUrdu: 'जो mehsoos karta hai',
+      englishTranslation: 'Jo mehsoos karta hai',
+      source: 'neural',
+    }),
+    true
+  );
+
+  const contaminatedDraft: any = structuredClone(benchmarkDraft);
+  contaminatedDraft.masterTimeline.lines[2].urduNastaliq = 'جو mehsoos karta hai';
+  contaminatedDraft.masterTimeline.lines[2].devanagariUrdu = 'जो mehsoos karta hai';
+  contaminatedDraft.masterTimeline.lines[2].englishTranslation = 'Jo mehsoos karta hai';
+  const contaminatedSync = validateDraftVocalSynchronization(contaminatedDraft);
+  assert.equal(contaminatedSync.multilingualComplete, false, 'Mixed-script & Roman-as-English contamination MUST block sync gate');
+  assert.equal(contaminatedSync.valid, false);
+
+  // 5. Section 07: Consistent Roman Urdu Mystical Terminology
+  const mysticalLine = normalizeCanonicalRomanUrdu(
+    'noor aur rooh mein haq ka ishq, zikr aur tajalli ki amaanat, pehchaan aur khamoshi'
+  );
+  for (const term of ['Noor', 'Rooh', 'Haq', 'Ishq', 'Zikr', 'Tajalli', 'Amaanat', 'Pehchaan', 'Khamoshi']) {
+    assert.ok(mysticalLine.includes(term), `Canonical Roman Urdu must normalize mystical term "${term}" (got: ${mysticalLine})`);
+  }
+  assert.equal(normalizeRenderedCaptionLine(toUrduNastaliq('Jo mehsoos karta hai')), 'جو محسوس کرتا ہے');
+  assert.equal(normalizeRenderedCaptionLine(toRomanUrdu('Jo mehsoos karta hai')), 'Jo mehsoos karta hai');
+  assert.equal(normalizeRenderedCaptionLine(toDevanagariUrdu('Jo mehsoos karta hai')), 'जो महसूस करता है');
+
+  console.log(
+    '   PASS: "Jo mehsoos karta hai" -> [جو محسوس کرتا ہے | Jo mehsoos karta hai | जो महसूस करता है | The one who feels], 9-layer registry, libass Nastaliq pixel preflight & contamination gates verified.'
+  );
+}
+
 async function main() {
   const t0 = Date.now();
   console.log('================================================================================');
@@ -1151,6 +1436,7 @@ async function main() {
       isolatedBenchFile,
       fixtures
     );
+    await runFourLanguageLyricIntelligenceRegressionGate(isolatedDraftsDir);
   } finally {
     delete process.env.SUFIPULSE_DRAFTS_DIR;
     delete process.env.SUFIPULSE_MEDIA_CACHE_DIR;

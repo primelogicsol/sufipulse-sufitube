@@ -43,12 +43,16 @@ export async function POST(request: NextRequest) {
     const detectedAssetId = extractSourceAssetId(sunoUrl || (/^https?:\/\/suno\.com\//i.test(title) || /^[0-9a-f-]{36}$/i.test(title) ? title : ''));
     if(sunoUrl&&!detectedAssetId)return NextResponse.json({error:'Valid Suno song URL or asset ID required',code:'INVALID_SUNO_ID'},{status:400});
 
+    const validModes = ['single', 'multi_part', 'composite', 'medley'] as const;
+    const chosenMode = validModes.includes(body.compositionMode) ? body.compositionMode : 'single';
     const draft = pipelineDraftStorage.createDraft({
       title: title || (detectedAssetId ? `Suno Release (${detectedAssetId.slice(0, 8)})` : 'New Release'),
       slug: body.slug,
       lyricsText: body.lyricsText,
       primaryLanguage: body.primaryLanguage || 'ur',
       initialSourceAssetId: detectedAssetId || undefined,
+      compositionMode: chosenMode,
+      expectedPartCount: body.expectedPartCount ? Number(body.expectedPartCount) : undefined,
     });
 
     // Metadata only. Real audio requires the authorized import endpoint.

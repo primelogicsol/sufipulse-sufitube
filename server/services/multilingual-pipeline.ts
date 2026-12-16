@@ -13,7 +13,10 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import type { ReconciledMasterTimeline } from '@/server/types/pipeline-draft';
+import type {
+  ReconciledMasterTimeline,
+  VocalOnsetAndInstrumentalConfig,
+} from '@/server/types/pipeline-draft';
 import {
   parseCanonicalPoemDocument,
   alignVocalPhrasesToTimeline,
@@ -23,12 +26,33 @@ import { FOOTPRINTS_BEHIND_LEXICON } from './footprints-behind-lexicon';
 import {
   devanagariToRoman,
   devanagariToUrdu,
+  detectLanguageAndScript,
   normalizeRenderedCaptionLine,
   sanitizeLyricLine,
+  toDevanagariUrdu,
   toRomanUrdu,
+  toUrduNastaliq,
+  urduToRomanUrdu as translitUrduToRomanUrdu,
 } from '@/lib/transliteration';
+import {
+  areUrduScriptsPhoneticallyAligned,
+  type TrackGenerationProvenance,
+  validateDevanagariTrack,
+  validateEnglishTrack,
+  validateRomanUrduTrack,
+  validateUrduTrack,
+} from '@/lib/language-script-intelligence';
+import { translatePoeticUrduClauseContextually } from './contextual-urdu-english-translator';
 
-export { devanagariToRoman, devanagariToUrdu, normalizeRenderedCaptionLine, sanitizeLyricLine, toRomanUrdu };
+export {
+  devanagariToRoman,
+  devanagariToUrdu,
+  normalizeRenderedCaptionLine,
+  sanitizeLyricLine,
+  toDevanagariUrdu,
+  toRomanUrdu,
+  toUrduNastaliq,
+};
 
 function getPersistentLexiconPath(): string {
   if (process.env.SUFIPULSE_LEXICON_CACHE_FILE) {
@@ -66,9 +90,18 @@ export interface MultilingualLineEntry {
   devanagariUrdu: string;
   speaker?: string;
   section?: string;
+  alignmentMode?: string;
   confidence?: number;
   additionalLanguages?: Record<string, string>;
   isProductionDirection: boolean;
+  sourceLanguage?: 'ur' | 'en' | 'mixed' | 'unknown';
+  sourceScript?: 'Arab' | 'Deva' | 'Latn' | 'Mixed' | 'Neutral';
+  trackProvenance?: {
+    ur: TrackGenerationProvenance;
+    'en-rom': TrackGenerationProvenance;
+    'ur-deva': TrackGenerationProvenance;
+    en: TrackGenerationProvenance;
+  };
   words?: Array<{
     text: string;
     startSeconds: number;
@@ -76,16 +109,28 @@ export interface MultilingualLineEntry {
   }>;
 }
 
+export interface IndependentLanguageTrackDescriptor {
+  code: string;
+  label: string;
+  languageIdentity: 'ur' | 'en';
+  scriptIdentity: 'Arab' | 'Latn' | 'Deva';
+  direction: 'rtl' | 'ltr';
+  isOriginal: boolean;
+  validated: boolean;
+  status: 'approved' | 'draft';
+}
+
 export interface MultilingualPackage {
   revision: number;
   masterDurationSeconds: number;
   primaryLanguage: string;
+  vocalOnsetConfig?: VocalOnsetAndInstrumentalConfig;
   languages: {
-    ur: { code: 'ur'; label: 'Urdu (Nastaliq)'; isOriginal: boolean; status: 'approved' | 'draft' };
-    en: { code: 'en'; label: 'English (Sufi Translation)'; isOriginal: boolean; status: 'approved' | 'draft' };
-    'en-rom': { code: 'en-rom'; label: 'Roman Urdu'; isOriginal: boolean; status: 'approved' | 'draft' };
-    'ur-deva': { code: 'ur-deva'; label: 'Urdu (Devanagari)'; isOriginal: boolean; status: 'approved' | 'draft' };
-    [key: string]: { code: string; label: string; isOriginal: boolean; status: 'approved' | 'draft' };
+    ur: IndependentLanguageTrackDescriptor & { code: 'ur'; label: 'Urdu (Nastaliq)' };
+    en: IndependentLanguageTrackDescriptor & { code: 'en'; label: 'English (Sufi Translation)' };
+    'en-rom': IndependentLanguageTrackDescriptor & { code: 'en-rom'; label: 'Roman Urdu' };
+    'ur-deva': IndependentLanguageTrackDescriptor & { code: 'ur-deva'; label: 'Urdu (Devanagari)' };
+    [key: string]: { code: string; label: string; isOriginal: boolean; status: 'approved' | 'draft'; [k: string]: any };
   };
   lines: MultilingualLineEntry[];
   generatedAt: string;
@@ -176,69 +221,29 @@ const POETIC_VERSE_TRANSLATIONS: Record<string, string> = {
 
 export function urduToDevanagari(text: string): string {
   if (!text) return '';
-  let result = text.trim();
-
-  const sortedEntries = Object.entries(SUFI_VOCABULARY_LEXICON).sort((a, b) => b[0].length - a[0].length);
-  for (const [urduWord, mapped] of sortedEntries) {
-    const regex = new RegExp(urduWord, 'g');
-    result = result.replace(regex, mapped.deva);
-  }
-
-  let out = '';
-  for (let i = 0; i < result.length; i++) {
-    const ch = result[i];
-    if (URDU_TO_DEVANAGARI_CHAR_MAP[ch]) {
-      out += URDU_TO_DEVANAGARI_CHAR_MAP[ch];
-    } else {
-      out += ch;
-    }
-  }
-
-  return out.replace(/\s+/g, ' ').trim();
+  return toDevanagariUrdu(text);
 }
 
 export function urduToRomanUrdu(text: string): string {
   if (!text) return '';
-  let result = text.trim();
-
-  const sortedEntries = Object.entries(SUFI_VOCABULARY_LEXICON).sort((a, b) => b[0].length - a[0].length);
-  for (const [urduWord, mapped] of sortedEntries) {
-    const regex = new RegExp(urduWord, 'g');
-    result = result.replace(regex, mapped.roman);
-  }
-
-  const charRomanMap: Record<string, string> = {
-    'ا': 'a', 'آ': 'aa', 'ب': 'b', 'پ': 'p', 'ت': 't', 'ٹ': 't', 'ث': 's',
-    'ج': 'j', 'چ': 'ch', 'ح': 'h', 'خ': 'kh', 'د': 'd', 'ڈ': 'd', 'ذ': 'z',
-    'ر': 'r', 'ڑ': 'r', 'ز': 'z', 'ژ': 'zh', 'س': 's', 'ش': 'sh', 'ص': 's',
-    'ض': 'z', 'ط': 't', 'ظ': 'z', 'ع': 'a', 'غ': 'gh', 'ف': 'f', 'ق': 'q',
-    'ک': 'k', 'گ': 'g', 'ل': 'l', 'م': 'm', 'ن': 'n', 'ں': 'n', 'و': 'o',
-    'ہ': 'h', 'ھ': 'h', 'ی': 'i', 'ے': 'e',
-  };
-
-  let out = '';
-  for (let i = 0; i < result.length; i++) {
-    const ch = result[i];
-    if (charRomanMap[ch]) {
-      out += charRomanMap[ch];
-    } else {
-      out += ch;
-    }
-  }
-
-  return out.replace(/\s+/g, ' ').trim();
+  return toRomanUrdu(translitUrduToRomanUrdu(text));
 }
 
-export function translateSufiEnglish(text: string): string {
+export function translateSufiEnglish(
+  text: string,
+  context?: { prevRomanText?: string; nextRomanText?: string }
+): string {
   if (!text) return '';
   const trimmed = text.trim();
 
-  if (/^[A-Za-z0-9\s.,!?'"()-]+$/.test(trimmed)) {
-    return trimmed;
-  }
-
   if (trimmed.startsWith('[') && trimmed.endsWith(']')) return trimmed;
   if (trimmed.startsWith('(') && trimmed.endsWith(')')) return trimmed;
+
+  // Section 05: Latin script alone NEVER proves English — only pass through verified English text!
+  const detected = detectLanguageAndScript(trimmed);
+  if (detected.script === 'Latn' && detected.isEnglish && !detected.isRomanUrdu) {
+    return trimmed;
+  }
 
   // 1. Check poetic verse full matches
   if (POETIC_VERSE_TRANSLATIONS[trimmed]) {
@@ -250,30 +255,22 @@ export function translateSufiEnglish(text: string): string {
     return SUFI_VOCABULARY_LEXICON[trimmed].en;
   }
 
-  // 3. Poetic translation construction
-  let translation = trimmed;
-  let translatedAny = false;
-
-  const sortedEntries = Object.entries(SUFI_VOCABULARY_LEXICON).sort((a, b) => b[0].length - a[0].length);
-  for (const [urduWord, mapped] of sortedEntries) {
-    if (translation.includes(urduWord)) {
-      translation = translation.replace(new RegExp(urduWord, 'g'), ` ${mapped.en} `);
-      translatedAny = true;
-    }
+  // 3. Contextual Urdu poetic clause grammar resolver (considers surrounding poetic lines)
+  const urduForm = detected.script === 'Arab' ? trimmed : toUrduNastaliq(trimmed);
+  const romanForm = detected.script === 'Latn' ? trimmed : toRomanUrdu(trimmed);
+  const contextual = translatePoeticUrduClauseContextually({
+    rawText: trimmed,
+    urduText: urduForm,
+    romanText: romanForm,
+    prevRomanText: context?.prevRomanText,
+    nextRomanText: context?.nextRomanText,
+  });
+  if (contextual && validateEnglishTrack(contextual, romanForm).valid) {
+    return contextual;
   }
 
-  if (translatedAny) {
-    // Gracefully transliterate any untranslated Arabic/Urdu words rather than blanking them
-    translation = translation.replace(/[\u0600-\u06FF]+/g, (match) => urduToRomanUrdu(match));
-    translation = translation.replace(/\s+/g, ' ').trim();
-    if (translation.length > 0) {
-      // Capitalize first letter
-      return translation.charAt(0).toUpperCase() + translation.slice(1);
-    }
-  }
-
-  // Never invent generic spiritual filler when no verified English translation exists.
-  // Missing English stays blank and must be supplied by a real translation source.
+  // Never reproduce Roman Urdu as English or invent mixed Roman+English filler.
+  // Lines requiring neural translation stay empty here and are hydrated by vocalized NLLB-200 (`urd_Arab -> eng_Latn`).
   return '';
 }
 
@@ -328,11 +325,25 @@ export function generateMultilingualPackage(
   }
 
   const timelineLines = masterTimeline.lines || [];
+  const vocalNeighbors = timelineLines
+    .filter((l) => !l.isProductionDirection && sanitizeLyricLine(l.text))
+    .map((l) => ({
+      lineIndex: l.lineIndex,
+      roman: toRomanUrdu(l.romanUrdu || l.text),
+    }));
+  const neighborIndexMap = new Map<number, number>();
+  vocalNeighbors.forEach((v, idx) => neighborIndexMap.set(v.lineIndex, idx));
+
+  let allUrduValid = true;
+  let allRomanValid = true;
+  let allDevaValid = true;
+  let allEnValid = true;
 
   for (const line of timelineLines) {
     if (line.isProductionDirection) continue;
 
-    const rawText = sanitizeLyricLine(line.text);
+    const rawOriginalLineText = String(line.text || '');
+    const rawText = sanitizeLyricLine(rawOriginalLineText);
     if (!rawText) continue;
 
     const normalizeLookup = (value: string) =>
@@ -345,8 +356,10 @@ export function generateMultilingualPackage(
 
     const normalizedRaw = normalizeLookup(rawText);
     const manualCached = [
+      draftMultilingualCache?.[rawOriginalLineText],
       draftMultilingualCache?.[normalizedRaw],
       draftMultilingualCache?.[rawText],
+      persistentLexicon[rawOriginalLineText],
       persistentLexicon[normalizedRaw],
       persistentLexicon[rawText],
     ].find((e) => e?.source === 'manual');
@@ -368,61 +381,154 @@ export function generateMultilingualPackage(
         ([key]) => normalizeLookup(key) === normalizedRaw
       )?.[1];
 
-    const containsArabic = /[\u0600-\u06FF]/.test(rawText);
-    const containsDevanagari = /[\u0900-\u097F]/.test(rawText);
+    const detectedSource = detectLanguageAndScript(rawText);
+    const isUrduFamilySource =
+      detectedSource.language === 'ur' ||
+      detectedSource.script === 'Arab' ||
+      detectedSource.script === 'Deva';
     const cleanVal = (value?: string) => sanitizeLyricLine(value);
-    const isLatinOnly = (value?: string) => {
-      const c = cleanVal(value);
-      return (
-        Boolean(c) &&
-        /[A-Za-z]/.test(c) &&
-        !/[\u0600-\u06FF\u0900-\u097F]/.test(c) &&
-        !c.includes('(Translating')
-      );
-    };
-    const isArabicScript = (value?: string) => {
-      const c = cleanVal(value);
-      return Boolean(c) && /[\u0600-\u06FF]/.test(c) && !/[\u0900-\u097F]/.test(c);
-    };
-    const isDevanagariScript = (value?: string) => {
-      const c = cleanVal(value);
-      return Boolean(c) && /[\u0900-\u097F]/.test(c);
-    };
 
-    // Strict same-line language binding + global trailing-punctuation caption normalization.
-    // Original literary manuscript remains preserved separately in `originalText` / `canonicalLyrics`.
+    const isPureUrdu = (value?: string) => validateUrduTrack(cleanVal(value)).valid;
+    const isPureRoman = (value?: string) => validateRomanUrduTrack(cleanVal(value)).valid;
+    const isPureDeva = (value?: string) => validateDevanagariTrack(cleanVal(value)).valid;
+    const isPureEnglish = (value?: string, romRef?: string) =>
+      validateEnglishTrack(cleanVal(value), romRef).valid;
+
     const isManualCached = cached?.source === 'manual';
-    const urduNastaliq = normalizeRenderedCaptionLine(
-      (isManualCached && isArabicScript(cached?.urduNastaliq) ? cleanVal(cached.urduNastaliq) : '') ||
-      (isArabicScript(line.urduNastaliq) ? cleanVal(line.urduNastaliq) : '') ||
-      (isArabicScript(cached?.urduNastaliq) ? cleanVal(cached.urduNastaliq) : '') ||
-      lex?.urdu ||
-      (containsArabic ? rawText : '') ||
-      (containsDevanagari ? devanagariToUrdu(rawText) : '')
-    );
-    const english = normalizeRenderedCaptionLine(
-      (isManualCached && isLatinOnly(cached?.englishTranslation) ? cleanVal(cached.englishTranslation) : '') ||
-      (isLatinOnly(line.englishTranslation) ? cleanVal(line.englishTranslation) : '') ||
-      (isLatinOnly(cached?.englishTranslation) ? cleanVal(cached.englishTranslation) : '') ||
-      lex?.en ||
-      translateSufiEnglish(rawText)
-    );
-    const roman = normalizeRenderedCaptionLine(
-      (isManualCached && isLatinOnly(cached?.romanUrdu) ? cleanVal(cached.romanUrdu) : '') ||
-      (isLatinOnly(line.romanUrdu) ? cleanVal(line.romanUrdu) : '') ||
-      (isLatinOnly(cached?.romanUrdu) ? cleanVal(cached.romanUrdu) : '') ||
-      lex?.rom ||
-      (containsArabic ? urduToRomanUrdu(rawText) : '') ||
-      (containsDevanagari ? devanagariToRoman(rawText) : '') ||
-      toRomanUrdu(rawText)
-    );
-    const deva = normalizeRenderedCaptionLine(
-      (isManualCached && isDevanagariScript(cached?.devanagariUrdu) ? cleanVal(cached.devanagariUrdu) : '') ||
-      (isDevanagariScript(line.devanagariUrdu) ? cleanVal(line.devanagariUrdu) : '') ||
-      (isDevanagariScript(cached?.devanagariUrdu) ? cleanVal(cached.devanagariUrdu) : '') ||
-      lex?.deva ||
-      (containsDevanagari ? rawText : containsArabic ? urduToDevanagari(rawText) : '')
-    );
+    const nIdx = neighborIndexMap.get(line.lineIndex) ?? -1;
+    const prevRomanText = nIdx > 0 ? vocalNeighbors[nIdx - 1].roman : undefined;
+    const nextRomanText =
+      nIdx >= 0 && nIdx + 1 < vocalNeighbors.length ? vocalNeighbors[nIdx + 1].roman : undefined;
+
+    // Track 02: Roman Urdu
+    let romProvenance: TrackGenerationProvenance = 'transliteration_engine';
+    let rawRomanCandidate = '';
+    if (isManualCached && isPureRoman(cached?.romanUrdu)) {
+      rawRomanCandidate = cleanVal(cached.romanUrdu);
+      romProvenance = 'manual';
+    } else if (isPureRoman(line.romanUrdu)) {
+      rawRomanCandidate = cleanVal(line.romanUrdu);
+      romProvenance = cached?.source === 'manual' ? 'manual' : 'canonical_source';
+    } else if (isPureRoman(cached?.romanUrdu)) {
+      rawRomanCandidate = cleanVal(cached.romanUrdu);
+      romProvenance = 'lexicon';
+    } else if (lex?.rom) {
+      rawRomanCandidate = lex.rom;
+      romProvenance = 'lexicon';
+    } else if (detectedSource.script === 'Deva') {
+      rawRomanCandidate = devanagariToRoman(rawText);
+    } else if (detectedSource.script === 'Arab') {
+      rawRomanCandidate = urduToRomanUrdu(rawText);
+    } else if (detectedSource.isRomanUrdu) {
+      rawRomanCandidate = toRomanUrdu(rawText);
+      romProvenance = 'canonical_source';
+    } else {
+      rawRomanCandidate = toRomanUrdu(rawText);
+    }
+    const roman = normalizeRenderedCaptionLine(rawRomanCandidate);
+
+    // Track 01: Pure Urdu Nastaliq (must also phonetically match Roman Urdu unless manually locked!)
+    let urProvenance: TrackGenerationProvenance = 'transliteration_engine';
+    let rawUrduCandidate = '';
+    const lineUrAligned =
+      isPureUrdu(line.urduNastaliq) &&
+      (isManualCached ||
+        detectedSource.script !== 'Latn' ||
+        areUrduScriptsPhoneticallyAligned(line.urduNastaliq, roman, toDevanagariUrdu(rawText)));
+    const cachedUrAligned =
+      isPureUrdu(cached?.urduNastaliq) &&
+      (isManualCached ||
+        areUrduScriptsPhoneticallyAligned(
+          cached?.urduNastaliq,
+          roman,
+          cached?.devanagariUrdu || toDevanagariUrdu(rawText)
+        ));
+
+    if (isManualCached && isPureUrdu(cached?.urduNastaliq)) {
+      rawUrduCandidate = cleanVal(cached.urduNastaliq);
+      urProvenance = 'manual';
+    } else if (detectedSource.isRomanUrdu) {
+      // Roman Urdu source ALWAYS uses deterministic Urdu Nastaliq orthographic engine unless manually locked
+      rawUrduCandidate = lex?.urdu || toUrduNastaliq(rawText);
+    } else if (lineUrAligned) {
+      rawUrduCandidate = cleanVal(line.urduNastaliq);
+      urProvenance = detectedSource.script === 'Arab' ? 'canonical_source' : 'transliteration_engine';
+    } else if (cachedUrAligned) {
+      rawUrduCandidate = cleanVal(cached.urduNastaliq);
+      urProvenance = 'lexicon';
+    } else if (lex?.urdu) {
+      rawUrduCandidate = lex.urdu;
+      urProvenance = 'lexicon';
+    } else if (detectedSource.script === 'Arab') {
+      rawUrduCandidate = toUrduNastaliq(rawText);
+      urProvenance = 'canonical_source';
+    } else if (isUrduFamilySource) {
+      rawUrduCandidate = toUrduNastaliq(rawText);
+    }
+    const urduNastaliq = normalizeRenderedCaptionLine(rawUrduCandidate);
+
+    // Track 03: Pure Urdu-Preserving Devanagari (NEVER Hindi neural synonym translation!)
+    let devaProvenance: TrackGenerationProvenance = 'transliteration_engine';
+    let rawDevaCandidate = '';
+    const lineDevaAligned =
+      isPureDeva(line.devanagariUrdu) &&
+      cached?.source !== 'neural' &&
+      (isManualCached ||
+        detectedSource.script === 'Deva' ||
+        areUrduScriptsPhoneticallyAligned(urduNastaliq || toUrduNastaliq(rawText), roman, line.devanagariUrdu));
+    const cachedDevaAligned =
+      isPureDeva(cached?.devanagariUrdu) &&
+      cached?.source !== 'neural' &&
+      areUrduScriptsPhoneticallyAligned(urduNastaliq || toUrduNastaliq(rawText), roman, cached?.devanagariUrdu);
+
+    if (isManualCached && isPureDeva(cached?.devanagariUrdu)) {
+      rawDevaCandidate = cleanVal(cached.devanagariUrdu);
+      devaProvenance = 'manual';
+    } else if (detectedSource.isRomanUrdu) {
+      rawDevaCandidate = lex?.deva || toDevanagariUrdu(rawText);
+    } else if (lineDevaAligned) {
+      rawDevaCandidate = cleanVal(line.devanagariUrdu);
+      devaProvenance = detectedSource.script === 'Deva' ? 'canonical_source' : 'transliteration_engine';
+    } else if (cachedDevaAligned) {
+      rawDevaCandidate = cleanVal(cached.devanagariUrdu);
+      devaProvenance = 'lexicon';
+    } else if (lex?.deva) {
+      rawDevaCandidate = lex.deva;
+      devaProvenance = 'lexicon';
+    } else if (detectedSource.script === 'Deva') {
+      rawDevaCandidate = rawText;
+      devaProvenance = 'canonical_source';
+    } else if (isUrduFamilySource) {
+      rawDevaCandidate = toDevanagariUrdu(rawText);
+    } else if (urduNastaliq) {
+      rawDevaCandidate = toDevanagariUrdu(urduNastaliq);
+    }
+    const deva = normalizeRenderedCaptionLine(rawDevaCandidate);
+
+    // Track 04: Contextual English Translation (strictly rejects Roman Urdu!)
+    let enProvenance: TrackGenerationProvenance = 'contextual_poetic_engine';
+    let rawEnCandidate = '';
+    if (isManualCached && isPureEnglish(cached?.englishTranslation, roman)) {
+      rawEnCandidate = cleanVal(cached.englishTranslation);
+      enProvenance = 'manual';
+    } else if (isPureEnglish(line.englishTranslation, roman)) {
+      rawEnCandidate = cleanVal(line.englishTranslation);
+      enProvenance = cached?.source === 'neural' ? 'local_neural' : 'lexicon';
+    } else if (isPureEnglish(cached?.englishTranslation, roman)) {
+      rawEnCandidate = cleanVal(cached.englishTranslation);
+      enProvenance = cached?.source === 'neural' ? 'local_neural' : 'lexicon';
+    } else if (lex?.en && isPureEnglish(lex.en, roman)) {
+      rawEnCandidate = lex.en;
+      enProvenance = 'lexicon';
+    } else {
+      rawEnCandidate = translateSufiEnglish(rawText, { prevRomanText, nextRomanText });
+    }
+    const english = normalizeRenderedCaptionLine(rawEnCandidate);
+
+    if (!validateUrduTrack(urduNastaliq).valid) allUrduValid = false;
+    if (!validateRomanUrduTrack(roman).valid) allRomanValid = false;
+    if (!validateDevanagariTrack(deva).valid) allDevaValid = false;
+    if (!validateEnglishTrack(english, roman).valid) allEnValid = false;
 
     lines.push({
       lineIndex: line.lineIndex,
@@ -436,8 +542,17 @@ export function generateMultilingualPackage(
       devanagariUrdu: deva,
       speaker: line.speaker || 'शायर',
       section: line.section,
+      alignmentMode: line.alignmentMode,
       confidence: line.confidence ?? 0,
       isProductionDirection: false,
+      sourceLanguage: detectedSource.language,
+      sourceScript: detectedSource.script,
+      trackProvenance: {
+        ur: urProvenance,
+        'en-rom': romProvenance,
+        'ur-deva': devaProvenance,
+        en: enProvenance,
+      },
       words: line.words
         ? line.words.map((w) => ({
             text: sanitizeLyricLine(w.text),
@@ -452,11 +567,48 @@ export function generateMultilingualPackage(
     revision: masterTimeline.revision,
     masterDurationSeconds: durationSec,
     primaryLanguage,
+    ...(masterTimeline.vocalOnsetConfig ? { vocalOnsetConfig: masterTimeline.vocalOnsetConfig } : {}),
     languages: {
-      ur: { code: 'ur', label: 'Urdu (Nastaliq)', isOriginal: true, status: 'approved' },
-      en: { code: 'en', label: 'English (Sufi Translation)', isOriginal: false, status: 'draft' },
-      'en-rom': { code: 'en-rom', label: 'Roman Urdu', isOriginal: false, status: 'draft' },
-      'ur-deva': { code: 'ur-deva', label: 'Urdu (Devanagari)', isOriginal: false, status: 'draft' },
+      ur: {
+        code: 'ur',
+        label: 'Urdu (Nastaliq)',
+        languageIdentity: 'ur',
+        scriptIdentity: 'Arab',
+        direction: 'rtl',
+        isOriginal: primaryLanguage === 'ur',
+        validated: lines.length > 0 && allUrduValid,
+        status: lines.length > 0 && allUrduValid ? 'approved' : 'draft',
+      },
+      en: {
+        code: 'en',
+        label: 'English (Sufi Translation)',
+        languageIdentity: 'en',
+        scriptIdentity: 'Latn',
+        direction: 'ltr',
+        isOriginal: primaryLanguage === 'en',
+        validated: lines.length > 0 && allEnValid,
+        status: lines.length > 0 && allEnValid ? 'approved' : 'draft',
+      },
+      'en-rom': {
+        code: 'en-rom',
+        label: 'Roman Urdu',
+        languageIdentity: 'ur',
+        scriptIdentity: 'Latn',
+        direction: 'ltr',
+        isOriginal: primaryLanguage === 'en-rom',
+        validated: lines.length > 0 && allRomanValid,
+        status: lines.length > 0 && allRomanValid ? 'approved' : 'draft',
+      },
+      'ur-deva': {
+        code: 'ur-deva',
+        label: 'Urdu (Devanagari)',
+        languageIdentity: 'ur',
+        scriptIdentity: 'Deva',
+        direction: 'ltr',
+        isOriginal: primaryLanguage === 'ur-deva' || primaryLanguage === 'hi',
+        validated: lines.length > 0 && allDevaValid,
+        status: lines.length > 0 && allDevaValid ? 'approved' : 'draft',
+      },
     },
     lines,
     generatedAt: new Date().toISOString(),

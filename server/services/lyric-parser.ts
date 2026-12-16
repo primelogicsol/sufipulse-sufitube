@@ -22,7 +22,16 @@
  *      - Subtitles stop cleanly before Part B.
  */
 
-import { devanagariToRoman, devanagariToUrdu, sanitizeLyricLine } from '@/lib/transliteration';
+import {
+  devanagariToRoman,
+  devanagariToUrdu,
+  detectLanguageAndScript,
+  sanitizeLyricLine,
+  toDevanagariUrdu,
+  toRomanUrdu,
+  toUrduNastaliq,
+} from '@/lib/transliteration';
+import { translatePoeticUrduClauseContextually } from './contextual-urdu-english-translator';
 import { FOOTPRINTS_BEHIND_LEXICON } from './footprints-behind-lexicon';
 
 export interface ParsedVocalLine {
@@ -921,18 +930,40 @@ export function parseCanonicalPoemDocument(rawText: string): StructuredPoemDocum
       FOOTPRINTS_BEHIND_LEXICON[cleanLyric] ||
       FOOTPRINTS_BEHIND_LEXICON[cleanLyric.replace(/[,\.?!।]$/, '')];
 
-    const hasArabic = /[\u0600-\u06FF]/.test(cleanLyric);
-    const hasDeva = /[\u0900-\u097F]/.test(cleanLyric);
+    const detected = detectLanguageAndScript(cleanLyric);
+    const isUrduFamily = detected.language === 'ur' || detected.script === 'Arab' || detected.script === 'Deva';
+    const hasDeva = detected.script === 'Deva';
+    const hasArabic = detected.script === 'Arab';
     const vocalEntry: ParsedVocalLine = {
       vocalIndex: vIndex,
       lineIndex: i,
       section: currentSection,
       speaker: currentSpeaker || 'कोरस',
       text: cleanLyric,
-      urduNastaliq: lex?.urdu || (hasArabic ? cleanLyric : hasDeva ? devanagariToUrdu(cleanLyric) : undefined),
-      englishTranslation: lex?.en,
-      romanUrdu: lex?.rom || (hasDeva ? devanagariToRoman(cleanLyric) : undefined),
-      devanagariUrdu: lex?.deva || (hasDeva ? cleanLyric : undefined),
+      urduNastaliq:
+        lex?.urdu ||
+        (hasArabic
+          ? cleanLyric
+          : hasDeva
+          ? devanagariToUrdu(cleanLyric)
+          : isUrduFamily
+          ? toUrduNastaliq(cleanLyric)
+          : undefined),
+      englishTranslation: lex?.en || (detected.isEnglish && !detected.isRomanUrdu ? cleanLyric : undefined),
+      romanUrdu:
+        lex?.rom ||
+        (hasDeva
+          ? devanagariToRoman(cleanLyric)
+          : isUrduFamily
+          ? toRomanUrdu(cleanLyric)
+          : undefined),
+      devanagariUrdu:
+        lex?.deva ||
+        (hasDeva
+          ? cleanLyric
+          : isUrduFamily
+          ? toDevanagariUrdu(cleanLyric)
+          : undefined),
       confidence: lex ? 0.98 : 0.85,
     };
 
@@ -945,6 +976,22 @@ export function parseCanonicalPoemDocument(rawText: string): StructuredPoemDocum
       section: currentSection,
       vocalIndex: vIndex,
     });
+  }
+
+  // Contextual poetic English pass across neighboring lines for Urdu / Roman Urdu / Devanagari poems
+  for (let idx = 0; idx < vocalLines.length; idx++) {
+    const cur = vocalLines[idx];
+    if (cur.englishTranslation) continue;
+    const contextualEn = translatePoeticUrduClauseContextually({
+      rawText: cur.text,
+      urduText: cur.urduNastaliq || '',
+      romanText: cur.romanUrdu || '',
+      prevRomanText: idx > 0 ? vocalLines[idx - 1].romanUrdu : undefined,
+      nextRomanText: idx + 1 < vocalLines.length ? vocalLines[idx + 1].romanUrdu : undefined,
+    });
+    if (contextualEn) {
+      cur.englishTranslation = contextualEn;
+    }
   }
 
   return {

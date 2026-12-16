@@ -58,24 +58,60 @@ export function formatAssTime(seconds: number): string {
 function getTextForLanguage(line: MultilingualLineEntry, langCode: string): string {
   if (line.isProductionDirection) return '';
   let raw = '';
+  // STRICT NO-FALLBACK INVARIANT: Never substitute `line.originalText` for a missing language track!
   switch (langCode) {
     case 'ur':
-      raw = line.urduNastaliq || line.originalText;
+      raw = line.urduNastaliq || '';
       break;
     case 'en':
-      raw = line.englishTranslation;
+      raw = line.englishTranslation || '';
       break;
     case 'en-rom':
-      raw = line.romanUrdu;
+      raw = line.romanUrdu || '';
       break;
     case 'ur-deva':
-      raw = line.devanagariUrdu || line.originalText;
+      raw = line.devanagariUrdu || '';
       break;
     default:
-      raw = line.additionalLanguages?.[langCode] || line.originalText;
+      raw = line.additionalLanguages?.[langCode] || '';
       break;
   }
   return normalizeRenderedCaptionLine(raw);
+}
+
+function clampEntryAgainstVocalOnsetConfig(
+  entry: MultilingualLineEntry,
+  pkg: MultilingualPackage
+): { start: number; end: number } | null {
+  const cfg = pkg.vocalOnsetConfig;
+  const minOnset = Math.max(0, Number(cfg?.firstVocalOnsetSeconds || 0));
+  const maxLastEnd =
+    cfg?.lockedLastVocalEnd && typeof cfg?.lastVocalEndSeconds === 'number'
+      ? Number(cfg.lastVocalEndSeconds)
+      : pkg.masterDurationSeconds > 0
+      ? pkg.masterDurationSeconds
+      : Infinity;
+
+  let start = Math.max(minOnset, Number(entry.startSeconds || 0));
+  let end = Math.min(maxLastEnd, Number(entry.endSeconds || 0));
+
+  if (Array.isArray(cfg?.instrumentalIntervals)) {
+    for (const iv of cfg!.instrumentalIntervals) {
+      if (iv.source !== 'admin_override' || iv.kind === 'introduction') continue;
+      if (start >= iv.startSeconds - 0.01 && end <= iv.endSeconds + 0.01) {
+        return null;
+      }
+      if (start < iv.startSeconds && end > iv.startSeconds && end <= iv.endSeconds) {
+        end = iv.startSeconds;
+      } else if (start >= iv.startSeconds && start < iv.endSeconds && end > iv.endSeconds) {
+        start = iv.endSeconds;
+      }
+    }
+  }
+
+  if (end <= start + 0.02) return null;
+  if (pkg.masterDurationSeconds > 0 && start >= pkg.masterDurationSeconds - 0.02) return null;
+  return { start, end };
 }
 
 export function compileVtt(pkg: MultilingualPackage, langCode: string): string {
@@ -85,9 +121,11 @@ export function compileVtt(pkg: MultilingualPackage, langCode: string): string {
   for (const entry of pkg.lines) {
     const text = getTextForLanguage(entry, langCode);
     if (!text) continue;
+    const win = clampEntryAgainstVocalOnsetConfig(entry, pkg);
+    if (!win) continue;
 
-    const start = formatVttTime(entry.startSeconds);
-    const end = formatVttTime(entry.endSeconds);
+    const start = formatVttTime(win.start);
+    const end = formatVttTime(win.end);
 
     lines.push(String(cueIdx));
     lines.push(`${start} --> ${end}`);
@@ -106,9 +144,11 @@ export function compileSrt(pkg: MultilingualPackage, langCode: string): string {
   for (const entry of pkg.lines) {
     const text = getTextForLanguage(entry, langCode);
     if (!text) continue;
+    const win = clampEntryAgainstVocalOnsetConfig(entry, pkg);
+    if (!win) continue;
 
-    const start = formatSrtTime(entry.startSeconds);
-    const end = formatSrtTime(entry.endSeconds);
+    const start = formatSrtTime(win.start);
+    const end = formatSrtTime(win.end);
 
     lines.push(String(cueIdx));
     lines.push(`${start} --> ${end}`);

@@ -146,7 +146,11 @@ async function exportAudio() {
       mp3Button.waitFor({ state: 'visible', timeout: 10_000 }).then(() => 'mp3button').catch(() => 'none'),
     ]);
 
-    if (nextStep === 'confirm') await confirm.click();
+    if (nextStep === 'confirm') {
+      const caption = await confirm.innerText().catch(() => '');
+      if (/unlock/i.test(caption)) throw new Error('Suno requires explicit download credit approval. Approve the download directly in Suno before retrying.');
+      await confirm.click();
+    }
     if (nextStep === 'mp3menu') await mp3Menu.click();
     if (nextStep === 'mp3button') await mp3Button.click();
 

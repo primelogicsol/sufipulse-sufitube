@@ -21,6 +21,7 @@ import type { MasterFormatKey } from './hybrid-studio-integrity';
 
 export interface CaptionStyleOverrides {
   highlightGoldHex?: string;
+  verticalOffsetPx?: number;
   landscape?: Partial<Record<'urdu' | 'roman' | 'hindi' | 'english', number>>;
   portrait?: Partial<Record<'urdu' | 'roman' | 'hindi' | 'english', number>>;
 }
@@ -129,11 +130,17 @@ export function computeDraftDependencyFingerprints(draft: any): DraftDependencyF
         .filter((s: any) => s && s.enabled)
         .map((s: any) => ({
           sourceVariantId: s.sourceVariantId,
-          inSeconds: Number(s.inSeconds || 0),
-          outSeconds: Number(s.outSeconds || 0),
+          inSeconds: Number(s.inSeconds ?? s.sourceInSeconds ?? 0),
+          outSeconds: Number(s.outSeconds ?? s.sourceOutSeconds ?? 0),
+          destStart: Number(s.destinationStartSeconds ?? 0),
           gainDb: Number(s.gainDb || 0),
-          fadeInMs: Number(s.fadeInMs || 0),
-          fadeOutMs: Number(s.fadeOutMs || 0),
+          normalizeLoudness: Boolean(s.normalizeLoudness),
+          fadeInMs: Number(s.fadeInMs ?? Math.round(Number(s.fadeInSeconds || 0) * 1000)),
+          fadeOutMs: Number(s.fadeOutMs ?? Math.round(Number(s.fadeOutSeconds || 0) * 1000)),
+          pan: Number(s.pan || 0),
+          silenceAfter: Number(s.intentionalSilenceAfterSeconds || 0),
+          transitionType: String(s.transition?.type || 'cut'),
+          transitionDur: Number(s.transition?.durationSeconds || 0),
           variantSha: variants[s.sourceVariantId]?.sha256 || variants[s.sourceVariantId]?.filePath || null,
         }))
     : [];

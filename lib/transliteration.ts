@@ -11,6 +11,26 @@
  *  - Authentic phonetic Roman Urdu with natural schwa deletion and divine title capitalization.
  */
 
+import {
+  detectLanguageAndScript,
+  normalizeCanonicalRomanUrdu,
+  normalizeUrduNastaliqText,
+} from './language-script-intelligence';
+import {
+  romanUrduToDevanagari,
+  romanUrduToUrdu,
+  urduNastaliqToDevanagari,
+} from './urdu-script-intelligence';
+
+export {
+  detectLanguageAndScript,
+  normalizeCanonicalRomanUrdu,
+  normalizeUrduNastaliqText,
+  romanUrduToDevanagari,
+  romanUrduToUrdu,
+  urduNastaliqToDevanagari,
+};
+
 /** Strip Markdown hard-break backslashes (`\`), stray bold wrappers, and control characters from a lyric line. */
 export function sanitizeLyricLine(raw?: string | null): string {
   if (!raw) return '';
@@ -544,10 +564,6 @@ export function toRomanUrdu(text?: string | null): string {
   if (!clean) return '';
   let out = clean;
 
-  if (/^[A-Za-z0-9\s.,!?'"()\-–—:;]+$/.test(out)) {
-    return out;
-  }
-
   if (/[\u0900-\u097F]/.test(out)) {
     out = devanagariToRoman(out);
   }
@@ -555,5 +571,43 @@ export function toRomanUrdu(text?: string | null): string {
     out = urduToRomanUrdu(out);
   }
 
-  return out.replace(/\\+$/g, '').trim();
+  return normalizeCanonicalRomanUrdu(out.replace(/\\+$/g, '').trim());
+}
+
+/**
+ * Authoritative Any-Script (Urdu, Devanagari, Roman Urdu, or Mixed) -> Pure Urdu Nastaliq resolver.
+ * Guarantees 100% pure Perso-Arabic script output with zero Latin or Devanagari contamination.
+ */
+export function toUrduNastaliq(text?: string | null): string {
+  const clean = sanitizeLyricLine(text);
+  if (!clean) return '';
+  let out = clean;
+
+  if (/[\u0900-\u097F]/.test(out)) {
+    out = devanagariToUrdu(out);
+  }
+  if (/[A-Za-z]/.test(out)) {
+    out = romanUrduToUrdu(out);
+  }
+
+  return normalizeUrduNastaliqText(out);
+}
+
+/**
+ * Authoritative Any-Script (Urdu, Devanagari, Roman Urdu, or Mixed) -> Pure Urdu-Preserving Devanagari resolver.
+ * Preserves original Urdu vocabulary & nukta phonology without substituting Hindi/Sanskrit synonyms.
+ */
+export function toDevanagariUrdu(text?: string | null): string {
+  const clean = sanitizeLyricLine(text);
+  if (!clean) return '';
+  let out = clean;
+
+  if (/[A-Za-z]/.test(out)) {
+    out = romanUrduToDevanagari(out);
+  }
+  if (/[\u0600-\u06FF]/.test(out)) {
+    out = urduNastaliqToDevanagari(out);
+  }
+
+  return out.replace(/\\+$/g, '').replace(/\s+/g, ' ').trim();
 }

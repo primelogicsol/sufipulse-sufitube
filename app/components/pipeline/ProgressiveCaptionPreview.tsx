@@ -475,7 +475,9 @@ export default function ProgressiveCaptionPreview({
 
     const topPx = resolvedCenterY - cropOriginY;
     const palette = layoutBundle.style.highlightPalette;
-    const wrappedForScript = phraseLayout.wrappedFull?.[script] || [];
+    const rawWrapped = phraseLayout.wrappedFull?.[script] || [];
+    const normalizedWrappedJoined = normalizeRenderedCaptionLine(rawWrapped.join(' '));
+    const wrappedForScript = normalizedWrappedJoined === textValue ? rawWrapped : [textValue];
     const activeRomIdx =
       captionMode === 'vocal_phrase'
         ? null

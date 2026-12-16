@@ -1,22 +1,14 @@
 /**
  * server/services/auto-translation-service.ts
  *
- * Universal 4-Language Hydration & Persistent Translation Memory Service
- * for the SufiPulse New-Release Pipeline.
+ * Universal 4-Language Hydration, Contextual Poetic Translation & Self-Healing Translation Memory
+ * for the SufiPulse Studio Production Apparatus (Sections 01–07).
  *
- * Ensures EVERY new song automatically has all 4 required scripts populated:
- *   1. Urdu (Nastaliq)      — Perso-Arabic script matching exact sung words
- *   2. Roman Urdu           — Phonetic Latin transliteration
- *   3. Hindi (Devanagari)   — Devanagari script preserving Urdu poetic vocabulary
- *   4. English              — Complete semantic translation (never empty / "(Translating...)")
- *
- * Architecture:
- *   - Tier 1: Draft-local `draft.multilingualCache` + global `.data/multilingual-lexicon-cache.json`
- *             (preserves manual inline edits across re-alignments, resets, and repeated choruses).
- *   - Tier 2: Optional configured LLM provider (`GEMINI_API_KEY` / `OPENAI_API_KEY`) if present.
- *   - Tier 3: Local offline CTranslate2 NLLB-200 neural engine (`.venv-align` + `auto_translate.py`)
- *             requiring zero external API keys and zero rate limits.
- *   - Tier 4: Deterministic bilingual lexical fallback so captions never fail even without Python.
+ * Ensures EVERY composition maintains four independently validated, synchronized language tracks:
+ *   01. Urdu (`ur` / `Arab`)       — Pure Perso-Arabic Nastaliq, RTL, zero Latin/Devanagari contamination
+ *   02. Roman Urdu (`en-rom`/`Latn`) — Consistent phonetic Roman Urdu & canonical mystical terminology
+ *   03. Devanagari (`ur-deva`/`Deva`) — Pure phonetic Devanagari preserving original Urdu vocabulary
+ *   04. English (`en` / `Latn`)    — Contextual English poetic translation (NEVER Roman Urdu!)
  */
 
 import 'server-only';
@@ -26,19 +18,34 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import type { PipelineDraft } from '@/server/types/pipeline-draft';
+import type { CanonicalLyricTruthRegistry, PipelineDraft } from '@/server/types/pipeline-draft';
 import {
   devanagariToRoman,
   devanagariToUrdu,
+  detectLanguageAndScript,
   normalizeRenderedCaptionLine,
   sanitizeLyricLine,
+  toDevanagariUrdu,
   toRomanUrdu,
+  toUrduNastaliq,
 } from '@/lib/transliteration';
 import {
+  isQuadCacheEntryPoisoned,
+  normalizeCanonicalRomanUrdu,
+  validateDevanagariTrack,
+  validateEnglishTrack,
+  validateRomanUrduTrack,
+  validateUrduTrack,
+} from '@/lib/language-script-intelligence';
+import {
   generateMultilingualPackage,
-  urduToDevanagari,
   translateSufiEnglish,
 } from '@/server/services/multilingual-pipeline';
+import {
+  postRefineSufiEnglish,
+  prepareVocalizedUrduForNllb,
+  translatePoeticUrduClauseContextually,
+} from '@/server/services/contextual-urdu-english-translator';
 
 const execFileAsync = promisify(execFile);
 
@@ -71,6 +78,67 @@ export function normalizeVerseCacheKey(raw: string): string {
     .trim();
 }
 
+function filterHealthyCacheEntries(
+  rawObj: Record<string, CachedQuadScriptEntry>
+): Record<string, CachedQuadScriptEntry> {
+  const clean: Record<string, CachedQuadScriptEntry> = {};
+  const deferredManuals: Array<[string, CachedQuadScriptEntry]> = [];
+
+  for (const [k, v] of Object.entries(rawObj)) {
+    if (!k || !v || typeof v !== 'object') continue;
+    // Manual operator entries (full or partial single-track overrides) are preserved & promoted to normalized key
+    if (v.source === 'manual') {
+      const hasAnyField = Boolean(
+        v.urduNastaliq || v.romanUrdu || v.devanagariUrdu || v.englishTranslation
+      );
+      if (
+        hasAnyField &&
+        (!v.urduNastaliq || validateUrduTrack(v.urduNastaliq).valid) &&
+        (!v.romanUrdu || validateRomanUrduTrack(v.romanUrdu).valid) &&
+        (!v.devanagariUrdu || validateDevanagariTrack(v.devanagariUrdu).valid) &&
+        (!v.englishTranslation || validateEnglishTrack(v.englishTranslation, v.romanUrdu).valid)
+      ) {
+        deferredManuals.push([k, v]);
+      }
+      continue;
+    }
+    if (!isQuadCacheEntryPoisoned(v)) {
+      // Reject non-manual entries keyed by Roman Urdu where stale NLLB runs mis-spelled Urdu/Devanagari (`کھود` instead of `خود`)
+      if (detectLanguageAndScript(k).isRomanUrdu) {
+        const expectedUr = normalizeRenderedCaptionLine(toUrduNastaliq(k));
+        const expectedDeva = normalizeRenderedCaptionLine(toDevanagariUrdu(k));
+        if (
+          normalizeRenderedCaptionLine(v.urduNastaliq) !== expectedUr ||
+          normalizeRenderedCaptionLine(v.devanagariUrdu) !== expectedDeva
+        ) {
+          continue;
+        }
+      }
+      clean[k] = v;
+    }
+  }
+
+  // Apply manual locks last so partial manual overrides merge cleanly onto normalized keys and NEVER lose to auto entries
+  for (const [k, v] of deferredManuals) {
+    const normKey = normalizeVerseCacheKey(k);
+    const base = clean[normKey] || clean[k] || ({} as Partial<CachedQuadScriptEntry>);
+    const merged: CachedQuadScriptEntry = {
+      urduNastaliq: v.urduNastaliq || base.urduNastaliq || '',
+      romanUrdu: v.romanUrdu || base.romanUrdu || '',
+      devanagariUrdu: v.devanagariUrdu || base.devanagariUrdu || '',
+      englishTranslation: v.englishTranslation || base.englishTranslation || '',
+      source: 'manual',
+      updatedAt: v.updatedAt || base.updatedAt || new Date().toISOString(),
+    };
+    clean[k] = merged;
+    if (normKey) {
+      clean[normKey] = merged;
+    }
+  }
+
+  return clean;
+}
+
 export function readGlobalMultilingualCache(): Record<string, CachedQuadScriptEntry> {
   try {
     const cachePath = getGlobalCachePath();
@@ -83,10 +151,11 @@ export function readGlobalMultilingualCache(): Record<string, CachedQuadScriptEn
     }
     const parsed = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
     if (parsed && typeof parsed === 'object') {
-      memoryCache = parsed;
+      const sanitized = filterHealthyCacheEntries(parsed);
+      memoryCache = sanitized;
       memoryCachePath = cachePath;
       memoryCacheMtimeMs = stat.mtimeMs;
-      return parsed;
+      return sanitized;
     }
   } catch (err: any) {
     console.warn('[auto-translation] Could not read global multilingual cache:', err?.message || err);
@@ -104,8 +173,10 @@ export function writeGlobalMultilingualCache(entries: Record<string, CachedQuadS
 
     for (const [k, v] of Object.entries(entries)) {
       if (!k || !v) continue;
+      if (v.source !== 'manual' && isQuadCacheEntryPoisoned(v)) {
+        continue;
+      }
       const prev = merged[k];
-      // Manual edits take precedence over automated entries
       if (prev?.source === 'manual' && v.source !== 'manual') {
         merged[k] = {
           urduNastaliq: prev.urduNastaliq || v.urduNastaliq,
@@ -131,8 +202,34 @@ export function writeGlobalMultilingualCache(entries: Record<string, CachedQuadS
   }
 }
 
+/**
+ * Explicitly purge any historically poisoned entries (mixed-script leaks or Roman-Urdu-as-English)
+ * from `.data/multilingual-lexicon-cache.json` on disk while preserving 100% of clean & manual entries.
+ */
+export function purgePoisonedGlobalMultilingualCache(): {
+  removedCount: number;
+  keptCount: number;
+} {
+  const cachePath = getGlobalCachePath();
+  if (!fs.existsSync(cachePath)) return { removedCount: 0, keptCount: 0 };
+  const raw = JSON.parse(fs.readFileSync(cachePath, 'utf8')) || {};
+  const rawCount = Object.keys(raw).length;
+  const healthy = filterHealthyCacheEntries(raw);
+  const keptCount = Object.keys(healthy).length;
+  const removedCount = Math.max(0, rawCount - keptCount);
+  if (removedCount > 0) {
+    const tmp = `${cachePath}.tmp_${process.pid}_${Date.now()}`;
+    fs.writeFileSync(tmp, JSON.stringify(healthy, null, 2), 'utf8');
+    fs.renameSync(tmp, cachePath);
+    memoryCache = healthy;
+    memoryCachePath = cachePath;
+    memoryCacheMtimeMs = fs.statSync(cachePath).mtimeMs;
+  }
+  return { removedCount, keptCount };
+}
+
 function cleanEnglishOutput(raw: string): string {
-  let out = sanitizeLyricLine(raw)
+  const out = sanitizeLyricLine(raw)
     .replace(/^[“"']+|[”"']+$/g, '')
     .replace(/[\u0600-\u06FF\u0900-\u097F]+/g, '')
     .replace(/\s+/g, ' ')
@@ -144,7 +241,7 @@ function cleanEnglishOutput(raw: string): string {
 /** Run local CTranslate2 NLLB-200 batch translation inside `.venv-align`. */
 async function runLocalNeuralTranslationBatch(
   lines: string[],
-  options: { includeUrdu?: boolean; includeHindi?: boolean } = {}
+  options: { includeUrdu?: boolean; includeHindi?: boolean; srcLangs?: string[] } = {}
 ): Promise<Array<{ source: string; en: string; ur: string; hi: string }> | null> {
   if (!lines.length) return [];
 
@@ -168,6 +265,7 @@ async function runLocalNeuralTranslationBatch(
         {
           includeUrdu: options.includeUrdu ?? false,
           includeHindi: options.includeHindi ?? false,
+          srcLangs: options.srcLangs,
           lines,
         },
         null,
@@ -198,20 +296,103 @@ async function runLocalNeuralTranslationBatch(
   }
 }
 
-const isValidArabic = (s?: string) =>
-  Boolean(s) && /[\u0600-\u06FF]/.test(String(s)) && !/[\u0900-\u097F]/.test(String(s)) && !/\\$/.test(String(s).trim());
-const isValidDeva = (s?: string) =>
-  Boolean(s) && /[\u0900-\u097F]/.test(String(s)) && !/[\u0600-\u06FF]/.test(String(s)) && !/\\$/.test(String(s).trim());
-const isValidLatin = (s?: string) =>
-  Boolean(s) &&
-  /[A-Za-z]/.test(String(s)) &&
-  !/[\u0600-\u06FF\u0900-\u097F]/.test(String(s)) &&
-  !/\\$/.test(String(s).trim()) &&
-  !String(s).includes('(Translating');
+/**
+ * Section 04 — Build the authoritative 9-layer Single Source of Lyrical Truth Registry for a draft.
+ */
+export function buildCanonicalLyricTruthRegistry(draft: PipelineDraft): CanonicalLyricTruthRegistry {
+  const originalAuthoredPoetry =
+    draft.canonicalLyrics?.originalManuscriptText || draft.canonicalLyrics?.text || '';
+  const submittedProductionLyrics = draft.canonicalLyrics?.text || '';
+
+  const variantTranscripts = Object.values(draft.variants || {})
+    .sort((a, b) => (a.partOrder ?? 999) - (b.partOrder ?? 999))
+    .map((v) => v?.performedLyrics?.transcript?.trim())
+    .filter(Boolean);
+
+  const vocalLines = (draft.masterTimeline?.lines || []).filter(
+    (l) => !l.isProductionDirection && sanitizeLyricLine(l.text)
+  );
+
+  const approvedCanonicalPerformedLyrics = vocalLines.map((l) => l.text).join('\n');
+  const actualPerformedLyrics =
+    variantTranscripts.length > 0
+      ? variantTranscripts.join('\n\n')
+      : approvedCanonicalPerformedLyrics;
+
+  const urLines = vocalLines.map((l) => String(l.urduNastaliq || '').trim());
+  const romLines = vocalLines.map((l) => String(l.romanUrdu || '').trim());
+  const devaLines = vocalLines.map((l) => String(l.devanagariUrdu || '').trim());
+  const enLines = vocalLines.map((l) => String(l.englishTranslation || '').trim());
+
+  const urValid = vocalLines.length > 0 && urLines.every((s) => validateUrduTrack(s).valid);
+  const romValid = vocalLines.length > 0 && romLines.every((s) => validateRomanUrduTrack(s).valid);
+  const devaValid = vocalLines.length > 0 && devaLines.every((s) => validateDevanagariTrack(s).valid);
+  const enValid =
+    vocalLines.length > 0 &&
+    enLines.every((s, idx) => validateEnglishTrack(s, romLines[idx]).valid);
+
+  const detectedDoc = detectLanguageAndScript(submittedProductionLyrics || approvedCanonicalPerformedLyrics);
+  const totalVerifiedWords = vocalLines.reduce(
+    (sum, l) => sum + (Array.isArray(l.words) ? l.words.length : 0),
+    0
+  );
+
+  return {
+    updatedAt: new Date().toISOString(),
+    sourceLanguage: detectedDoc.language,
+    sourceScript: detectedDoc.script,
+    originalAuthoredPoetry,
+    submittedProductionLyrics,
+    actualPerformedLyrics,
+    approvedCanonicalPerformedLyrics,
+    urduRepresentation: {
+      trackCode: 'ur',
+      languageIdentity: 'ur',
+      scriptIdentity: 'Arab',
+      direction: 'rtl',
+      validated: urValid,
+      lineCount: urLines.filter(Boolean).length,
+      text: urLines.join('\n'),
+    },
+    romanUrduRepresentation: {
+      trackCode: 'en-rom',
+      languageIdentity: 'ur',
+      scriptIdentity: 'Latn',
+      direction: 'ltr',
+      validated: romValid,
+      lineCount: romLines.filter(Boolean).length,
+      text: romLines.join('\n'),
+    },
+    devanagariRepresentation: {
+      trackCode: 'ur-deva',
+      languageIdentity: 'ur',
+      scriptIdentity: 'Deva',
+      direction: 'ltr',
+      validated: devaValid,
+      lineCount: devaLines.filter(Boolean).length,
+      text: devaLines.join('\n'),
+    },
+    englishContextualTranslation: {
+      trackCode: 'en',
+      languageIdentity: 'en',
+      scriptIdentity: 'Latn',
+      direction: 'ltr',
+      validated: enValid,
+      lineCount: enLines.filter(Boolean).length,
+      text: enLines.join('\n'),
+    },
+    validatedSynchronizedTimestamps: {
+      alignedToMasterSha256: draft.masterTimeline?.alignedToMasterSha256,
+      totalPerformedLines: vocalLines.length,
+      totalVerifiedWords,
+      monotonic: draft.masterTimeline?.validation?.isMonotonic ?? true,
+    },
+  };
+}
 
 /**
- * Hydrates all 4 language scripts (`urduNastaliq`, `romanUrdu`, `devanagariUrdu`, `englishTranslation`)
- * on `draft.masterTimeline.lines` and persists them into `draft.multilingualCache` + global cache.
+ * Hydrates all 4 independent language tracks (`urduNastaliq`, `romanUrdu`, `devanagariUrdu`, `englishTranslation`)
+ * on `draft.masterTimeline.lines`, purges any poisoned draft cache entries, and persists clean representations.
  */
 export async function hydrateDraftMultilingualLines(
   draft: PipelineDraft,
@@ -222,20 +403,36 @@ export async function hydrateDraftMultilingualLines(
     return { updatedLineCount: 0, neuralTranslatedCount: 0 };
   }
 
-  const draftCache: Record<string, CachedQuadScriptEntry> =
+  const rawDraftCache: Record<string, CachedQuadScriptEntry> =
     ((draft as any).multilingualCache && typeof (draft as any).multilingualCache === 'object'
       ? (draft as any).multilingualCache
       : {});
+  const draftCache = filterHealthyCacheEntries(rawDraftCache);
   const globalCache = readGlobalMultilingualCache();
 
-  // Step 1: Sanitize all raw lyric lines (strip Suno trailing `\`) and run base deterministic pass
+  // Step 1: Sanitize all raw lyric lines (strip Suno trailing `\`), and when forceRefreshAuto is requested,
+  // clear non-manual auto-generated cue fields so stale NLLB hallucinations cannot survive in basePkg!
   for (const cue of timelineLines as any[]) {
     if (cue.isProductionDirection) continue;
     cue.text = sanitizeLyricLine(cue.text);
-    if (cue.urduNastaliq) cue.urduNastaliq = sanitizeLyricLine(cue.urduNastaliq);
-    if (cue.romanUrdu) cue.romanUrdu = sanitizeLyricLine(cue.romanUrdu);
-    if (cue.devanagariUrdu) cue.devanagariUrdu = sanitizeLyricLine(cue.devanagariUrdu);
-    if (cue.englishTranslation) cue.englishTranslation = sanitizeLyricLine(cue.englishTranslation);
+    const key = normalizeVerseCacheKey(cue.text);
+    const isManualLocked =
+      draftCache[key]?.source === 'manual' ||
+      draftCache[cue.text]?.source === 'manual' ||
+      globalCache[key]?.source === 'manual' ||
+      globalCache[cue.text]?.source === 'manual';
+
+    if (options.forceRefreshAuto && !isManualLocked) {
+      cue.urduNastaliq = '';
+      cue.romanUrdu = '';
+      cue.devanagariUrdu = '';
+      cue.englishTranslation = '';
+    } else {
+      if (cue.urduNastaliq) cue.urduNastaliq = sanitizeLyricLine(cue.urduNastaliq);
+      if (cue.romanUrdu) cue.romanUrdu = sanitizeLyricLine(cue.romanUrdu);
+      if (cue.devanagariUrdu) cue.devanagariUrdu = sanitizeLyricLine(cue.devanagariUrdu);
+      if (cue.englishTranslation) cue.englishTranslation = sanitizeLyricLine(cue.englishTranslation);
+    }
     if (Array.isArray(cue.words)) {
       for (const w of cue.words) {
         if (w?.text) w.text = sanitizeLyricLine(w.text);
@@ -243,10 +440,10 @@ export async function hydrateDraftMultilingualLines(
     }
   }
 
-  // Preserve the original literary manuscript separately before any caption normalization
+  // Preserve original literary manuscript separately (Section 04 Layer 01)
   if (draft.canonicalLyrics?.text) {
-    if (!(draft.canonicalLyrics as any).originalManuscriptText) {
-      (draft.canonicalLyrics as any).originalManuscriptText = draft.canonicalLyrics.text;
+    if (!draft.canonicalLyrics.originalManuscriptText) {
+      draft.canonicalLyrics.originalManuscriptText = draft.canonicalLyrics.text;
     }
     draft.canonicalLyrics.text = draft.canonicalLyrics.text
       .replace(/\r\n/g, '\n')
@@ -258,21 +455,31 @@ export async function hydrateDraftMultilingualLines(
   const basePkg = generateMultilingualPackage(
     structuredClone(draft.masterTimeline!),
     draft.canonicalLyrics?.text,
-    draft.primaryLanguage
+    draft.primaryLanguage,
+    draftCache
   );
+  const baseByLineIndex = new Map<number, (typeof basePkg.lines)[number]>();
+  for (const bl of basePkg.lines) {
+    baseByLineIndex.set(bl.lineIndex, bl);
+  }
 
-  // Step 2: Merge existing cue values, draft cache, global cache, and deterministic transliterations
-  const uniqueMissingEnglish = new Map<string, { rawLine: string; needHindiFromUrdu: boolean }>();
+  const vocalCues = timelineLines.filter((c: any) => !c.isProductionDirection && sanitizeLyricLine(c.text));
 
-  timelineLines.forEach((cue: any, idx: number) => {
-    if (cue.isProductionDirection) return;
-    const raw = sanitizeLyricLine(cue.text);
-    if (!raw) return;
+  // Step 2: Merge existing validated tracks, clean caches, deterministic bidirectional transliteration,
+  // and Tier-1 contextual poetic Urdu->English clause grammar
+  const uniqueMissingNeural = new Map<
+    string,
+    { nllbInput: string; srcLang: 'urd_Arab' | 'eng_Latn'; romanRef: string; isEnglishSource: boolean }
+  >();
+
+  vocalCues.forEach((cue: any, vIdx: number) => {
+    const rawCueText = String(cue.text || '');
+    const raw = sanitizeLyricLine(rawCueText);
     const key = normalizeVerseCacheKey(raw);
-    const manualDraftEntry = [draftCache[key], draftCache[raw]].find((e) => e?.source === 'manual');
-    const manualGlobalEntry = [globalCache[key], globalCache[raw]].find((e) => e?.source === 'manual');
-    const draftEntry = manualDraftEntry || draftCache[key] || draftCache[raw];
-    const globalEntry = manualGlobalEntry || globalCache[key] || globalCache[raw];
+    const manualDraftEntry = [draftCache[rawCueText], draftCache[key], draftCache[raw]].find((e) => e?.source === 'manual');
+    const manualGlobalEntry = [globalCache[rawCueText], globalCache[key], globalCache[raw]].find((e) => e?.source === 'manual');
+    const draftEntry = manualDraftEntry || draftCache[rawCueText] || draftCache[key] || draftCache[raw];
+    const globalEntry = manualGlobalEntry || globalCache[rawCueText] || globalCache[key] || globalCache[raw];
     const cached =
       draftEntry?.source === 'manual'
         ? draftEntry
@@ -280,151 +487,216 @@ export async function hydrateDraftMultilingualLines(
         ? globalEntry
         : draftEntry || globalEntry;
     const isManualLocked = cached?.source === 'manual';
-    const baseLine = basePkg.lines[idx];
+    const baseLine = baseByLineIndex.get(cue.lineIndex);
 
-    const hasDevaSource = /[\u0900-\u097F]/.test(raw);
-    const hasUrduSource = /[\u0600-\u06FF]/.test(raw);
+    const detected = detectLanguageAndScript(raw);
+    const isUrduFamilySource =
+      detected.language === 'ur' || detected.script === 'Arab' || detected.script === 'Deva';
     const force = options.forceRefreshAuto === true && !isManualLocked;
 
-    // 1. Urdu Nastaliq: manual-locked cache always wins, otherwise lexicon/deterministic Urdu orthography
-    const nextUrdu =
-      (isManualLocked && isValidArabic(cached?.urduNastaliq) ? cached!.urduNastaliq : '') ||
-      (!force && isValidArabic(cached?.urduNastaliq) ? cached!.urduNastaliq : '') ||
-      (!force && isManualLocked && isValidArabic(cue.urduNastaliq) ? cue.urduNastaliq : '') ||
-      (isValidArabic(baseLine?.urduNastaliq) ? baseLine!.urduNastaliq! : '') ||
-      (hasUrduSource ? raw : hasDevaSource ? devanagariToUrdu(raw) : '');
+    const isPureUr = (s?: string) => validateUrduTrack(s).valid;
+    const isPureRom = (s?: string) => validateRomanUrduTrack(s).valid;
+    const isPureDeva = (s?: string) => validateDevanagariTrack(s).valid;
+    const isPureEn = (s?: string, romRef?: string) => validateEnglishTrack(s, romRef).valid;
 
-    // 2. Roman Urdu
+    // Track 02: Roman Urdu
     const nextRoman =
-      (isManualLocked && isValidLatin(cached?.romanUrdu) ? cached!.romanUrdu : '') ||
-      (!force && isValidLatin(cached?.romanUrdu) ? cached!.romanUrdu : '') ||
-      (!force && isManualLocked && isValidLatin(cue.romanUrdu) ? cue.romanUrdu : '') ||
-      (isValidLatin(baseLine?.romanUrdu) ? baseLine!.romanUrdu : '') ||
-      (hasDevaSource ? devanagariToRoman(raw) : toRomanUrdu(raw));
+      (isManualLocked && isPureRom(cached?.romanUrdu) ? cached!.romanUrdu : '') ||
+      (!force && isPureRom(cached?.romanUrdu) ? cached!.romanUrdu : '') ||
+      (!force && isManualLocked && isPureRom(cue.romanUrdu) ? cue.romanUrdu : '') ||
+      (isPureRom(baseLine?.romanUrdu) ? baseLine!.romanUrdu : '') ||
+      (detected.script === 'Deva' ? devanagariToRoman(raw) : toRomanUrdu(raw));
 
-    // 3. Hindi Devanagari
+    // Track 01: Pure Urdu Nastaliq
+    const canUseAutoCachedUr =
+      !force &&
+      isPureUr(cached?.urduNastaliq) &&
+      !detected.isRomanUrdu;
+    const nextUrdu =
+      (isManualLocked && isPureUr(cached?.urduNastaliq) ? cached!.urduNastaliq : '') ||
+      (canUseAutoCachedUr ? cached!.urduNastaliq : '') ||
+      (!force && isManualLocked && isPureUr(cue.urduNastaliq) ? cue.urduNastaliq : '') ||
+      (isPureUr(baseLine?.urduNastaliq) ? baseLine!.urduNastaliq! : '') ||
+      (detected.script === 'Arab'
+        ? toUrduNastaliq(raw)
+        : detected.script === 'Deva'
+        ? devanagariToUrdu(raw)
+        : isUrduFamilySource
+        ? toUrduNastaliq(raw)
+        : '');
+
+    // Track 03: Pure Urdu-Preserving Devanagari (NEVER Hindi neural synonym translation!)
+    const canUseAutoCachedDeva =
+      !force &&
+      isPureDeva(cached?.devanagariUrdu) &&
+      !detected.isRomanUrdu &&
+      cached?.source !== 'neural';
     const nextDeva =
-      (isManualLocked && isValidDeva(cached?.devanagariUrdu) ? cached!.devanagariUrdu : '') ||
-      (!force && isValidDeva(cached?.devanagariUrdu) ? cached!.devanagariUrdu : '') ||
-      (!force && isManualLocked && isValidDeva(cue.devanagariUrdu) ? cue.devanagariUrdu : '') ||
-      (isValidDeva(baseLine?.devanagariUrdu) ? baseLine!.devanagariUrdu : '') ||
-      (hasDevaSource ? raw : hasUrduSource ? urduToDevanagari(raw) : '');
+      (isManualLocked && isPureDeva(cached?.devanagariUrdu) ? cached!.devanagariUrdu : '') ||
+      (canUseAutoCachedDeva ? cached!.devanagariUrdu : '') ||
+      (!force && isManualLocked && isPureDeva(cue.devanagariUrdu) ? cue.devanagariUrdu : '') ||
+      (isPureDeva(baseLine?.devanagariUrdu) ? baseLine!.devanagariUrdu : '') ||
+      (detected.script === 'Deva'
+        ? raw
+        : isUrduFamilySource
+        ? toDevanagariUrdu(raw)
+        : nextUrdu
+        ? toDevanagariUrdu(nextUrdu)
+        : '');
 
-    // 4. English Translation: manual-locked cache ALWAYS takes precedence over auto-generated cue fields
+    const prevRomanText =
+      vIdx > 0 ? toRomanUrdu(vocalCues[vIdx - 1].romanUrdu || vocalCues[vIdx - 1].text) : undefined;
+    const nextRomanText =
+      vIdx + 1 < vocalCues.length
+        ? toRomanUrdu(vocalCues[vIdx + 1].romanUrdu || vocalCues[vIdx + 1].text)
+        : undefined;
+
+    // Track 04: Contextual English Translation (strictly rejects Roman Urdu!)
+    const contextualEn = isUrduFamilySource
+      ? translatePoeticUrduClauseContextually({
+          rawText: raw,
+          urduText: nextUrdu,
+          romanText: nextRoman,
+          prevRomanText,
+          nextRomanText,
+        }) || ''
+      : '';
+
     const nextEn =
-      (isManualLocked && isValidLatin(cached?.englishTranslation) ? cached!.englishTranslation : '') ||
-      (!force && isValidLatin(cue.englishTranslation) ? cue.englishTranslation : '') ||
-      (!force && isValidLatin(cached?.englishTranslation) ? cached!.englishTranslation : '') ||
-      (isValidLatin(baseLine?.englishTranslation) ? baseLine!.englishTranslation : '');
+      (isManualLocked && isPureEn(cached?.englishTranslation, nextRoman)
+        ? cached!.englishTranslation
+        : '') ||
+      (force && isPureEn(contextualEn, nextRoman) ? contextualEn : '') ||
+      (!force && isPureEn(cue.englishTranslation, nextRoman) ? cue.englishTranslation : '') ||
+      (!force && isPureEn(cached?.englishTranslation, nextRoman) ? cached!.englishTranslation : '') ||
+      (!force && isPureEn(baseLine?.englishTranslation, nextRoman) ? baseLine!.englishTranslation : '') ||
+      (isPureEn(contextualEn, nextRoman) ? contextualEn : '') ||
+      (isPureEn(baseLine?.englishTranslation, nextRoman) ? baseLine!.englishTranslation : '') ||
+      (detected.isEnglish && !detected.isRomanUrdu ? raw : '');
 
     cue.urduNastaliq = nextUrdu;
     cue.romanUrdu = nextRoman;
     cue.devanagariUrdu = nextDeva;
     cue.englishTranslation = nextEn;
 
-    if (!isValidLatin(nextEn) || (!isValidDeva(nextDeva) && !hasDevaSource)) {
-      if (!uniqueMissingEnglish.has(key)) {
-        // When lyrics are Urdu written in Devanagari (primaryLanguage='ur' or nukta/Izafat present),
-        // pass the authentic Perso-Arabic `nextUrdu` (`urd_Arab`) to NLLB-200 so classical Perso-Arabic
-        // Sufi vocabulary (ادراک, ظلمت, مفسر, بصیرت, ترجماں, تجلی, معرفت) translates accurately to English!
-        const preferUrduForEn =
-          hasDevaSource &&
-          isValidArabic(nextUrdu) &&
-          (draft.primaryLanguage === 'ur' || /[\u093C\u0958-\u095F]|-ए-|-ओ-/.test(raw));
-        uniqueMissingEnglish.set(key, {
-          rawLine: preferUrduForEn ? nextUrdu : raw,
-          needHindiFromUrdu: !isValidDeva(nextDeva) && hasUrduSource,
-        });
-      }
+    const needEnFromUrdu = !isPureEn(nextEn, nextRoman) && isPureUr(nextUrdu);
+    const needUrduFromGenuineEn =
+      detected.isEnglish && !detected.isRomanUrdu && !isPureUr(nextUrdu);
+
+    if ((needEnFromUrdu || needUrduFromGenuineEn) && !uniqueMissingNeural.has(key)) {
+      uniqueMissingNeural.set(key, {
+        nllbInput: needUrduFromGenuineEn
+          ? raw
+          : prepareVocalizedUrduForNllb(nextUrdu, nextRoman),
+        srcLang: needUrduFromGenuineEn ? 'eng_Latn' : 'urd_Arab',
+        romanRef: nextRoman,
+        isEnglishSource: needUrduFromGenuineEn,
+      });
     }
   });
 
-  // Step 3: Batch-translate all lines missing English (or cross-script Devanagari/Urdu) via local neural NLLB-200
+  // Step 3: Batch-translate remaining lines via local offline NLLB-200 (`urd_Arab -> eng_Latn`)
   let neuralTranslatedCount = 0;
-  if (uniqueMissingEnglish.size > 0) {
-    const keys = Array.from(uniqueMissingEnglish.keys());
-    const inputs = keys.map((k) => uniqueMissingEnglish.get(k)!.rawLine);
-    const anyNeedHindi = Array.from(uniqueMissingEnglish.values()).some((v) => v.needHindiFromUrdu);
-    const anyPureEnglishSource = inputs.some((l) => /^[A-Za-z0-9\s.,!?'"()\-–—:;]+$/.test(l));
+  if (uniqueMissingNeural.size > 0) {
+    const keys = Array.from(uniqueMissingNeural.keys());
+    const items = keys.map((k) => uniqueMissingNeural.get(k)!);
+    const inputs = items.map((it) => it.nllbInput);
+    const srcLangs = items.map((it) => it.srcLang);
+    const anyEnglishSource = items.some((it) => it.isEnglishSource);
 
     const neuralOut = await runLocalNeuralTranslationBatch(inputs, {
-      includeUrdu: anyPureEnglishSource,
-      includeHindi: anyNeedHindi || anyPureEnglishSource,
+      includeUrdu: anyEnglishSource,
+      includeHindi: false, // Track 03 Devanagari ALWAYS derives phonetically from Urdu to preserve Urdu vocabulary!
+      srcLangs,
     });
 
     if (neuralOut && neuralOut.length === keys.length) {
       keys.forEach((key, i) => {
-        const item = neuralOut[i];
-        if (!item) return;
-        const cleanEn = cleanEnglishOutput(item.en);
-        if (cleanEn) neuralTranslatedCount++;
+        const out = neuralOut[i];
+        const req = items[i];
+        if (!out) return;
 
-        for (const cue of timelineLines as any[]) {
-          if (cue.isProductionDirection) continue;
+        const refinedEn = postRefineSufiEnglish(cleanEnglishOutput(out.en), req.romanRef);
+        const enValid = validateEnglishTrack(refinedEn, req.romanRef).valid;
+        if (enValid) neuralTranslatedCount++;
+
+        for (const cue of vocalCues as any[]) {
           if (normalizeVerseCacheKey(cue.text) !== key) continue;
-          if (!isValidLatin(cue.englishTranslation) && cleanEn) {
-            cue.englishTranslation = cleanEn;
+          if (!validateEnglishTrack(cue.englishTranslation, cue.romanUrdu).valid && enValid) {
+            cue.englishTranslation = refinedEn;
           }
-          if (!isValidArabic(cue.urduNastaliq) && isValidArabic(item.ur)) {
-            cue.urduNastaliq = sanitizeLyricLine(item.ur);
-          }
-          if (!isValidDeva(cue.devanagariUrdu) && isValidDeva(item.hi)) {
-            cue.devanagariUrdu = sanitizeLyricLine(item.hi);
+          if (req.isEnglishSource && !validateUrduTrack(cue.urduNastaliq).valid && validateUrduTrack(out.ur).valid) {
+            const cleanUr = toUrduNastaliq(out.ur);
+            cue.urduNastaliq = cleanUr;
+            cue.romanUrdu = toRomanUrdu(cleanUr);
+            cue.devanagariUrdu = toDevanagariUrdu(cleanUr);
           }
         }
       });
     }
   }
 
-  // Step 4: Final safety guarantee + persist every line into draft.multilingualCache & global cache
+  // Step 4: Final caption-line normalization & clean cache persistence
   const newGlobalEntries: Record<string, CachedQuadScriptEntry> = {};
   let updatedLineCount = 0;
 
-  for (const cue of timelineLines as any[]) {
-    if (cue.isProductionDirection) continue;
+  for (let vIdx = 0; vIdx < vocalCues.length; vIdx++) {
+    const cue = vocalCues[vIdx];
     const raw = sanitizeLyricLine(cue.text);
     if (!raw) continue;
     const key = normalizeVerseCacheKey(raw);
 
-    if (!isValidLatin(cue.romanUrdu)) {
+    if (!validateRomanUrduTrack(cue.romanUrdu).valid) {
       cue.romanUrdu = toRomanUrdu(raw);
     }
-    if (!isValidArabic(cue.urduNastaliq) && /[\u0900-\u097F]/.test(raw)) {
-      cue.urduNastaliq = devanagariToUrdu(raw);
+    if (!validateUrduTrack(cue.urduNastaliq).valid) {
+      cue.urduNastaliq = toUrduNastaliq(raw);
     }
-    if (!isValidDeva(cue.devanagariUrdu) && /[\u0900-\u097F]/.test(raw)) {
-      cue.devanagariUrdu = raw;
+    if (!validateDevanagariTrack(cue.devanagariUrdu).valid) {
+      cue.devanagariUrdu = toDevanagariUrdu(cue.urduNastaliq || raw);
     }
-    if (!isValidLatin(cue.englishTranslation)) {
-      const lexEn = translateSufiEnglish(raw);
-      if (isValidLatin(lexEn)) cue.englishTranslation = lexEn;
+    if (!validateEnglishTrack(cue.englishTranslation, cue.romanUrdu).valid) {
+      const prevRom = vIdx > 0 ? vocalCues[vIdx - 1].romanUrdu : undefined;
+      const nextRom = vIdx + 1 < vocalCues.length ? vocalCues[vIdx + 1].romanUrdu : undefined;
+      const fallbackEn = translateSufiEnglish(raw, { prevRomanText: prevRom, nextRomanText: nextRom });
+      if (validateEnglishTrack(fallbackEn, cue.romanUrdu).valid) {
+        cue.englishTranslation = fallbackEn;
+      }
     }
+
+    const existing =
+      [draftCache[key], draftCache[raw]].find((e) => e?.source === 'manual') ||
+      draftCache[key] ||
+      draftCache[raw];
+    const isManualEntry = existing?.source === 'manual';
 
     cue.urduNastaliq = normalizeRenderedCaptionLine(cue.urduNastaliq);
-    cue.romanUrdu = normalizeRenderedCaptionLine(cue.romanUrdu);
+    cue.romanUrdu = normalizeRenderedCaptionLine(
+      isManualEntry ? cue.romanUrdu : normalizeCanonicalRomanUrdu(cue.romanUrdu)
+    );
     cue.devanagariUrdu = normalizeRenderedCaptionLine(cue.devanagariUrdu);
     cue.englishTranslation = normalizeRenderedCaptionLine(cue.englishTranslation);
-
-    const existing = [draftCache[key], draftCache[raw]].find((e) => e?.source === 'manual') || draftCache[key] || draftCache[raw];
     const entry: CachedQuadScriptEntry = {
       urduNastaliq: cue.urduNastaliq || '',
       romanUrdu: cue.romanUrdu || '',
       devanagariUrdu: cue.devanagariUrdu || '',
       englishTranslation: cue.englishTranslation || '',
-      source: existing?.source === 'manual' ? 'manual' : neuralTranslatedCount > 0 ? 'neural' : 'lexicon',
+      source: isManualEntry ? 'manual' : neuralTranslatedCount > 0 ? 'neural' : 'lexicon',
       updatedAt: new Date().toISOString(),
     };
-    draftCache[key] = entry;
-    if (raw !== key && draftCache[raw]) {
-      draftCache[raw] = entry;
-    }
-    if (isValidLatin(entry.englishTranslation) && isValidArabic(entry.urduNastaliq)) {
+
+    if (!isQuadCacheEntryPoisoned(entry)) {
+      draftCache[key] = entry;
+      if (raw !== key && draftCache[raw]) {
+        draftCache[raw] = entry;
+      }
       newGlobalEntries[key] = entry;
     }
     updatedLineCount++;
   }
 
   (draft as any).multilingualCache = draftCache;
+  draft.canonicalLyricsRegistry = buildCanonicalLyricTruthRegistry(draft);
   if (Object.keys(newGlobalEntries).length > 0) {
     writeGlobalMultilingualCache(newGlobalEntries);
   }
@@ -434,10 +706,11 @@ export async function hydrateDraftMultilingualLines(
 
 /** Record operator's manual 4-script inline edits into both draft & global cache so they are never lost. */
 export function recordManualMultilingualEdits(draft: PipelineDraft, lines: any[]): void {
-  const draftCache: Record<string, CachedQuadScriptEntry> =
+  const rawDraftCache: Record<string, CachedQuadScriptEntry> =
     ((draft as any).multilingualCache && typeof (draft as any).multilingualCache === 'object'
       ? (draft as any).multilingualCache
       : {});
+  const draftCache = filterHealthyCacheEntries(rawDraftCache);
   const globalUpdates: Record<string, CachedQuadScriptEntry> = {};
 
   for (const l of lines) {
@@ -467,13 +740,14 @@ export function recordManualMultilingualEdits(draft: PipelineDraft, lines: any[]
       source: wasEdited ? 'manual' : prev?.source || 'neural',
       updatedAt: new Date().toISOString(),
     };
-    draftCache[key] = entry;
-    if (entry.englishTranslation && entry.urduNastaliq) {
+    if (!isQuadCacheEntryPoisoned(entry)) {
+      draftCache[key] = entry;
       globalUpdates[key] = entry;
     }
   }
 
   (draft as any).multilingualCache = draftCache;
+  draft.canonicalLyricsRegistry = buildCanonicalLyricTruthRegistry(draft);
   if (Object.keys(globalUpdates).length > 0) {
     writeGlobalMultilingualCache(globalUpdates);
   }

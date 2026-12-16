@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '../../contexts/AuthContext';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import AtmosphereSettings from './AtmosphereSettings';
+import { getStudioEnvironmentDescriptor } from '@/lib/studio-environment-governance';
 import {
   Sparkles,
   Music,
@@ -68,11 +69,13 @@ export default function PipelineDashboardPage() {
   const [newSunoUrl, setNewSunoUrl] = useState('');
   const [newDuration, setNewDuration] = useState('');
   const [newLyrics, setNewLyrics] = useState('');
+  const [newCompositionMode, setNewCompositionMode] = useState<'single' | 'multi_part' | 'composite' | 'medley'>('single');
+  const [newExpectedParts, setNewExpectedParts] = useState<number>(2);
   const [titleAutoFilled, setTitleAutoFilled] = useState(false);
   const [fetchingTitle, setFetchingTitle] = useState(false);
   const [titleFetchNote, setTitleFetchNote] = useState<string | null>(null);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
-  const [sunoConnection, setSunoConnection] = useState<{state: string; message?: string}>({ state: 'checking' });
+  const [sunoConnection, setSunoConnection] = useState<{state: string; message?: string; renewableSunoConnected?: boolean; streamConfigured?: boolean; localSunoBrowserAvailable?: boolean}>({ state: 'checking' });
   const [connectingSuno, setConnectingSuno] = useState(false);
 
   useEffect(() => {
@@ -207,6 +210,8 @@ export default function PipelineDashboardPage() {
           duration: newDuration.trim() || undefined,
           lyricsText: newLyrics.trim(),
           primaryLanguage: 'ur',
+          compositionMode: newCompositionMode,
+          expectedPartCount: newCompositionMode !== 'single' ? newExpectedParts : 1,
         }),
       });
 
@@ -319,9 +324,15 @@ export default function PipelineDashboardPage() {
         {/* Header */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-6">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 rounded text-[11px] font-semibold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
                 Hybrid Studio
+              </span>
+              <span
+                data-testid="pipeline-edition-badge"
+                className="px-2.5 py-0.5 rounded font-mono text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+              >
+                {getStudioEnvironmentDescriptor().badgeLabel}
               </span>
               <h1 className="text-2xl font-bold tracking-tight text-white">
                 New-Release Automation Pipeline
@@ -331,7 +342,15 @@ export default function PipelineDashboardPage() {
               Isolated production pipeline for new Suno AI songs, multilingual lyric synchronization, dual-subtitle video rendering, and recoverable publishing.
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/admin/pipeline/health"
+              data-testid="pipeline-open-health-center-btn"
+              className="inline-flex items-center gap-2 px-3 py-2 text-sm font-semibold rounded-xl border border-cyan-500/35 bg-cyan-500/10 text-cyan-200 hover:bg-cyan-500/20 transition-colors"
+            >
+              <ShieldCheck className="w-4 h-4 text-cyan-300" />
+              <span>Studio Health</span>
+            </Link>
             <button
               type="button"
               onClick={() => setIsHelpOpen(!isHelpOpen)}
@@ -373,9 +392,9 @@ export default function PipelineDashboardPage() {
           <div>
             <div className="flex items-center gap-2.5">
               <h2 className="font-semibold text-white">Suno account connection</h2>
-              {sunoConnection.state === 'connected' && (
+              {(sunoConnection.renewableSunoConnected || sunoConnection.state === 'connected') && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Connected
+                  <CheckCircle2 className="w-3.5 h-3.5" /> {sunoConnection.renewableSunoConnected ? "Renewable API connected" : "Browser session saved"}
                 </span>
               )}
               {(sunoConnection.state === 'connecting' || sunoConnection.state === 'verifying') && (
@@ -385,15 +404,18 @@ export default function PipelineDashboardPage() {
               )}
             </div>
             <p className="text-sm text-white/70 mt-1">
-              {sunoConnection.state === 'connected'
-                ? 'Connected. Sign-in is saved for future authorized imports.'
+              {sunoConnection.renewableSunoConnected
+                ? 'Official Suno download authorization is available for Studio imports. Credits require explicit approval.'
+                : sunoConnection.state === 'connected'
+                ? 'Browser sign-in is saved; actual download access is verified at import.'
                 : sunoConnection.state === 'connecting'
                   ? (sunoConnection.message || 'Sign in to Suno in the dedicated Chrome window, then close that window or click Verify Sign-in.')
                   : sunoConnection.state === 'verifying'
                     ? (sunoConnection.message || 'Verifying your saved Suno session...')
                     : (sunoConnection.message || 'Connect Suno once to reuse your Chrome sign-in.')}
             </p>
-            <p className="text-xs text-white/45 mt-1">One-time dedicated local Chrome profile. Reconnection is only needed if Suno expires the session.</p>
+            <p className="text-xs text-white/45 mt-1">Renewable authorization is preferred. Local Chrome is a fallback when available.</p>
+            <Link className="text-xs text-amber-300 underline" href="/admin/studio-settings/private-production">Manage renewable Suno authorization</Link>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {sunoConnection.state === 'connecting' ? (
@@ -724,6 +746,58 @@ export default function PipelineDashboardPage() {
                     <p className="mt-1 text-xs text-amber-300/80">
                       {fetchingTitle ? 'Fetching title from Suno…' : titleFetchNote}
                     </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs uppercase tracking-wider font-semibold text-white/70 mb-1.5">
+                    Composition Mode
+                  </label>
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    {[
+                      { id: 'single', label: '01. Single Recording' },
+                      { id: 'multi_part', label: '02. Multi-Part (A, B, C, D+)' },
+                      { id: 'composite', label: '03. Multi-Variant Composite' },
+                      { id: 'medley', label: '04. Medley Composition' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setNewCompositionMode(opt.id as any)}
+                        className={`px-3 py-2 rounded-xl border text-left font-semibold transition-colors ${
+                          newCompositionMode === opt.id
+                            ? 'bg-amber-500 text-black border-amber-400'
+                            : 'bg-white/5 text-white/65 border-white/15 hover:text-white'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  {newCompositionMode !== 'single' && (
+                    <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs">
+                      <span className="text-amber-200/90">
+                        Imports recordings without auto-producing until combined assembly is approved.
+                      </span>
+                      <div className="inline-flex items-center gap-1.5 shrink-0">
+                        <span className="text-white/70">Target Parts:</span>
+                        <button
+                          type="button"
+                          onClick={() => setNewExpectedParts((p) => Math.max(2, p - 1))}
+                          className="px-2 py-0.5 rounded bg-white/15 text-white font-mono font-bold"
+                        >
+                          -
+                        </button>
+                        <span className="font-mono font-bold text-amber-300">{newExpectedParts}</span>
+                        <button
+                          type="button"
+                          onClick={() => setNewExpectedParts((p) => p + 1)}
+                          className="px-2 py-0.5 rounded bg-white/15 text-white font-mono font-bold"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
                   )}
                 </div>
 

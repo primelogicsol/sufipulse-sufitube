@@ -3,7 +3,8 @@ import { requireAdmin } from '@/server/middleware/authenticate';
 import { pipelineDraftStorage, isValidDraftId } from '@/server/storage/pipeline-draft-storage';
 import { runProductionChain, isProductionRunning, cancelProductionChain } from '@/server/services/production-runner';
 import { scrapePublicSunoSong } from '@/server/integrations/suno-public-scraper';
-import {resumeImportedRecording} from '@/server/services/studio-intake-continuity';
+import { resumeImportedRecording } from '@/server/services/studio-intake-continuity';
+import { getAssemblyApprovalBlockReason } from '@/lib/studio-multipart-assembly';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -19,6 +20,19 @@ export async function POST(
   if (!isValidDraftId(draftId)) return NextResponse.json({ error: 'Invalid draft ID' }, { status: 400 });
   const draft = pipelineDraftStorage.getDraft(draftId);
   if (!draft) return NextResponse.json({ error: 'Draft not found' }, { status: 404 });
+
+  // Mandatory Multi-Part Master Assembly Gate
+  const assemblyBlock = getAssemblyApprovalBlockReason(draft);
+  if (assemblyBlock) {
+    return NextResponse.json(
+      {
+        error: assemblyBlock,
+        code: 'ASSEMBLY_APPROVAL_REQUIRED',
+      },
+      { status: 422 }
+    );
+  }
+
   if (!draft.masterAudio?.filePath) {
     const handoff=await resumeImportedRecording(draftId);
     if(handoff.state==='started'||handoff.state==='already_running')return NextResponse.json({started:true,handoff},{status:202});

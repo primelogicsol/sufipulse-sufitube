@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/server/middleware/authenticate';
+import { studioSunoImportStatus } from '@/server/integrations/studio-suno-ingest';
 import { spawn, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -48,7 +49,8 @@ function status() {
 export async function GET(request: NextRequest) {
   const auth = await requireAdmin(request);
   if (auth instanceof NextResponse) return auth;
-  return NextResponse.json(status(), { headers: { 'Cache-Control': 'no-store' } });
+  const connection = studioSunoImportStatus();
+  return NextResponse.json({ ...status(), ...connection }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
 export async function POST(request: NextRequest) {

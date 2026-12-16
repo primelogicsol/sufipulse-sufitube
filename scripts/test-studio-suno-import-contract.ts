@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { parseAuthorizedAudioResult } from '../server/services/sufi-suno-renewable-source';
+const now = Date.now();
+const valid = {status:'ok',format:'mp3',url:'https://cdn.suno.ai/test.mp3',expires_at:new Date(now+120000).toISOString()};
+assert.equal(parseAuthorizedAudioResult(valid,now).url,valid.url);
+assert.throws(()=>parseAuthorizedAudioResult({status:'requires_credit'},now),/DOWNLOAD_CREDIT_APPROVAL_REQUIRED/);
+assert.throws(()=>parseAuthorizedAudioResult({status:'processing'},now),/AUDIO_DOWNLOAD_PROCESSING/);
+assert.throws(()=>parseAuthorizedAudioResult({...valid,expires_at:new Date(now-1000).toISOString()},now),/INVALID_SIGNED_AUDIO_SOURCE/);
+assert.throws(()=>parseAuthorizedAudioResult({...valid,url:'https://example.org/audio.mp3'},now),/INVALID_SIGNED_AUDIO_SOURCE/);
+assert.throws(()=>parseAuthorizedAudioResult({...valid,format:'wav'},now),/AUDIO_SOURCE_UNAVAILABLE/);
+console.log('PASS six renewable import response contract cases; no external calls or credit spending.');

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
 import { requireAdmin } from '@/server/middleware/authenticate';
@@ -82,8 +83,12 @@ export async function GET(
     }
 
     if (draft.masterTimeline?.lines?.length) {
+      const timelineForPkg = structuredClone(draft.masterTimeline);
+      if (draft.vocalOnsetConfig && !timelineForPkg.vocalOnsetConfig) {
+        timelineForPkg.vocalOnsetConfig = draft.vocalOnsetConfig;
+      }
       const pkg = generateMultilingualPackage(
-        structuredClone(draft.masterTimeline),
+        timelineForPkg,
         draft.canonicalLyrics?.text,
         draft.primaryLanguage,
         (draft as any).multilingualCache
@@ -91,17 +96,57 @@ export async function GET(
       const phrases = buildPerformedPhrases(pkg, orientation);
       phraseCount = phrases.length;
       progressiveSteps = phrases.flatMap((p) => buildProgressiveStepsForPhrase(p, captionMode));
+
+      // Compute content fingerprint over all 4 tracks + timings + style overrides so stale layout/validation JSON
+      // can NEVER serve outdated or poisoned text to the Cockpit Browser Preview!
+      const contentFingerprint = crypto
+        .createHash('sha256')
+        .update(
+          JSON.stringify({
+            v: SIGNATURE_CAPTION_STYLE.version,
+            orientation,
+            captionMode,
+            firstVocalOnsetSeconds: pkg.vocalOnsetConfig?.firstVocalOnsetSeconds ?? null,
+            styleOverrides: (draft.video as any)?.captionStyleOverrides || null,
+            phrases: phrases.map((p) => ({
+              st: p.startSeconds,
+              en: p.holdEndSeconds,
+              ver: p.hasVerifiedWordTimings,
+              ur: p.urduWords.join(' '),
+              rom: p.romanWords.join(' '),
+              hi: p.hindiWords.join(' '),
+              eng: p.englishClause,
+            })),
+          })
+        )
+        .digest('hex')
+        .slice(0, 24);
+
       if (
         !layoutBundle ||
         layoutBundle.phrases?.length !== phrases.length ||
-        layoutBundle.version !== SIGNATURE_CAPTION_STYLE.version
+        layoutBundle.version !== SIGNATURE_CAPTION_STYLE.version ||
+        (layoutBundle as any).contentFingerprint !== contentFingerprint
       ) {
         const compiled = compileProgressiveQuadAss(pkg, {
           orientation,
           mode: captionMode,
           enablePixelPreflight: true,
+          styleOverrides: (draft.video as any)?.captionStyleOverrides,
         });
-        layoutBundle = compiled.layoutBundle;
+        layoutBundle = {
+          ...compiled.layoutBundle,
+          ...( { contentFingerprint } as any ),
+        };
+        validation = {
+          mode: captionMode,
+          [orientation]: compiled.report,
+          ...(typeof validation === 'object' && validation !== null ? (validation as any) : {}),
+          [orientation === 'portrait' ? 'portrait' : 'landscape']: compiled.report,
+          passed: compiled.report.passed,
+          contentFingerprint,
+          updatedAt: new Date().toISOString(),
+        };
         try {
           fs.mkdirSync(subDir, { recursive: true });
           fs.writeFileSync(layoutPath, JSON.stringify(layoutBundle, null, 2), 'utf8');
@@ -139,6 +184,7 @@ export async function GET(
       layoutBundle,
       exportStatus,
       validation,
+      vocalOnsetConfig: draft.vocalOnsetConfig || draft.masterTimeline?.vocalOnsetConfig || null,
     });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
@@ -198,10 +244,7 @@ export async function POST(
 
     await pipelineDraftStorage.updateDraftAtomically(draftId, (latest) => {
       const prevFingerprints = (latest as any).artifactFingerprints || null;
-      (latest as any).multilingualCache = {
-        ...((latest as any).multilingualCache || {}),
-        ...(hydratedCache || {}),
-      };
+      (latest as any).multilingualCache = hydratedCache || {};
       if (Array.isArray(latest.masterTimeline?.lines) && latest.masterTimeline.lines.length === pkg.lines.length) {
         pkg.lines.forEach((pl: any, i: number) => {
           const cue: any = latest.masterTimeline!.lines[i];
