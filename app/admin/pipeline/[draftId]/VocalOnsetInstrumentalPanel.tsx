@@ -144,6 +144,8 @@ export function VocalOnsetInstrumentalPanel({
 
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [showExtLyricsBox, setShowExtLyricsBox] = useState<boolean>(false);
+  const [extensionLyricsDraft, setExtensionLyricsDraft] = useState<string>('');
 
   useEffect(() => {
     const sec = Number(effectiveConfig.firstVocalOnsetSeconds || 0);
@@ -434,25 +436,63 @@ export function VocalOnsetInstrumentalPanel({
             <Lock className="w-3 h-3" /> Lock Entire Recording
           </button>
           {(draft?.assembly?.segments || []).filter((s: any) => s.enabled).length > 1 && (
-            <button
-              type="button"
-              disabled={busy !== null || !draft?.masterAudio}
-              data-testid="sync-extension-only-btn"
-              onClick={() =>
-                void callVocalOnsetApi(
-                  'sync_ext',
-                  { action: 'sync_extension_only' },
-                  (d) =>
-                    `Synchronized ${d.newlyAlignedExtensionLineCount} extension line(s) (${d.preservedLockedPrefixLineCount} Part 1 line(s) 100% preserved; ${d.suppressedOverlapDuplicateCount || 0} seam duplicate(s) suppressed).`
-                )
-              }
-              className="inline-flex items-center gap-1 rounded-lg bg-cyan-400 hover:bg-cyan-300 px-3 py-1 text-[11px] font-bold text-black disabled:opacity-45"
-            >
-              <Sparkles className="w-3 h-3" /> Sync Newly Added Extension Only
-            </button>
+            <>
+              <button
+                type="button"
+                data-testid="toggle-extension-lyrics-box-btn"
+                onClick={() => setShowExtLyricsBox((v) => !v)}
+                className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/10 hover:bg-cyan-500/20 px-2.5 py-1 text-[11px] font-semibold text-cyan-200"
+              >
+                <span>{showExtLyricsBox ? 'Hide Part 2+ Lyrics' : '+ Paste Part 2+ Lyrics'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={busy !== null || !draft?.masterAudio}
+                data-testid="sync-extension-only-btn"
+                onClick={async () => {
+                  const res = await callVocalOnsetApi(
+                    'sync_ext',
+                    {
+                      action: 'sync_extension_only',
+                      ...(extensionLyricsDraft.trim()
+                        ? { extensionLyricsText: extensionLyricsDraft.trim() }
+                        : {}),
+                    },
+                    (d) =>
+                      `Synchronized ${d.newlyAlignedExtensionLineCount} extension line(s) (${d.preservedLockedPrefixLineCount} Part 1 line(s) 100% preserved; ${d.suppressedOverlapDuplicateCount || 0} seam duplicate(s) suppressed).`
+                  );
+                  if (res) {
+                    setExtensionLyricsDraft('');
+                    setShowExtLyricsBox(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1 rounded-lg bg-cyan-400 hover:bg-cyan-300 px-3 py-1 text-[11px] font-bold text-black disabled:opacity-45"
+              >
+                <Sparkles className="w-3 h-3" /> Sync Newly Added Extension Only
+              </button>
+            </>
           )}
         </div>
       </div>
+
+      {showExtLyricsBox && (
+        <div
+          data-testid="extension-lyrics-inline-box"
+          className="rounded-xl border border-cyan-400/35 bg-black/55 p-3 space-y-2 text-xs"
+        >
+          <div className="font-bold text-cyan-200">
+            Extension Lyrics (Optional — paste Part 2+ sung verses if not already in Canonical Lyrics)
+          </div>
+          <textarea
+            rows={4}
+            data-testid="extension-lyrics-textarea"
+            value={extensionLyricsDraft}
+            onChange={(e) => setExtensionLyricsDraft(e.target.value)}
+            placeholder="Paste only the newly added extension's lyrics here, then click Sync Newly Added Extension Only..."
+            className="w-full rounded-lg border border-white/15 bg-black/60 p-2.5 font-mono text-xs text-white"
+          />
+        </div>
+      )}
 
       {/* BLOCK 1: First Vocal Onset & Last Vocal End (Bidirectional Seconds <-> MM:SS.ss + Playhead + Lock) */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">

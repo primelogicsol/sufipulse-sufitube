@@ -460,8 +460,31 @@ export function validateTimestampStructuralIntegrity(draft: any): TimestampStruc
     prevLineEnd = lEnd;
   }
 
-  // Check if alignment telemetry reported unaligned trailing canonical lines (e.g. missing Part 2 audio lines #177..#234)
-  const expectedFromGates = Number(draft?.alignmentStatus?.qualityGates?.expectedLineCount || 0);
+  // Check if alignment telemetry or live canonicalLyrics report unaligned trailing canonical lines
+  // (Always prefer the live `draft.canonicalLyrics.text` vocal line count when present so operator edits
+  // in Canonical Lyrics Reconciliation are never blocked by a stale `qualityGates.expectedLineCount`!)
+  const canonicalRawText = String(draft?.canonicalLyrics?.text || '').trim();
+  const liveCanonicalCount = canonicalRawText
+    ? canonicalRawText
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(
+          (t) =>
+            Boolean(t) &&
+            !t.startsWith('#') &&
+            !/^\[.*\]$/.test(t) &&
+            !/^\*\*\[(.*)\]\*\*$/.test(t) &&
+            !/^\*\*(.*):\*\*$/.test(t) &&
+            !/^(?:\*\*)?\(\s*(?:intro|outro|verse|chorus|pre-chorus|hook|bridge|interlude|refrain|solo|instrumental|आग़ाज़|आगाज़|तराना|मुखड़ा|अंतरा|बंद|उरूज|दरमियान|अहद|इख़्तिताम|इख्तिताम|आख़िरी|आखिरी|पुल|آغاز|ترانہ|مکھڑا|بند|عروج|درمیان|عہد|اختتام|آخری)(?:\s+[^)]*)?\s*\)(?:\*\*)?$/i.test(
+              t
+            )
+        ).length
+    : 0;
+  const hasQualityGates = Boolean(draft?.alignmentStatus?.qualityGates);
+  const expectedFromGates =
+    hasQualityGates && liveCanonicalCount > 0
+      ? liveCanonicalCount
+      : Number(draft?.alignmentStatus?.qualityGates?.expectedLineCount || 0);
   const excludedSet = new Set<number>(draft?.excludedCanonicalVocalIndices || []);
   const effectiveExpectedCount = Math.max(0, expectedFromGates - excludedSet.size);
   if (effectiveExpectedCount > vocalLines.length && vocalLines.length > 0) {

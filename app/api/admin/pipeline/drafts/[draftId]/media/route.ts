@@ -67,7 +67,7 @@ export async function GET(
           filePath = candidate;
         }
       }
-    } else if (asset === 'variant' && variantId) {
+    } else if ((asset === 'variant' || asset === 'variant_audio') && variantId) {
       const variant = draft.variants[variantId];
       if (variant) {
         filePath = variant.filePath;
@@ -199,9 +199,15 @@ export async function GET(
       }
     } else if (asset === 'subtitle' && lang) {
       const subDir = path.join(process.cwd(), '.data', 'pipeline-drafts', draftId, 'subtitles');
-      const ext = searchParams.get('ext') || 'vtt';
-      filePath = path.join(subDir, `${lang}.${ext}`);
-      contentType = ext === 'vtt' ? 'text/vtt' : ext === 'ass' ? 'text/x-ssa' : 'text/plain';
+      const safeExt = ['vtt', 'srt', 'ass'].includes(String(searchParams.get('ext') || 'vtt'))
+        ? String(searchParams.get('ext') || 'vtt')
+        : 'vtt';
+      const normalizedLang =
+        lang === 'master_quad_portrait'
+          ? 'master_quad_roman_english_urdu_hindi_portrait'
+          : path.basename(lang);
+      filePath = path.join(subDir, `${normalizedLang}.${safeExt}`);
+      contentType = safeExt === 'vtt' ? 'text/vtt' : safeExt === 'ass' ? 'text/x-ssa' : 'text/plain';
     }
 
     if (!filePath || !fs.existsSync(filePath)) {

@@ -429,12 +429,24 @@ export async function POST(
         if (!replaceVariantId) {
           variant.partOrder = typeof body.partOrder === 'number' ? body.partOrder : priorImported.length + 1;
         }
-        if (!replaceVariantId && latest.masterTimeline?.lines?.length) {
+        if (latest.masterTimeline?.lines?.length) {
           anchorTimelineToSourceVariants(latest, {
             autoLockVerifiedLines: true,
-            snapshotLabel: `Before importing ${variant.label}`,
+            snapshotLabel: replaceVariantId
+              ? `Before replacing ${variant.label}`
+              : `Before importing ${variant.label}`,
           });
           (latest as any).lastVerifiedMasterTimeline = structuredClone(latest.masterTimeline);
+        }
+        const prevReplacedVariant = replaceVariantId ? latest.variants[targetVarId] : undefined;
+        if (prevReplacedVariant && !variant.rawAlignment && prevReplacedVariant.rawAlignment) {
+          variant.rawAlignment = structuredClone(prevReplacedVariant.rawAlignment);
+        }
+        if (prevReplacedVariant && variant.partOrder === undefined) {
+          variant.partOrder = prevReplacedVariant.partOrder;
+        }
+        if (prevReplacedVariant && !variant.role) {
+          variant.role = prevReplacedVariant.role;
         }
         latest.variants[targetVarId] = variant;
 
@@ -453,16 +465,21 @@ export async function POST(
 
         if (!isFrozenRelease) {
           if (replaceVariantId) {
-            // Update clamp bounds on any segment referencing the replaced source
-            const updatedSegs = (latest.assembly?.segments || []).map((s) =>
-              s.sourceVariantId === targetVarId
-                ? {
-                    ...s,
-                    sourceInSeconds: Math.min(s.sourceInSeconds, Math.max(0, variant.durationSeconds - 0.1)),
-                    sourceOutSeconds: variant.durationSeconds,
-                  }
-                : s
-            );
+            const prevVarDur = Number(prevReplacedVariant?.durationSeconds || 0);
+            // Update clamp bounds on any segment referencing the replaced source while preserving custom cuts
+            const updatedSegs = (latest.assembly?.segments || []).map((s) => {
+              if (s.sourceVariantId !== targetVarId) return s;
+              const nextIn = Math.min(s.sourceInSeconds, Math.max(0, variant.durationSeconds - 0.1));
+              const hadCustomOutTrim = prevVarDur > 0 && s.sourceOutSeconds < prevVarDur - 0.05;
+              const nextOut = hadCustomOutTrim
+                ? Math.min(variant.durationSeconds, Math.max(nextIn + 0.1, s.sourceOutSeconds))
+                : variant.durationSeconds;
+              return {
+                ...s,
+                sourceInSeconds: nextIn,
+                sourceOutSeconds: nextOut,
+              };
+            });
             const math = computeAssemblyTimelineMath(updatedSegs, latest.variants);
             latest.assembly = {
               ...latest.assembly,
@@ -766,12 +783,24 @@ export async function POST(
 
       if (effectiveMultiPart || replaceVariantId) {
         const { draft: updated } = pipelineDraftStorage.mutateDraftSync(draftId, (latest) => {
-          if (!replaceVariantId && latest.masterTimeline?.lines?.length) {
+          if (latest.masterTimeline?.lines?.length) {
             anchorTimelineToSourceVariants(latest, {
               autoLockVerifiedLines: true,
-              snapshotLabel: `Before uploading ${variant.label}`,
+              snapshotLabel: replaceVariantId
+                ? `Before replacing ${variant.label}`
+                : `Before uploading ${variant.label}`,
             });
             (latest as any).lastVerifiedMasterTimeline = structuredClone(latest.masterTimeline);
+          }
+          const prevReplacedVariant = replaceVariantId ? latest.variants[targetFileVarId] : undefined;
+          if (prevReplacedVariant && !variant.rawAlignment && prevReplacedVariant.rawAlignment) {
+            variant.rawAlignment = structuredClone(prevReplacedVariant.rawAlignment);
+          }
+          if (prevReplacedVariant && variant.partOrder === undefined) {
+            variant.partOrder = prevReplacedVariant.partOrder;
+          }
+          if (prevReplacedVariant && !variant.role) {
+            variant.role = prevReplacedVariant.role;
           }
           latest.variants[targetFileVarId] = variant;
           if (effectiveMultiPart) latest.compositionMode = resolvedFileMode;
@@ -790,16 +819,21 @@ export async function POST(
           const nonReferenceSegments = latest.assembly.segments.filter(
             (s) => latest.variants[s.sourceVariantId]?.sourceType === 'audio_upload'
           );
+          const prevVarDur = Number(prevReplacedVariant?.durationSeconds || 0);
           const nextSegments = replaceVariantId
-            ? nonReferenceSegments.map((s) =>
-                s.sourceVariantId === targetFileVarId
-                  ? {
-                      ...s,
-                      sourceInSeconds: Math.min(s.sourceInSeconds, Math.max(0, variant.durationSeconds - 0.1)),
-                      sourceOutSeconds: variant.durationSeconds,
-                    }
-                  : s
-              )
+            ? nonReferenceSegments.map((s) => {
+                if (s.sourceVariantId !== targetFileVarId) return s;
+                const nextIn = Math.min(s.sourceInSeconds, Math.max(0, variant.durationSeconds - 0.1));
+                const hadCustomOutTrim = prevVarDur > 0 && s.sourceOutSeconds < prevVarDur - 0.05;
+                const nextOut = hadCustomOutTrim
+                  ? Math.min(variant.durationSeconds, Math.max(nextIn + 0.1, s.sourceOutSeconds))
+                  : variant.durationSeconds;
+                return {
+                  ...s,
+                  sourceInSeconds: nextIn,
+                  sourceOutSeconds: nextOut,
+                };
+              })
             : resolvedFileMode === 'composite' && nonReferenceSegments.length > 0
             ? nonReferenceSegments
             : [

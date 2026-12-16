@@ -32,6 +32,7 @@
     "certify:studio": "node --conditions react-server scripts/run-server-ts.cjs scripts/certify-studio-autonomous-reliability.ts",
     "certify:studio:72h": "node --conditions react-server scripts/run-server-ts.cjs scripts/studio-72h-continuous-monitor.ts",
     "certify:cockpit-sc": "node --conditions react-server scripts/run-server-ts.cjs scripts/certify-studio-sc00-sc16.ts",
+    "certify:sc17": "node --conditions react-server scripts/run-server-ts.cjs scripts/certify-studio-sc17-operator-acceptance.ts",
     "verify:vocal-sync": "node --conditions react-server scripts/run-server-ts.cjs scripts/verify-vocal-onset-instrumental.ts",
     "verify:deploy": "npx tsx scripts/pre-deploy-verify.ts"
   },

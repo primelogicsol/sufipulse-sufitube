@@ -877,23 +877,29 @@ export function mergeHybridManualLocksIntoAlignedLines(
       .replace(/[^\p{L}\p{N}]+/gu, '');
 
   const prevLines = previousTimeline.lines.filter((l) => !l.isProductionDirection);
+  const consumedPrevSet = new Set<ReconciledLine>();
   let preservedLockedLineCount = 0;
   let preservedLockedWordCount = 0;
 
   const mergedLines = freshLines.map((fresh, idx) => {
     const freshNorm = normText(fresh.text);
-    // Match by same vocalIndex/lineIndex + normalized text, or exact text match nearby
+    // Match each previous line at most ONCE: exact vocalIndex/lineIndex first, then unused nearby match (<= 2)
     const candidate =
       prevLines.find(
         (p) =>
+          !consumedPrevSet.has(p) &&
           (p.vocalIndex === fresh.vocalIndex || p.lineIndex === idx) &&
           normText(p.text) === freshNorm
       ) ||
       prevLines.find(
-        (p) => Math.abs((p.lineIndex ?? 0) - idx) <= 2 && normText(p.text) === freshNorm
+        (p) =>
+          !consumedPrevSet.has(p) &&
+          Math.abs((p.lineIndex ?? 0) - idx) <= 2 &&
+          normText(p.text) === freshNorm
       );
 
     if (!candidate) return fresh;
+    consumedPrevSet.add(candidate);
 
     if (candidate.manualTimingLocked) {
       preservedLockedLineCount += 1;
@@ -941,6 +947,33 @@ export function mergeHybridManualLocksIntoAlignedLines(
 
     return fresh;
   });
+
+  // Enforce strict monotonic ordering across locked->unlocked boundaries without ever mutating locked cues
+  for (let i = 1; i < mergedLines.length; i++) {
+    const prev = mergedLines[i - 1];
+    const cur = mergedLines[i];
+    if (!cur.manualTimingLocked && cur.startSeconds < prev.endSeconds) {
+      const span = Math.max(0.12, cur.endSeconds - cur.startSeconds);
+      const nextStart = Number((prev.endSeconds + 0.02).toFixed(3));
+      const nextEnd = Number(Math.max(nextStart + 0.12, cur.endSeconds, nextStart + span).toFixed(3));
+      const wordList = Array.isArray(cur.words) ? cur.words : [];
+      const wordStep = wordList.length > 0 ? (nextEnd - nextStart) / wordList.length : 0;
+      mergedLines[i] = {
+        ...cur,
+        startSeconds: nextStart,
+        endSeconds: nextEnd,
+        words: wordList.map((w, wi) => {
+          if (w.manualTimingLocked) return w;
+          const ws = Number((nextStart + wi * wordStep).toFixed(3));
+          const we =
+            wi === wordList.length - 1
+              ? nextEnd
+              : Number(Math.max(ws + 0.03, nextStart + (wi + 1) * wordStep).toFixed(3));
+          return { ...w, startSeconds: ws, endSeconds: we };
+        }),
+      };
+    }
+  }
 
   return { mergedLines, preservedLockedLineCount, preservedLockedWordCount };
 }

@@ -680,6 +680,21 @@ export default function PipelineCockpitPage() {
       setReplaceTarget(null);
       setShowIngestDrawer(false);
 
+      if (imported.needsMasterRender && !imported.handoff?.assemblyApprovalRequired) {
+        if (fetchedFromSuno) setProductionStage('master');
+        await fetch('/api/admin/pipeline/drafts/' + draftId + '/render-master', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            expectedVariantId: imported.variant.variantId,
+            autoProduce: false,
+          }),
+        });
+        await fetchDraft();
+        setProductionStage('idle');
+        return;
+      }
+
       if (imported.handoff) {
         await fetchDraft();
         if (imported.handoff.state === 'started' || imported.handoff.state === 'already_running') {
@@ -697,14 +712,6 @@ export default function PipelineCockpitPage() {
         }
       }
 
-      if (imported.needsMasterRender) {
-        if (fetchedFromSuno) setProductionStage('master');
-        await fetch('/api/admin/pipeline/drafts/' + draftId + '/render-master', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ expectedVariantId: imported.variant.variantId }),
-        });
-      }
       await fetchDraft();
     } catch (err: any) {
       if (variantSourceMode === 'url') setProductionStage('failed');
@@ -2537,7 +2544,7 @@ export default function PipelineCockpitPage() {
                         quad_16x9.ass
                       </a>
                       <a
-                        href={`/api/admin/pipeline/drafts/${draftId}/media?asset=subtitle&lang=master_quad_portrait&ext=ass`}
+                        href={`/api/admin/pipeline/drafts/${draftId}/media?asset=subtitle&lang=master_quad_roman_english_urdu_hindi_portrait&ext=ass`}
                         download={`${draft.slug}-quad-9x16.ass`}
                         className="rounded border border-amber-400/40 bg-amber-500/15 hover:bg-amber-500/25 px-2.5 py-1 font-bold text-amber-200"
                       >

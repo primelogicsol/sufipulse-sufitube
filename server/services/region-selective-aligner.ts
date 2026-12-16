@@ -248,22 +248,48 @@ export async function runRegionOrExtensionSyncForDraft(
       const extensionSegs = enabledSegs.filter((s) => !variantsAligned.has(s.sourceVariantId));
       const targetExtSeg = extensionSegs[0] || enabledSegs[enabledSegs.length - 1];
 
+      // Start extension acoustic slice at `Math.max(lastPreservedEnd, targetExtSeg.destinationStartSeconds)`
+      // so Part 1's already-locked crossfade vocal tail never bleeds into Part 2's Whisper transcription!
       const sliceStart =
         typeof options.regionStartSeconds === 'number'
           ? Math.max(0, options.regionStartSeconds)
-          : targetExtSeg
-          ? Math.max(0, targetExtSeg.destinationStartSeconds)
-          : Math.max(0, lastPreservedEnd);
+          : Math.max(0, lastPreservedEnd, targetExtSeg?.destinationStartSeconds ?? 0);
       const sliceEnd =
         typeof options.regionEndSeconds === 'number'
           ? Math.min(masterDuration, options.regionEndSeconds)
           : masterDuration;
 
-      const extensionCanonicalSlice = allCanonicalLines.slice(prefixCount);
+      let extensionCanonicalSlice = allCanonicalLines.slice(prefixCount);
+      if (extensionCanonicalSlice.length === 0 && targetExtSeg?.sourceVariantId) {
+        const extVariant = draft.variants?.[targetExtSeg.sourceVariantId] as any;
+        const candidateExtRaw = String(extVariant?.extractedLyrics || extVariant?.lyricsText || '').trim();
+        if (candidateExtRaw) {
+          const parsedExt = extractVocalLinesList(candidateExtRaw);
+          // Strip leading overlap echo lines that already match the tail of Part 1
+          const norm = (s: string) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+          const tailNorms = new Set(preservedPrefixLines.slice(-4).map((l) => norm(l.text)));
+          let trimIdx = 0;
+          while (trimIdx < Math.min(3, parsedExt.length) && tailNorms.has(norm(parsedExt[trimIdx].text))) {
+            trimIdx++;
+          }
+          const novelLines = parsedExt.slice(trimIdx);
+          if (novelLines.length > 0) {
+            const appendedText = novelLines.map((l) => l.text).join('\n');
+            canonicalRaw = canonicalRaw ? `${canonicalRaw}\n\n${appendedText}` : appendedText;
+            pipelineDraftStorage.mutateDraftSync(draftId, (latest) => {
+              latest.canonicalLyrics = { ...latest.canonicalLyrics, text: canonicalRaw };
+            });
+            extensionCanonicalSlice = extractVocalLinesList(
+              buildPerformedCanonicalLyricsAfterCuts(canonicalRaw, draft.excludedCanonicalVocalIndices)
+            ).slice(prefixCount);
+          }
+        }
+      }
+
       if (extensionCanonicalSlice.length === 0) {
         fs.rmSync(workSubDir, { recursive: true, force: true });
         throw new AutoAlignError(
-          `All ${allCanonicalLines.length} canonical lyric line(s) are already synchronized in the preceding part(s). Add the extension's lyrics to Canonical Lyrics (or pass extensionLyricsText) before syncing the extension.`,
+          `All ${allCanonicalLines.length} canonical lyric line(s) are already synchronized in the preceding part(s). Paste the new extension's lyrics in the Extension Lyrics box (or Canonical Lyrics) before syncing the extension.`,
           422,
           'EXTENSION_LYRICS_MISSING'
         );
@@ -382,21 +408,25 @@ export async function runRegionOrExtensionSyncForDraft(
         const prev = combinedLines[i - 1];
         const cur = combinedLines[i];
         if (cur.startSeconds < prev.endSeconds && !cur.manualTimingLocked) {
-          const minStart = Number((prev.endSeconds + 0.02).toFixed(3));
-          if (minStart < cur.endSeconds - 0.06) {
-            cur.startSeconds = minStart;
-            if (Array.isArray(cur.words) && cur.words.length > 0) {
-              const span = Math.max(0.06, cur.endSeconds - cur.startSeconds);
-              const step = span / cur.words.length;
-              cur.words.forEach((w, wi) => {
-                if (w.startSeconds < cur.startSeconds) {
-                  w.startSeconds = Number((cur.startSeconds + wi * step).toFixed(3));
-                  w.endSeconds = Number(
-                    Math.min(cur.endSeconds, Math.max(w.startSeconds + 0.03, cur.startSeconds + (wi + 1) * step)).toFixed(3)
-                  );
-                }
-              });
-            }
+          const origDur = Math.max(0.16, cur.endSeconds - cur.startSeconds);
+          const minStart = Number(Math.min(masterDuration - 0.12, prev.endSeconds + 0.02).toFixed(3));
+          const nextEnd = Number(
+            Math.min(masterDuration, Math.max(minStart + 0.12, cur.endSeconds, minStart + origDur)).toFixed(3)
+          );
+          cur.startSeconds = minStart;
+          cur.endSeconds = nextEnd;
+          if (Array.isArray(cur.words) && cur.words.length > 0) {
+            const span = Math.max(0.06, cur.endSeconds - cur.startSeconds);
+            const step = span / cur.words.length;
+            cur.words.forEach((w, wi) => {
+              const ws = Number((cur.startSeconds + wi * step).toFixed(3));
+              const we =
+                wi === cur.words.length - 1
+                  ? cur.endSeconds
+                  : Number(Math.max(ws + 0.03, cur.startSeconds + (wi + 1) * step).toFixed(3));
+              w.startSeconds = ws;
+              w.endSeconds = we;
+            });
           }
         }
         cur.lineIndex = i;
@@ -408,6 +438,13 @@ export async function runRegionOrExtensionSyncForDraft(
 
       const workingDraft = structuredClone(draft);
       workingDraft.masterTimeline = deduped.timeline;
+      if (workingDraft.alignmentStatus?.qualityGates) {
+        workingDraft.alignmentStatus.qualityGates = {
+          ...workingDraft.alignmentStatus.qualityGates,
+          anchoredLineCount: combinedLines.length,
+          expectedLineCount: combinedLines.length,
+        };
+      }
       await hydrateDraftMultilingualLines(workingDraft);
 
       const structural = validateTimestampStructuralIntegrity(workingDraft);

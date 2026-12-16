@@ -237,6 +237,20 @@ export async function PATCH(
           };
           latest.canonicalLyricsReconciled = true;
           latest.canonicalLyricsReconciledAt = new Date().toISOString();
+          if (latest.alignmentStatus?.qualityGates && typeof latest.canonicalLyrics.text === 'string') {
+            const newVocalLineCount = latest.canonicalLyrics.text
+              .split(/\r?\n/)
+              .map((l) => l.trim())
+              .filter(
+                (t) =>
+                  Boolean(t) &&
+                  !t.startsWith('#') &&
+                  !/^\[.*\]$/.test(t) &&
+                  !/^\*\*\[(.*)\]\*\*$/.test(t) &&
+                  !/^\*\*(.*):\*\*$/.test(t)
+              ).length;
+            latest.alignmentStatus.qualityGates.expectedLineCount = newVocalLineCount;
+          }
         }
         if (body.activeVariantId && latest.variants[body.activeVariantId]) {
           latest.activeVariantId = body.activeVariantId;
