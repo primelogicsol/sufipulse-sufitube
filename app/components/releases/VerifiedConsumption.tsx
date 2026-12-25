@@ -103,7 +103,9 @@ export function GlobalConsumptionSection() {
   const promoPlaysDisplay =
     report?.promotionalPlays != null
       ? report.promotionalPlays.toLocaleString('en-US')
-      : 'Pending';
+      : status === 'loading'
+        ? '—'
+        : 'Unavailable';
 
   const coverageDisplay = report
     ? `${report.observedReleaseCount} / ${report.releaseCount}`
@@ -113,7 +115,7 @@ export function GlobalConsumptionSection() {
 
   const coveragePct =
     report && report.releaseCount > 0
-      ? `${Math.round((report.observedReleaseCount / report.releaseCount) * 100)}% registry verified`
+      ? `${Math.round((report.observedReleaseCount / report.releaseCount) * 100)}% YouTube verified`
       : 'Catalog verification';
 
   const isStale = report?.trends?.freshness === 'stale';
@@ -140,7 +142,7 @@ export function GlobalConsumptionSection() {
                 Global Views &amp; Plays
               </h2>
               <p className="text-xs sm:text-sm text-neutral-400 mt-1 max-w-2xl">
-                Combined verified media views and plays — not unique listeners or website visits. Maintained separately from the modeled Global Reach Index above.
+                Verified media views and plays — not unique listeners at our YouTube channel. Channel is maintained separately from the Global Reach Index above.
               </p>
             </div>
 
@@ -181,7 +183,7 @@ export function GlobalConsumptionSection() {
                 </p>
               </div>
               <div className="pt-3 mt-3 border-t border-neutral-800/80 text-[10px] text-neutral-500 font-mono">
-                Unmodeled API total
+                Source: YouTube Data API
               </div>
             </div>
 
@@ -225,11 +227,11 @@ export function GlobalConsumptionSection() {
                   {promoPlaysDisplay}
                 </p>
                 <p className="text-[11px] text-teal-400/80 mt-1 font-medium">
-                  Shorts &amp; social cutdowns
+                  YouTube Shorts &amp; cutdowns
                 </p>
               </div>
               <div className="pt-3 mt-3 border-t border-neutral-800/80 text-[10px] text-neutral-500 font-mono">
-                {report?.promotionalPlays != null ? 'Verified social plays' : 'Adapter sync pending'}
+                Source: YouTube Shorts API
               </div>
             </div>
 
@@ -246,7 +248,7 @@ export function GlobalConsumptionSection() {
                   {coverageDisplay}
                 </p>
                 <p className="text-[11px] text-blue-400/80 mt-1 font-medium">
-                  Registered catalog observed
+                  Canonical channel catalog
                 </p>
               </div>
               <div className="pt-3 mt-3 border-t border-neutral-800/80 text-[10px] text-neutral-500 font-mono">
@@ -260,7 +262,7 @@ export function GlobalConsumptionSection() {
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>
-                <strong>Verified Coverage:</strong> Registered YouTube videos only. Shorts-to-song and external social platform synchronization pending.
+                <strong>Verified Coverage:</strong> Official SufiPulse YouTube channel only — canonical full-length masters and YouTube Shorts fetched directly via YouTube Data API v3.
               </span>
             </div>
             {lastObserved && (

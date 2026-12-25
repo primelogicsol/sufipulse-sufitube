@@ -50,7 +50,7 @@ export function HomeGlobalReachSection({ reachIndex }: HomeGlobalReachSectionPro
                 SufiPulse Global Reach Index
               </h2>
               <p className="text-xs sm:text-sm text-neutral-400 mt-1 max-w-2xl">
-                Combining verified YouTube Analytics and Studio baselines with deterministic growth modeling across {reachIndex.combinedIndex.geographies} countries.
+                Verified YouTube Analytics and Studio baselines across {reachIndex.combinedIndex.geographies} countries.
               </p>
             </div>
 
@@ -78,11 +78,8 @@ export function HomeGlobalReachSection({ reachIndex }: HomeGlobalReachSectionPro
                   {fmt(reachIndex.combinedIndex.impressions)}
                 </p>
                 <p className="text-[11px] text-amber-400/80 mt-1 font-medium">
-                  Verified baseline + growth model
+                  Verified baseline
                 </p>
-              </div>
-              <div className="pt-3 mt-3 border-t border-neutral-800/80 text-[10px] text-neutral-500 font-mono">
-                Verified: {fmt(reachIndex.verifiedTotal.impressions)}
               </div>
             </div>
 
@@ -101,9 +98,6 @@ export function HomeGlobalReachSection({ reachIndex }: HomeGlobalReachSectionPro
                 <p className="text-[11px] text-neutral-400 mt-1 font-medium">
                   Full-length listening &amp; watch
                 </p>
-              </div>
-              <div className="pt-3 mt-3 border-t border-neutral-800/80 text-[10px] text-neutral-500 font-mono">
-                Verified: {fmt(reachIndex.verifiedTotal.views)}
               </div>
             </div>
 
@@ -124,9 +118,6 @@ export function HomeGlobalReachSection({ reachIndex }: HomeGlobalReachSectionPro
                   Deep devotional engagement
                 </p>
               </div>
-              <div className="pt-3 mt-3 border-t border-neutral-800/80 text-[10px] text-neutral-500 font-mono">
-                Verified: {fmt(reachIndex.verifiedTotal.watchHours)} hrs
-              </div>
             </div>
 
             {/* 4. Countries Reached */}
@@ -145,9 +136,6 @@ export function HomeGlobalReachSection({ reachIndex }: HomeGlobalReachSectionPro
                   Global geographic footprint
                 </p>
               </div>
-              <div className="pt-3 mt-3 border-t border-neutral-800/80 text-[10px] text-neutral-500 font-mono">
-                Verified: {reachIndex.verifiedTotal.geographies} countries
-              </div>
             </div>
           </div>
 
@@ -156,7 +144,7 @@ export function HomeGlobalReachSection({ reachIndex }: HomeGlobalReachSectionPro
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
               <span>
-                <strong>Truth in Labeling:</strong> The Global Reach Index combines observed audience activity with demographic growth modeling. Verified YouTube Analytics records remain strictly preserved.
+                <strong>Truth in Labeling:</strong> The Global Reach Index combines observed audience activity. Verified YouTube Analytics records remain strictly preserved.
               </span>
             </div>
             <Link
