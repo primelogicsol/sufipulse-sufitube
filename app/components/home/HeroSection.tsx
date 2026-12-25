@@ -106,13 +106,55 @@ export function HeroSection({ kpiStats }: HeroSectionProps) {
               </Link>
             </div>
 
+            <div className="mb-3 flex justify-center">
+              <Link
+                href="/studio"
+                className="block text-center text-balance font-serif text-5xl sm:text-6xl md:text-6xl lg:text-7xl font-bold !text-[var(--color-text-primary)] hover:!text-[var(--color-text-primary)] visited:!text-[var(--color-text-primary)] focus-visible:!text-[var(--color-text-primary)] leading-tight tracking-tight drop-shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F172A] rounded-sm"
+              >
+                First Global Studio for Independent Sufi Artists
+              </Link>
+            </div>
+
+            <p className="mb-4 font-sans text-xl sm:text-2xl md:text-3xl font-medium text-[var(--color-gold)] leading-snug tracking-normal text-center text-balance drop-shadow-md">
+              Create for Free. Publish Worldwide. Earn Royalties.
+            </p>
+
             {/* Secondary Contributor Invitation CTA */}
             <div className="mb-12 md:mb-14 flex justify-center">
               <HeroContributorInvite />
             </div>
 
             {/* KPI Counter Strip */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-8 pt-10 border-t border-[var(--color-border-strong)] bg-[var(--color-midnight)]/60 rounded-2xl p-6 backdrop-blur-md shadow-2xl border border-white/5">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-8 pt-8 md:pt-9 border-t border-[var(--color-border-strong)] bg-[var(--color-midnight)]/60 rounded-2xl p-6 backdrop-blur-md shadow-2xl border border-white/5">
+              <div className="col-span-2 md:col-span-4 grid grid-cols-1 md:grid-cols-2 items-center gap-5 md:gap-8 pb-6 border-b border-white/10">
+                <div className="text-center md:text-left md:pr-6 md:border-r md:border-white/10">
+                  <div className="text-balance font-serif text-[17px] sm:text-xl md:text-2xl font-bold text-[var(--color-text-primary)] tracking-tight leading-snug">
+                    Based in the USA · Open to the World
+                  </div>
+                  <p className="mt-1 text-balance font-sans text-[13px] sm:text-sm md:text-base font-medium text-[var(--color-gold)] tracking-wide leading-snug">
+                    Global Marketing Support &amp; Worldwide Sufi Artist Promotion
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {[
+                    'Music Distribution',
+                    'Artist ID',
+                    'ISRC',
+                    'UPC',
+                    'YouTube OAC',
+                    'Royalty Support',
+                  ].map((item) => (
+                    <span
+                      key={item}
+                      className="inline-flex items-center justify-center whitespace-nowrap rounded-lg border border-[var(--color-gold)]/20 bg-white/[0.03] px-2.5 py-1.5 font-sans text-[11px] sm:text-xs font-medium text-[var(--color-text-secondary)] tracking-wide"
+                    >
+                      {item}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
               <Link href="/releases" className="group block">
                 <div className="text-[var(--text-2xl)] md:text-[var(--text-3xl)] font-bold mb-1 text-[var(--color-gold)] group-hover:scale-105 transition-transform tabular-nums">
                   <CountUp target={kpiStats.releases} style={{ color: 'var(--color-gold)' }} />
