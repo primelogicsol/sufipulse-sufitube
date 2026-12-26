@@ -1,10 +1,19 @@
 ﻿import React, { useRef, useState } from 'react';
-import { Plus, Trash2, Upload, X, Image as ImageIcon } from "lucide-react";
+import { Plus, Trash2, Upload, X, Image as ImageIcon, Globe, ShieldCheck } from "lucide-react";
+import {
+  GLOBAL_STREAMING_PLATFORMS,
+  formatGlobalReleaseDualTime,
+  type GlobalDistributionDestination,
+  type GlobalDistributionInfo,
+  type GlobalStreamingPlatformId,
+} from '@/lib/cms-storage';
 
 export function ReleasePremiereSection({ form, setForm }: { form: any, setForm: any }) {
   const assets = form.preReleaseAssets || [];
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const distCoverInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadingDistCover, setUploadingDistCover] = useState(false);
 
   const hasText = (value: unknown): boolean => typeof value === 'string' && value.trim().length > 0;
   const studioDraftId = form.studioProduction?.draftId || (typeof form.id === 'string' && form.id.startsWith('studio_') ? form.id.replace('studio_', '') : null);
@@ -94,6 +103,37 @@ export function ReleasePremiereSection({ form, setForm }: { form: any, setForm: 
     }
   };
 
+  const handleDistributionCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingDistCover(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('/api/admin/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+      if (data.url) {
+        setForm({
+          ...form,
+          globalDistribution: {
+            ...(form.globalDistribution || {}),
+            distributionCoverUrl: data.url,
+          },
+        });
+      }
+    } catch (err) {
+      console.error('Distribution cover upload failed', err);
+      alert('Distribution cover upload failed.');
+    } finally {
+      setUploadingDistCover(false);
+      if (distCoverInputRef.current) distCoverInputRef.current.value = '';
+    }
+  };
+
   return (
     <div id="premiere-pre-release-section" className="mb-12 pb-12 border-b border-white/5">
       <div className="flex items-center justify-between mb-8">
@@ -117,7 +157,7 @@ export function ReleasePremiereSection({ form, setForm }: { form: any, setForm: 
                 onChange={(e) => setForm({ ...form, premiereEnabled: e.target.checked })}
                 className="w-4 h-4 rounded bg-neutral-800 border-neutral-600 text-amber-500 focus:ring-amber-500"
               />
-              <span className="text-sm font-bold text-white">Include in Premiere Room</span>
+              <span className="text-sm font-bold text-white">Include in SufiTube Video Premieres</span>
             </label>
 
             <div className="space-y-2">
@@ -243,7 +283,9 @@ export function ReleasePremiereSection({ form, setForm }: { form: any, setForm: 
 
         {/* Thumbnail Management */}
         <div className="space-y-2">
-          <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider block">Premiere Thumbnail (16:9 Recommended)</label>
+          <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider block">
+            SufiPulse Signature Artwork (16:9 Landscape — YouTube, SufiTube &amp; Premiere Room)
+          </label>
           <div className="flex items-start gap-6">
             {form.premiereThumbnail ? (
               <div className="relative group rounded-lg overflow-hidden border border-neutral-700 bg-black w-64 aspect-video">
@@ -431,6 +473,405 @@ export function ReleasePremiereSection({ form, setForm }: { form: any, setForm: 
             <span className="text-sm font-bold text-neutral-300">Enable "Notify Me" functionality</span>
           </label>
         </div>
+
+        {/* Worldwide Distribution & Release Identifiers (SP-GDI-02) */}
+        {(() => {
+          const gd: GlobalDistributionInfo = form.globalDistribution || {};
+          const gdEnabled = Boolean(gd.enabled);
+          const destinations: GlobalDistributionDestination[] = Array.isArray(gd.destinations)
+            ? gd.destinations
+            : [];
+
+          const patchGlobalDistribution = (patch: Partial<GlobalDistributionInfo>) => {
+            setForm({
+              ...form,
+              globalDistribution: {
+                ...gd,
+                ...patch,
+              },
+            });
+          };
+
+          const setDestinationState = (
+            platformId: GlobalStreamingPlatformId,
+            patch: Partial<GlobalDistributionDestination>
+          ) => {
+            const existingIdx = destinations.findIndex((d) => d.platform === platformId);
+            let next: GlobalDistributionDestination[];
+            if (existingIdx >= 0) {
+              next = destinations.map((d, idx) =>
+                idx === existingIdx ? { ...d, ...patch } : d
+              );
+            } else {
+              next = [
+                ...destinations,
+                {
+                  platform: platformId,
+                  status: 'not_included',
+                  isVerified: false,
+                  isVisible: true,
+                  ...patch,
+                },
+              ];
+            }
+            patchGlobalDistribution({ destinations: next });
+          };
+
+          let localGlobalReleaseValue = '';
+          if (gd.globalReleaseAt) {
+            const parsed = new Date(gd.globalReleaseAt);
+            if (!Number.isNaN(parsed.getTime())) {
+              const pad = (n: number) => String(n).padStart(2, '0');
+              localGlobalReleaseValue = `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`;
+            }
+          }
+
+          const schedulePreview = formatGlobalReleaseDualTime(
+            gd.globalReleaseAt,
+            gd.globalReleaseTimezone || 'America/New_York'
+          );
+
+          return (
+            <div className="space-y-5 pt-6 border-t border-neutral-800">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-amber-400 flex items-center gap-2">
+                    <Globe size={16} /> Worldwide Distribution &amp; Release Information
+                  </h3>
+                  <p className="text-[11px] text-neutral-400 mt-1">
+                    Canonical international audio distribution metadata. Shared across SufiWave Audio Premieres and SufiTube Video Premieres while remaining independent of video premiere scheduling.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="inline-flex items-center gap-2.5 bg-neutral-900 px-3.5 py-2 rounded-lg border border-neutral-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={gdEnabled}
+                      onChange={(e) =>
+                        patchGlobalDistribution({
+                          enabled: e.target.checked,
+                          audioPremiereEnabled:
+                            gd.audioPremiereEnabled === undefined ? true : gd.audioPremiereEnabled,
+                        })
+                      }
+                      className="w-4 h-4 rounded bg-neutral-800 border-neutral-600 text-amber-500 focus:ring-amber-500"
+                    />
+                    <span className="text-xs font-bold text-white uppercase tracking-wider">
+                      Enable Distribution Metadata
+                    </span>
+                  </label>
+                  {gdEnabled && (
+                    <label className="inline-flex items-center gap-2.5 bg-neutral-900 px-3.5 py-2 rounded-lg border border-amber-500/30 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={gd.audioPremiereEnabled !== false}
+                        onChange={(e) =>
+                          patchGlobalDistribution({ audioPremiereEnabled: e.target.checked })
+                        }
+                        className="w-4 h-4 rounded bg-neutral-800 border-neutral-600 text-amber-500 focus:ring-amber-500"
+                      />
+                      <span className="text-xs font-bold text-amber-300 uppercase tracking-wider">
+                        Include in SufiWave Audio Premieres
+                      </span>
+                    </label>
+                  )}
+                </div>
+              </div>
+
+              {gdEnabled && (
+                <div className="space-y-6 bg-neutral-900/50 p-6 rounded-lg border border-neutral-800">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider block">
+                        English Title (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. The Final Destination"
+                        value={gd.englishTitle || ''}
+                        onChange={(e) => patchGlobalDistribution({ englishTitle: e.target.value })}
+                        className="w-full bg-neutral-900 border border-neutral-700 text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider block">
+                        Primary Artist
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. SufiPulse USA"
+                        value={gd.primaryArtist || ''}
+                        onChange={(e) => patchGlobalDistribution({ primaryArtist: e.target.value })}
+                        className="w-full bg-neutral-900 border border-neutral-700 text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider block">
+                        Record Label
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. SufiPulse USA"
+                        value={gd.recordLabel || ''}
+                        onChange={(e) => patchGlobalDistribution({ recordLabel: e.target.value })}
+                        className="w-full bg-neutral-900 border border-neutral-700 text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider block">
+                        Distributor
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. SoundOn"
+                        value={gd.distributor || ''}
+                        onChange={(e) => patchGlobalDistribution({ distributor: e.target.value })}
+                        className="w-full bg-neutral-900 border border-neutral-700 text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider block">
+                        Distribution Approval Status
+                      </label>
+                      <select
+                        value={gd.approvalStatus || ''}
+                        onChange={(e) =>
+                          patchGlobalDistribution({
+                            approvalStatus: (e.target.value || undefined) as GlobalDistributionInfo['approvalStatus'],
+                          })
+                        }
+                        className="w-full bg-neutral-900 border border-neutral-700 text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-amber-500"
+                      >
+                        <option value="">-- Not Set --</option>
+                        <option value="pending">Pending Review</option>
+                        <option value="submitted">Submitted</option>
+                        <option value="approved">Approved</option>
+                        <option value="scheduled">Scheduled</option>
+                        <option value="live">Live</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider block">
+                        Territories
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Worldwide"
+                        value={gd.territories || ''}
+                        onChange={(e) => patchGlobalDistribution({ territories: e.target.value })}
+                        className="w-full bg-neutral-900 border border-neutral-700 text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider block">
+                        ISRC
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. GXD7G2715736"
+                        value={gd.isrc || ''}
+                        onChange={(e) => patchGlobalDistribution({ isrc: e.target.value.toUpperCase() })}
+                        className="w-full bg-neutral-900 border border-neutral-700 text-white rounded px-3 py-2 text-sm font-mono focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider block">
+                        UPC
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. 5064087171706"
+                        value={gd.upc || ''}
+                        onChange={(e) => patchGlobalDistribution({ upc: e.target.value })}
+                        className="w-full bg-neutral-900 border border-neutral-700 text-white rounded px-3 py-2 text-sm font-mono focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider block">
+                        Global Release (Local Input)
+                      </label>
+                      <input
+                        type="datetime-local"
+                        value={localGlobalReleaseValue}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (!raw) {
+                            patchGlobalDistribution({ globalReleaseAt: undefined });
+                            return;
+                          }
+                          const parsed = new Date(raw);
+                          if (!Number.isNaN(parsed.getTime())) {
+                            patchGlobalDistribution({ globalReleaseAt: parsed.toISOString() });
+                          }
+                        }}
+                        className="w-full bg-neutral-900 border border-neutral-700 text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider block">
+                        Display Timezone
+                      </label>
+                      <select
+                        value={gd.globalReleaseTimezone || 'America/New_York'}
+                        onChange={(e) => patchGlobalDistribution({ globalReleaseTimezone: e.target.value })}
+                        className="w-full bg-neutral-900 border border-neutral-700 text-white rounded px-3 py-2 text-sm focus:outline-none focus:border-amber-500"
+                      >
+                        <option value="America/New_York">Eastern Time (EST / EDT)</option>
+                        <option value="UTC">UTC</option>
+                        <option value="America/Chicago">Central Time (CST / CDT)</option>
+                        <option value="America/Denver">Mountain Time (MST / MDT)</option>
+                        <option value="America/Los_Angeles">Pacific Time (PST / PDT)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {schedulePreview && (
+                    <p className="text-xs text-emerald-400">
+                      Public Global Release Display:{' '}
+                      <strong>
+                        {schedulePreview.dateLine} &middot; {schedulePreview.dualTimeLine}
+                      </strong>
+                    </p>
+                  )}
+
+                  {/* Independent 1:1 Square Distribution Cover Storage */}
+                  <div className="space-y-2 pt-4 border-t border-neutral-800">
+                    <label className="text-xs font-semibold text-neutral-300 uppercase tracking-wider block">
+                      Official Distribution Cover (1:1 Square — SoundOn, Spotify &amp; Apple Music &middot; Stored Independently)
+                    </label>
+                    <p className="text-[11px] text-neutral-400">
+                      Stored separately from the 16:9 SufiPulse Signature Artwork. Never replaces the 16:9 presentation in The Premiere Room.
+                    </p>
+                    <div className="flex items-start gap-5 pt-1">
+                      {gd.distributionCoverUrl ? (
+                        <div className="relative group rounded-lg overflow-hidden border border-neutral-700 bg-black w-28 h-28 shrink-0">
+                          <img
+                            src={gd.distributionCoverUrl}
+                            alt="1:1 Distribution Cover Preview"
+                            className="w-full h-full object-cover block"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => patchGlobalDistribution({ distributionCoverUrl: '' })}
+                            className="absolute top-1.5 right-1.5 bg-black/70 p-1 rounded text-white hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="w-28 h-28 shrink-0 bg-neutral-900 border border-dashed border-neutral-700 rounded-lg flex flex-col items-center justify-center text-neutral-500">
+                          <ImageIcon size={24} className="mb-1 opacity-50" />
+                          <span className="text-[10px] font-medium">1:1 Cover</span>
+                        </div>
+                      )}
+                      <div className="space-y-2">
+                        <input
+                          type="file"
+                          ref={distCoverInputRef}
+                          onChange={handleDistributionCoverUpload}
+                          accept="image/*"
+                          className="hidden"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => distCoverInputRef.current?.click()}
+                          disabled={uploadingDistCover}
+                          className="flex items-center gap-2 px-3.5 py-2 bg-neutral-800 hover:bg-neutral-700 text-white rounded text-xs transition-colors border border-neutral-700"
+                        >
+                          {uploadingDistCover ? (
+                            <span className="animate-pulse">Uploading...</span>
+                          ) : (
+                            <Upload size={14} />
+                          )}
+                          {gd.distributionCoverUrl ? 'Replace 1:1 Distribution Cover' : 'Upload 1:1 Distribution Cover'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 pt-4 border-t border-neutral-800">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                      <div>
+                        <h4 className="text-xs font-bold text-neutral-200 uppercase tracking-wider">
+                          Streaming Platform Logos &amp; Verification
+                        </h4>
+                        <p className="text-[11px] text-neutral-400">
+                          Platforms set to <strong>Scheduled</strong> display non-clickable logos. Only <strong>Independently Verified</strong> platforms with an HTTPS URL become clickable.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {GLOBAL_STREAMING_PLATFORMS.map((p) => {
+                        const entry = destinations.find((d) => d.platform === p.id) || {
+                          platform: p.id,
+                          status: 'not_included' as const,
+                          url: '',
+                          isVerified: false,
+                          isVisible: true,
+                        };
+                        const isVerified = entry.status === 'verified';
+
+                        return (
+                          <div
+                            key={p.id}
+                            className="p-3 rounded-lg bg-neutral-950/70 border border-neutral-800 space-y-2"
+                          >
+                            <div className="flex items-center justify-between gap-3">
+                              <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                                {p.label}
+                                {isVerified && entry.url && (
+                                  <ShieldCheck size={13} className="text-emerald-400" />
+                                )}
+                              </span>
+                              <select
+                                value={entry.status}
+                                onChange={(e) => {
+                                  const nextStatus = e.target.value as GlobalDistributionDestination['status'];
+                                  setDestinationState(p.id, {
+                                    status: nextStatus,
+                                    isVerified: nextStatus === 'verified',
+                                    isVisible: nextStatus !== 'not_included',
+                                  });
+                                }}
+                                className="bg-neutral-900 border border-neutral-700 text-white rounded px-2.5 py-1 text-xs focus:outline-none focus:border-amber-500"
+                              >
+                                <option value="not_included">Not Included</option>
+                                <option value="scheduled">Scheduled (Non-Clickable)</option>
+                                <option value="verified">Independently Verified (Link)</option>
+                              </select>
+                            </div>
+                            {isVerified && (
+                              <input
+                                type="url"
+                                placeholder={`https://... (${p.label} verified URL)`}
+                                value={entry.url || ''}
+                                onChange={(e) =>
+                                  setDestinationState(p.id, {
+                                    url: e.target.value,
+                                    isVerified: true,
+                                    status: 'verified',
+                                  })
+                                }
+                                className="w-full bg-neutral-900 border border-neutral-700 text-blue-300 rounded px-2.5 py-1.5 text-xs font-mono focus:outline-none focus:border-amber-500"
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Legacy Pre-Release Assets */}
         <div className="space-y-4 pt-6 border-t border-neutral-800">

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { PremiereCategorySelector } from './components/PremiereCategorySelector';
 import { PremiereCategoryAlert } from './components/PremiereCategoryAlert';
 import { loadCatalogue } from '@/server/home-wave';
-import { getPremieres, getActivePremieres, getAudioFirstListens, buildPublicPremiereGallery, getPublicRadioPremieres } from '@/server/public-premieres';
+import { getPremieres, getActivePremieres, getAudioFirstListens, getAudioDistributionPremieres, buildPublicPremiereGallery, getPublicRadioPremieres } from '@/server/public-premieres';
 import { PageContainer } from '@/app/components/layout/PageContainer';
 import { HeroCTAGroup } from '@/app/components/ui/HeroCTAGroup';
 import { PremiereReleaseCard } from '@/app/components/releases/PremiereReleaseCard';
@@ -32,8 +32,9 @@ export default async function ReleasePremieresPage({ searchParams }: { searchPar
   const activePremieres = getActivePremieres({ featured, upcoming });
   const audioCatalogue = await loadCatalogue().catch(() => null);
   const audioFirstListens = getAudioFirstListens(activePremieres, audioCatalogue);
+  const audioDistributionPremieres = await getAudioDistributionPremieres();
   const radioPremieres = await getPublicRadioPremieres();
-  const gallery = buildPublicPremiereGallery({ featured, upcoming }, audioCatalogue, radioPremieres);
+  const gallery = buildPublicPremiereGallery({ featured, upcoming }, audioCatalogue, radioPremieres, audioDistributionPremieres);
 
   return (
     <>
@@ -157,8 +158,20 @@ export default async function ReleasePremieresPage({ searchParams }: { searchPar
           </section>
             }
             audio={
-              <section aria-labelledby="audio-premieres-title">
+              <section id="audio-premieres" aria-labelledby="audio-premieres-title">
                 <h2 id="audio-premieres-title" className="mb-8 font-serif text-2xl font-bold text-white md:text-3xl">SufiWave Audio Premieres</h2>
+                {audioDistributionPremieres.length > 0 && (
+                  <div className="space-y-12">
+                    {audioDistributionPremieres.map((release) => (
+                      <PremiereReleaseCard
+                        key={release.id}
+                        release={release}
+                        variant="full"
+                        experience="audio"
+                      />
+                    ))}
+                  </div>
+                )}
                 {audioFirstListens.length > 0 ? (
                   <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
                     {audioFirstListens.map(track => (
@@ -170,12 +183,12 @@ export default async function ReleasePremieresPage({ searchParams }: { searchPar
                       </article>
                     ))}
                   </div>
-                ) : (
+                ) : audioDistributionPremieres.length === 0 ? (
                   <div className="max-w-3xl text-left">
                     <h3 className="font-serif text-2xl font-semibold text-white">{audioCatalogue === null ? 'Audio previews are temporarily unavailable' : 'Be among the first to listen'}</h3>
                     <p className="mt-3 leading-relaxed text-slate-300">Discover new sacred music, exclusive audio previews and first-listen experiences from SufiPulse Studio USA. The next audio premiere has yet to be announced.</p>
                   </div>
-                )}
+                ) : null}
                 <div className="mt-6 text-left"><Link href="/sufiwave" className="inline-block rounded-lg border border-[#E8C77D]/40 px-5 py-3 font-semibold !text-[#E8C77D] hover:bg-white/5">Explore SufiWave</Link></div>
               </section>
             }

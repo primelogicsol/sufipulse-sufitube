@@ -21,7 +21,7 @@ export function PreReleaseView({ release, isAdmin }: { release: any; isAdmin: bo
   const liveTeaser = release.preReleaseAssets?.find(
     (a: any) => a.type === 'premium_teaser' && a.status === 'live'
   );
-  const artworkUrl = liveTeaser?.thumbnailUrl || release.thumbnailUrl || '/empty-artwork.png';
+  const artworkUrl = liveTeaser?.thumbnailUrl || release.premiereThumbnail || release.canonicalThumbnail || release.thumbnailUrl || null;
   const officialDate = release.officialReleaseAt ? new Date(release.officialReleaseAt) : null;
 
   useEffect(() => {
@@ -52,12 +52,14 @@ export function PreReleaseView({ release, isAdmin }: { release: any; isAdmin: bo
     <div className="w-full min-h-[80vh] flex flex-col items-center justify-center py-20 px-4 bg-neutral-950 relative overflow-hidden">
       {/* Background */}
       <div className="absolute inset-0 z-0">
-        <Image 
-          src={artworkUrl} 
-          alt={title}
-          fill
-          className="object-cover opacity-20 blur-xl scale-110"
-        />
+        {artworkUrl && (
+          <Image 
+            src={artworkUrl} 
+            alt={title}
+            fill
+            className="object-cover opacity-20 blur-xl scale-110"
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/80 to-transparent" />
       </div>
 
@@ -75,8 +77,19 @@ export function PreReleaseView({ release, isAdmin }: { release: any; isAdmin: bo
           </span>
         </div>
 
-        <div className="relative w-64 h-64 mx-auto mb-8 rounded-2xl overflow-hidden shadow-2xl border border-white/10 group">
-          <Image src={artworkUrl} alt={title} fill className="object-cover" />
+        <div className="relative w-full max-w-md aspect-[16/9] mx-auto mb-8 rounded-2xl overflow-hidden shadow-2xl border border-white/10 group bg-[#080C17]">
+          {artworkUrl ? (
+            <Image src={artworkUrl} alt={title} fill className="object-contain bg-[#050810]" />
+          ) : (
+            <div className="w-full h-full p-4 flex items-center justify-center">
+              <div className="w-full h-full rounded-xl border border-[var(--color-gold)]/35 flex flex-col items-center justify-center px-4 text-center">
+                <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--color-gold)]/75 mb-2">
+                  SufiPulse Signature Artwork
+                </span>
+                <span className="font-serif text-2xl font-bold text-[var(--color-gold)]">{title}</span>
+              </div>
+            </div>
+          )}
           {liveTeaser && (
             <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
               <button 

@@ -34,8 +34,13 @@ const apiLogger = logger.api;
 
 async function bindApprovedStudioPublicArtworkIfPublished(target: CMSRelease, now: string) {
   if (target.status !== 'published' || (target.visibility || 'public') !== 'public') return;
-  target.releaseLifecycle = 'released';
-  target.officialReleaseAt = target.officialReleaseAt || target.publishedAt || now;
+  const isActivePremiereLifecycle = ['upcoming', 'teaser_live', 'premiere_scheduled'].includes(
+    target.releaseLifecycle || ''
+  );
+  if (!isActivePremiereLifecycle) {
+    target.releaseLifecycle = 'released';
+    target.officialReleaseAt = target.officialReleaseAt || target.publishedAt || now;
+  }
   if (!target.contentReadinessState || target.contentReadinessState === 'draft' || target.contentReadinessState === 'editorial_ready') {
     target.contentReadinessState = 'web_published';
   }

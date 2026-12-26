@@ -62,6 +62,7 @@ export interface Release {
   
   // Distribution state per platform
   distribution?: Record<string, PlatformDistribution>;
+  globalDistribution?: import('./cms-storage').GlobalDistributionInfo;
 
   // YouTube Shorts Syndication (Zero local disk footprint)
   youtubeShorts?: Record<string, {

@@ -1,5 +1,113 @@
 [
   {
+    "id": "release_aakhiri-muqaam",
+    "slug": "aakhiri-muqaam",
+    "title": "Aakhiri Muqaam",
+    "canonicalTitle": "Aakhiri Muqaam",
+    "subtitle": "The Final Destination",
+    "canonicalStatus": "verified",
+    "governanceOrigin": "native_governed",
+    "govType": "native_governed",
+    "youtubeId": "",
+    "thumbnailUrl": "/api/public/release-artwork/aakhiri-muqaam/d04f230d4efc190284156ba8e4e2c91af02b142ebcf7f328ef397cc92e95b3b4.jpg",
+    "description": "Aakhiri Muqaam (The Final Destination) is an original sacred musical contemplation from SufiPulse USA examining the soul’s ultimate return beyond transient worldly stations.\n\nRooted in classical Sufi inquiry into mortality, remembrance, and enduring spiritual arrival, the work unites contemplative kalam with contemporary studio orchestration.",
+    "premiereDescription": "Aakhiri Muqaam (The Final Destination) is an original sacred musical contemplation from SufiPulse USA examining the soul’s ultimate return beyond transient worldly stations.\n\nRooted in classical Sufi inquiry into mortality, remembrance, and enduring spiritual arrival, the work unites contemplative kalam with contemporary studio orchestration.",
+    "releaseDate": "2027-01-04",
+    "durationSeconds": 0,
+    "durationFormatted": "0:00",
+    "viewCount": 0,
+    "likeCount": 0,
+    "status": "published",
+    "visibility": "public",
+    "contentReadinessState": "web_published",
+    "releaseType": "studio-release",
+    "format": "video",
+    "source": "cms",
+    "releaseLifecycle": "upcoming",
+    "premiereEnabled": false,
+    "premiereStatus": "coming_soon",
+    "premiereDateTba": true,
+    "premiereVisibility": "public",
+    "isFeaturedPremiere": false,
+    "premiereAnnouncedAt": "2026-12-26T08:52:00.000Z",
+    "notifyEnabled": true,
+    "premiereCtaLabel": "Explore Release",
+    "vocalist": "SufiPulse USA",
+    "enableLyrics": false,
+    "enableCommentary": true,
+    "enableSponsors": false,
+    "enableAdoption": true,
+    "enableCredits": true,
+    "availableLanguages": [
+      "ur",
+      "en"
+    ],
+    "defaultLanguage": "en",
+    "lyrics": {},
+    "publicCredits": {
+      "artistic": {
+        "leadVocalist": "SufiPulse USA",
+        "musicProducer": "SufiPulse USA"
+      },
+      "rights": {
+        "publishedBy": "SufiPulse USA",
+        "copyrightHolder": "SufiPulse USA",
+        "registeredReleaseId": "SP-KS-2026-028"
+      }
+    },
+    "globalDistribution": {
+      "enabled": true,
+      "audioPremiereEnabled": true,
+      "englishTitle": "The Final Destination",
+      "primaryArtist": "SufiPulse USA",
+      "recordLabel": "SufiPulse USA",
+      "distributor": "SoundOn",
+      "isrc": "GXD7G2715736",
+      "upc": "5064087171706",
+      "approvalStatus": "approved",
+      "globalReleaseAt": "2027-01-04T14:00:00.000Z",
+      "globalReleaseTimezone": "America/New_York",
+      "territories": "Worldwide",
+      "destinations": [
+        {
+          "platform": "spotify",
+          "status": "scheduled",
+          "isVerified": false,
+          "isVisible": true
+        },
+        {
+          "platform": "apple_music",
+          "status": "scheduled",
+          "isVerified": false,
+          "isVisible": true
+        },
+        {
+          "platform": "youtube_music",
+          "status": "scheduled",
+          "isVerified": false,
+          "isVisible": true
+        },
+        {
+          "platform": "amazon_music",
+          "status": "scheduled",
+          "isVerified": false,
+          "isVisible": true
+        },
+        {
+          "platform": "tiktok",
+          "status": "scheduled",
+          "isVerified": false,
+          "isVisible": true
+        }
+      ]
+    },
+    "createdAt": "2026-12-26T08:40:00.000Z",
+    "updatedAt": "2026-12-26T09:08:32.555Z",
+    "publishedAt": "2026-12-26T08:52:00.000Z",
+    "premiereThumbnail": "/uploads/premiere-aakhiri-muqaam-d04f230d.jpg",
+    "canonicalThumbnail": "/api/public/release-artwork/aakhiri-muqaam/d04f230d4efc190284156ba8e4e2c91af02b142ebcf7f328ef397cc92e95b3b4.jpg"
+  },
+  {
     "id": "release_ik-khamoshi-tu-aur-main",
     "slug": "ik-khamoshi-tu-aur-main",
     "title": "Ik Khamoshi, Tu Aur Main | Ishq • Fanā • Baqā | SufiPulse USA",

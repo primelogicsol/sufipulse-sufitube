@@ -1,20 +1,22 @@
 import 'server-only';
 import { getReleaseStorageBackend, getReleaseReadStore } from '@/server/storage/release-read-backend';
-import { toCanonicalCMSRelease, toPublicPremiereRelease } from '@/server/storage/release-dto';
-import type { CMSRelease } from '@/lib/cms-storage';
+import { toCanonicalCMSRelease, toPublicPremiereRelease, type PublicPremiereRelease } from '@/server/storage/release-dto';
+import { hasActiveGlobalDistribution, type CMSRelease } from '@/lib/cms-storage';
 import { cmsServerStorage } from '@/lib/cms-storage-server';
 import type { loadCatalogue } from '@/server/home-wave';
-export async function getPremieres() {
-  const backend = getReleaseStorageBackend();
-  let allReleases: CMSRelease[] = [];
 
+async function loadAllCanonicalReleases(): Promise<CMSRelease[]> {
+  const backend = getReleaseStorageBackend();
   if (backend === 'postgres') {
     const store = getReleaseReadStore();
     const result = await store.query({ paginate: false });
-    allReleases = result.items.map(toCanonicalCMSRelease);
-  } else {
-    allReleases = cmsServerStorage.getAllReleases();
+    return result.items.map(toCanonicalCMSRelease);
   }
+  return cmsServerStorage.getAllReleases();
+}
+
+export async function getPremieres() {
+  const allReleases = await loadAllCanonicalReleases();
 
   const now = new Date().getTime();
   const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
@@ -23,6 +25,9 @@ export async function getPremieres() {
     if (r.status !== 'published') return false;
     if (r.visibility !== 'public') return false;
     if (r.premiereVisibility !== 'public') return false;
+    // Allow a canonical release to configure SufiWave Audio Premieres independently
+    // without prematurely appearing in SufiTube Video Premieres until video premiere is enabled.
+    if (r.premiereEnabled === false) return false;
 
     const lifecycle = r.releaseLifecycle || '';
     const scheduledRaw = !r.premiereDateTba ? (r.officialReleaseAt || r.premiereDate) : undefined;
@@ -108,6 +113,41 @@ export async function getPremieres() {
 }
 
 
+export async function getAudioDistributionPremieres(): Promise<PublicPremiereRelease[]> {
+  const allReleases = await loadAllCanonicalReleases();
+  const now = Date.now();
+  const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+  const eligible = allReleases.filter((r) => {
+    if (r.status !== 'published') return false;
+    if (r.visibility !== 'public') return false;
+    if (!hasActiveGlobalDistribution(r.globalDistribution)) return false;
+    if (r.globalDistribution?.audioPremiereEnabled === false) return false;
+
+    const rawAt = r.globalDistribution?.globalReleaseAt;
+    if (rawAt) {
+      const ts = new Date(rawAt).getTime();
+      if (Number.isFinite(ts) && ts <= now && now - ts > THIRTY_DAYS_MS) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  eligible.sort((a, b) => {
+    const aTime = a.globalDistribution?.globalReleaseAt
+      ? new Date(a.globalDistribution.globalReleaseAt).getTime()
+      : Infinity;
+    const bTime = b.globalDistribution?.globalReleaseAt
+      ? new Date(b.globalDistribution.globalReleaseAt).getTime()
+      : Infinity;
+    if (aTime !== bTime) return aTime - bTime;
+    return String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
+  });
+
+  return eligible.map(toPublicPremiereRelease);
+}
+
 export function getActivePremieres(result: Awaited<ReturnType<typeof getPremieres>>) {
   return [result.featured, ...result.upcoming].filter(
     (release): release is NonNullable<typeof release> =>
@@ -133,6 +173,7 @@ export function buildPublicPremiereGallery(
   result: Awaited<ReturnType<typeof getPremieres>> | null,
   catalogue: Awaited<ReturnType<typeof loadCatalogue>> | null,
   radioItems: PublicPremiereGalleryItem[],
+  audioDistributionPremieres: PublicPremiereRelease[] = [],
 ): PublicPremiereGallery {
   const active = result ? getActivePremieres(result) : [];
   const all = result ? [result.featured, ...result.upcoming].filter((r): r is NonNullable<typeof r> => !!r) : [];
@@ -140,11 +181,48 @@ export function buildPublicPremiereGallery(
   const recent = all.filter(r => !activeIds.has(r.id)).sort((a,b) =>
     (Date.parse(b.officialReleaseAt || b.premiereDate || '') || 0) - (Date.parse(a.officialReleaseAt || a.premiereDate || '') || 0));
   const audio = getAudioFirstListens(active, catalogue);
+  const now = Date.now();
+  const upcomingAudioReleases = audioDistributionPremieres.filter((r) => {
+    const ts = r.globalDistribution?.globalReleaseAt
+      ? new Date(r.globalDistribution.globalReleaseAt).getTime()
+      : Infinity;
+    return !Number.isFinite(ts) || ts > now;
+  });
   const count = (n: number, singular: string, plural: string) => n + ' ' + (n === 1 ? singular : plural);
   const videoStatus = [
     active.length ? count(active.length, 'announced premiere', 'announced premieres') : '',
     recent.length ? count(recent.length, 'recent premiere', 'recent premieres') : '',
   ].filter(Boolean).join(' / ');
+
+  const audioStatusParts = [
+    upcomingAudioReleases.length
+      ? count(upcomingAudioReleases.length, 'upcoming release', 'upcoming releases')
+      : '',
+    audio.length
+      ? count(audio.length, 'authorized first listen', 'authorized first listens')
+      : '',
+  ].filter(Boolean);
+
+  const seenAudioIds = new Set<string>();
+  const audioGalleryItems: PublicPremiereGalleryItem[] = [];
+  for (const r of upcomingAudioReleases) {
+    seenAudioIds.add(r.id);
+    audioGalleryItems.push({
+      id: r.id,
+      title: r.canonicalTitle || r.title,
+      detail: 'Upcoming global audio release',
+    });
+  }
+  for (const r of audio) {
+    if (!seenAudioIds.has(r.releaseId)) {
+      audioGalleryItems.push({
+        id: r.releaseId,
+        title: r.title,
+        detail: 'Authorized first listen',
+      });
+    }
+  }
+
   return {
     video: {
       items: [...active, ...recent].map(r => ({
@@ -155,15 +233,24 @@ export function buildPublicPremiereGallery(
       status: !result ? 'Premiere information temporarily unavailable.' : videoStatus || 'Upcoming visual premieres will appear here.',
     },
     audio: {
-      items: audio.map(r => ({ id: r.releaseId, title: r.title, detail: 'Authorized first listen' })),
-      channelTag: audio.length ? count(audio.length, 'First Listen', 'First Listens') : 'First-Listen Audio',
-      status: !result || catalogue === null ? 'First-listen information temporarily unavailable.' : audio.length ? count(audio.length, 'authorized first listen', 'authorized first listens') : 'The next first-listen experience will be announced here.',
+      items: audioGalleryItems,
+      channelTag: upcomingAudioReleases.length
+        ? count(upcomingAudioReleases.length, 'Upcoming', 'Upcoming')
+        : audio.length
+          ? count(audio.length, 'First Listen', 'First Listens')
+          : 'First-Listen Audio',
+      status:
+        !result && catalogue === null && audioDistributionPremieres.length === 0
+          ? 'First-listen information temporarily unavailable.'
+          : audioStatusParts.length > 0
+            ? audioStatusParts.join(' / ')
+            : 'The next first-listen experience will be announced here.',
     },
     radio: {
       items: radioItems,
       channelTag: radioItems.length ? count(radioItems.length, 'Broadcast', 'Broadcasts') : 'Pre-Launch',
       status: radioItems.length ? count(radioItems.length, 'announced broadcast', 'announced broadcasts') : 'Broadcast premieres will appear here once public launch begins.',
     },
-    totalAnnounced: active.length + audio.length + radioItems.length,
+    totalAnnounced: active.length + audioGalleryItems.length + radioItems.length,
   };
 }

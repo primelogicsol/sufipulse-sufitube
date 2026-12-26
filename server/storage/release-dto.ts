@@ -1,5 +1,9 @@
 ﻿import 'server-only';
-import { CMSRelease } from '@/lib/cms-storage';
+import {
+  CMSRelease,
+  type GlobalDistributionInfo,
+  hasActiveGlobalDistribution,
+} from '@/lib/cms-storage';
 import { resolveContributorPublicName } from '@/lib/entity-storage-server';
 
 function safeResolve(idOrObj: any): string {
@@ -76,6 +80,7 @@ export type PublicPremiereRelease = Pick<
   CMSRelease,
   | 'id'
   | 'title'
+  | 'subtitle'
   | 'description'
   | 'vocalist'
   | 'slug'
@@ -105,6 +110,7 @@ export type PublicPremiereRelease = Pick<
   | 'creditsNotesAvailable'
   | 'notifyEnabled'
   | 'premiereCtaLabel'
+  | 'globalDistribution'
 > & {
   preReleaseAssets?: Array<{
     id: string;
@@ -142,10 +148,75 @@ function publicTeaserArtwork(value: unknown): string | undefined {
   } catch {}
   return undefined;
 }
+function safeVerifiedPlatformUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 500) return undefined;
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol !== 'https:' || u.username || u.password || u.port) return undefined;
+    return u.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+function sanitizePublicGlobalDistribution(
+  gd: CMSRelease['globalDistribution']
+): GlobalDistributionInfo | undefined {
+  if (!hasActiveGlobalDistribution(gd) || !gd) return undefined;
+  const cleanStr = (v: unknown) =>
+    typeof v === 'string' && v.trim().length > 0 ? v.trim() : undefined;
+
+  const destinations = Array.isArray(gd.destinations)
+    ? gd.destinations
+        .filter(
+          (d) =>
+            d &&
+            d.isVisible !== false &&
+            (d.status === 'scheduled' || d.status === 'verified')
+        )
+        .map((d) => {
+          const verifiedUrl =
+            d.status === 'verified' && d.isVerified === true
+              ? safeVerifiedPlatformUrl(d.url)
+              : undefined;
+          const effectivelyVerified = Boolean(verifiedUrl);
+          return {
+            platform: d.platform,
+            status: effectivelyVerified ? ('verified' as const) : ('scheduled' as const),
+            url: verifiedUrl,
+            isVerified: effectivelyVerified,
+            isVisible: true,
+          };
+        })
+    : undefined;
+
+  const sanitized: GlobalDistributionInfo = {
+    enabled: true,
+    audioPremiereEnabled: gd.audioPremiereEnabled,
+    distributionCoverUrl: publicTeaserArtwork(gd.distributionCoverUrl),
+    englishTitle: cleanStr(gd.englishTitle),
+    primaryArtist: cleanStr(gd.primaryArtist),
+    recordLabel: cleanStr(gd.recordLabel),
+    distributor: cleanStr(gd.distributor),
+    isrc: cleanStr(gd.isrc),
+    upc: cleanStr(gd.upc),
+    approvalStatus: gd.approvalStatus || undefined,
+    globalReleaseAt: cleanStr(gd.globalReleaseAt),
+    globalReleaseTimezone: cleanStr(gd.globalReleaseTimezone),
+    territories: cleanStr(gd.territories),
+    destinations: destinations && destinations.length > 0 ? destinations : undefined,
+  };
+
+  return hasActiveGlobalDistribution(sanitized) ? sanitized : undefined;
+}
+
 export function toPublicPremiereRelease(release: CMSRelease): PublicPremiereRelease {
   const mapped: PublicPremiereRelease = {
     id: release.id,
     title: release.title,
+    subtitle: release.subtitle,
     description: release.description,
     vocalist: safeResolve(release.vocalist),
     slug: release.slug,
@@ -176,6 +247,7 @@ export function toPublicPremiereRelease(release: CMSRelease): PublicPremiereRele
     creditsNotesAvailable: release.creditsNotesAvailable,
     notifyEnabled: release.notifyEnabled,
     premiereCtaLabel: release.premiereCtaLabel,
+    globalDistribution: sanitizePublicGlobalDistribution(release.globalDistribution),
 
     preReleaseAssets: release.preReleaseAssets?.filter(a => a.status === 'live').map(a => ({
       id: a.id,
@@ -244,7 +316,8 @@ export type PublicRelease = Omit<Pick<
   'subtitleStylePacks' | 'languageStyleOverrides' | 'publicSponsorsIntro' |
   'publicSponsors' | 'targetRegions' | 'targetDiaspora' |
   'targetLanguages' | 'sufiConcepts' | 'themes' | 'moods' | 'seoKeywords' |
-  'relatedReleases' | 'relatedPlaylists' | 'intelligenceStatus' | 'intelligenceUpdatedAt'
+  'relatedReleases' | 'relatedPlaylists' | 'intelligenceStatus' | 'intelligenceUpdatedAt' |
+  'globalDistribution'
 >>;
 
 export function toPublicRelease(release: any): PublicRelease {
@@ -340,6 +413,7 @@ export function toPublicRelease(release: any): PublicRelease {
     relatedPlaylists: release.relatedPlaylists,
     intelligenceStatus: release.intelligenceStatus,
     intelligenceUpdatedAt: release.intelligenceUpdatedAt,
+    globalDistribution: sanitizePublicGlobalDistribution(release.globalDistribution),
     publicCommentary: release.enableCommentary !== false ? release.publicCommentary?.filter((c: any) => c.isPublished === true && String(c.content || '').trim()) : undefined,
     enableLyrics: release.enableLyrics,
     enableCommentary: release.enableCommentary,

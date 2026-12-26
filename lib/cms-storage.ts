@@ -17,6 +17,181 @@ export type DistributionStatus =
   | 'failed'
   | 'archived';
 
+export type GlobalStreamingPlatformId =
+  | 'spotify'
+  | 'apple_music'
+  | 'youtube_music'
+  | 'amazon_music'
+  | 'tidal'
+  | 'deezer'
+  | 'tiktok'
+  | 'instagram_music';
+
+export const GLOBAL_STREAMING_PLATFORMS: ReadonlyArray<{
+  id: GlobalStreamingPlatformId;
+  label: string;
+}> = [
+  { id: 'spotify', label: 'Spotify' },
+  { id: 'apple_music', label: 'Apple Music' },
+  { id: 'youtube_music', label: 'YouTube Music' },
+  { id: 'amazon_music', label: 'Amazon Music' },
+  { id: 'tidal', label: 'TIDAL' },
+  { id: 'deezer', label: 'Deezer' },
+  { id: 'tiktok', label: 'TikTok' },
+  { id: 'instagram_music', label: 'Instagram' },
+] as const;
+
+export type GlobalDistributionApprovalStatus =
+  | 'pending'
+  | 'submitted'
+  | 'approved'
+  | 'scheduled'
+  | 'live';
+
+export interface GlobalDistributionDestination {
+  platform: GlobalStreamingPlatformId;
+  status: 'not_included' | 'scheduled' | 'verified';
+  url?: string;
+  isVerified?: boolean;
+  isVisible?: boolean;
+}
+
+export interface GlobalDistributionInfo {
+  enabled?: boolean;
+  audioPremiereEnabled?: boolean;
+  /** Independent 1:1 square cover for SoundOn/Spotify/Apple Music — never replaces 16:9 SufiPulse signature artwork */
+  distributionCoverUrl?: string;
+  englishTitle?: string;
+  primaryArtist?: string;
+  recordLabel?: string;
+  distributor?: string;
+  isrc?: string;
+  upc?: string;
+  approvalStatus?: GlobalDistributionApprovalStatus;
+  globalReleaseAt?: string;
+  globalReleaseTimezone?: string;
+  territories?: string;
+  destinations?: GlobalDistributionDestination[];
+}
+
+export function hasActiveGlobalDistribution(gd?: GlobalDistributionInfo | null): boolean {
+  if (!gd || gd.enabled === false) return false;
+  const hasText = (v: unknown) => typeof v === 'string' && v.trim().length > 0;
+  const hasDestinations =
+    Array.isArray(gd.destinations) &&
+    gd.destinations.some(
+      (d) => d && d.isVisible !== false && (d.status === 'scheduled' || d.status === 'verified')
+    );
+  return (
+    hasText(gd.distributor) ||
+    hasText(gd.approvalStatus) ||
+    hasText(gd.territories) ||
+    hasText(gd.globalReleaseAt) ||
+    hasText(gd.isrc) ||
+    hasText(gd.upc) ||
+    hasText(gd.recordLabel) ||
+    hasText(gd.primaryArtist) ||
+    hasDestinations
+  );
+}
+
+const TIMEZONE_IANA_MAP: Record<string, string> = {
+  EST: 'America/New_York',
+  EDT: 'America/New_York',
+  ET: 'America/New_York',
+  'AMERICA/NEW_YORK': 'America/New_York',
+  CST: 'America/Chicago',
+  CDT: 'America/Chicago',
+  MST: 'America/Denver',
+  MDT: 'America/Denver',
+  PST: 'America/Los_Angeles',
+  PDT: 'America/Los_Angeles',
+  UTC: 'UTC',
+  GMT: 'UTC',
+};
+
+export interface FormattedGlobalReleaseSchedule {
+  dateLine: string;
+  primaryTime: string;
+  kashmirTime: string;
+  dualTimeLine: string;
+  fullLine: string;
+}
+
+export function formatGlobalReleaseDualTime(
+  iso?: string | null,
+  timezone?: string | null
+): FormattedGlobalReleaseSchedule | null {
+  if (!iso || typeof iso !== 'string' || !iso.trim()) return null;
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return null;
+
+  const rawTz = (timezone || 'America/New_York').trim();
+  const ianaTz = TIMEZONE_IANA_MAP[rawTz.toUpperCase()] || rawTz || 'America/New_York';
+
+  try {
+    const dateLine = new Intl.DateTimeFormat('en-US', {
+      timeZone: ianaTz,
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+    }).format(parsed);
+
+    const primaryTime = new Intl.DateTimeFormat('en-US', {
+      timeZone: ianaTz,
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+      timeZoneName: 'short',
+    }).format(parsed);
+
+    const kashmirClock = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Kolkata',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    }).format(parsed);
+
+    const kashmirDate = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Kolkata',
+      month: 'long',
+      day: 'numeric',
+      year: 'numeric',
+    }).format(parsed);
+
+    const kashmirTime =
+      kashmirDate === dateLine
+        ? `${kashmirClock} Kashmir`
+        : `${kashmirClock} Kashmir (${kashmirDate})`;
+
+    const dualTimeLine = `${primaryTime} \u00B7 ${kashmirTime}`;
+    return {
+      dateLine,
+      primaryTime,
+      kashmirTime,
+      dualTimeLine,
+      fullLine: `${dateLine}, ${primaryTime}`,
+    };
+  } catch {
+    const fallback = parsed.toUTCString();
+    return {
+      dateLine: fallback,
+      primaryTime: '',
+      kashmirTime: '',
+      dualTimeLine: '',
+      fullLine: fallback,
+    };
+  }
+}
+
+export function formatGlobalReleaseSchedule(
+  iso?: string | null,
+  timezone?: string | null
+): string | null {
+  const dual = formatGlobalReleaseDualTime(iso, timezone);
+  return dual ? dual.fullLine : null;
+}
+
 export interface PlatformDistribution {
   platform: 'sufipulse_radio' | 'youtube' | 'spotify' | 'apple_music' | 'instagram' | 'x' | 'facebook';
   youtubeContentType?: 'SHORTS' | 'VIDEO_ON_DEMAND' | 'LIVE_STREAM' | 'UNSPECIFIED';
@@ -124,6 +299,9 @@ export interface CMSRelease {
 
   // Distribution state per platform
   distribution?: Record<string, PlatformDistribution>;
+
+  // Verified international audio/DSP distribution metadata (SP-GDI-02)
+  globalDistribution?: GlobalDistributionInfo;
 
   // YouTube Shorts Syndication (Zero local disk footprint)
   youtubeShorts?: Record<string, {

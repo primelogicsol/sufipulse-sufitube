@@ -309,6 +309,39 @@ export const cmsReleaseSchema = z.object({
     scheduledAt: z.string().nullable().optional(),
     status: z.enum(['draft', 'scheduled', 'live', 'archived'])
   }).passthrough()).optional(),
+
+  // Verified international distribution metadata (SP-GDI-02)
+  globalDistribution: z.object({
+    enabled: z.boolean().optional(),
+    audioPremiereEnabled: z.boolean().optional(),
+    distributionCoverUrl: z.string().max(500).nullable().optional(),
+    englishTitle: z.string().max(300).nullable().optional(),
+    primaryArtist: z.string().max(200).nullable().optional(),
+    recordLabel: z.string().max(200).nullable().optional(),
+    distributor: z.string().max(200).nullable().optional(),
+    isrc: z.string().max(32).nullable().optional(),
+    upc: z.string().max(32).nullable().optional(),
+    approvalStatus: z.enum(['pending', 'submitted', 'approved', 'scheduled', 'live']).nullable().optional(),
+    globalReleaseAt: z.string().max(100).nullable().optional(),
+    globalReleaseTimezone: z.string().max(64).nullable().optional(),
+    territories: z.string().max(200).nullable().optional(),
+    destinations: z.array(z.object({
+      platform: z.enum([
+        'spotify',
+        'apple_music',
+        'youtube_music',
+        'amazon_music',
+        'tidal',
+        'deezer',
+        'tiktok',
+        'instagram_music',
+      ]),
+      status: z.enum(['not_included', 'scheduled', 'verified']),
+      url: z.string().max(500).nullable().optional(),
+      isVerified: z.boolean().optional(),
+      isVisible: z.boolean().optional(),
+    })).optional(),
+  }).nullable().optional(),
 }).refine((data) => {
   // Prevent relatedReleases from containing the current release ID
   if (data.id && data.relatedReleases && data.relatedReleases.includes(data.id)) {
