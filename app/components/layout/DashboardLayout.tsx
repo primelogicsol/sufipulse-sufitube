@@ -109,6 +109,7 @@ const adminNavigation = [
         { path: '/admin/sufi-fm-broadcast', label: 'Sufi FM Broadcast Control', icon: Activity },
         { path: '/admin/sufi-fm-clearance', label: 'Sufi FM Licensing & Clearance', icon: ShieldCheck },
       { path: '/admin/youtube-release-candidates', label: 'YouTube Release Approvals', icon: Youtube },
+      { path: '/admin/official-channels',   label: 'Official Channels Registry', icon: Globe },
       { path: '/admin/registries',          label: 'Master Registries',       icon: Settings },
       { path: '/admin/discovery-graph',     label: 'Discovery Graph',         icon: Network },
       { path: '/admin/discovery-performance', label: 'Discovery Performance', icon: BarChart2 },
