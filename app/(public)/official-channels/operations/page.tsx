@@ -1,5 +1,5 @@
 "use client";
-import { MonitorPlay, Search, Subtitles, ListMusic, BarChart, CheckCircle2 } from 'lucide-react';
+import { MonitorPlay, Search, Subtitles, ListMusic, BarChart, CheckCircle2, Globe, FileDigit } from 'lucide-react';
 import Image from 'next/image';
 import { PageContainer } from '../../../components/layout/PageContainer';
 import { Section } from '../../../components/layout/Section';
@@ -43,6 +43,16 @@ export default function PlatformDistributionOperations() {
             title: 'Sufi FM Radio Distribution',
             icon: ListMusic,
             description: 'Planned continuous radio distribution using approved canonical audio, programme scheduling, broadcast rights controls, stream monitoring and delivery verification. Public transmission remains subject to separate authorization.'
+        },
+        {
+            title: 'Global Audio Distribution',
+            icon: Globe,
+            description: 'Coordinating the international distribution of approved canonical recordings through authorized digital music distributors, including release scheduling, submission, delivery and publication verification.'
+        },
+        {
+            title: 'Recording & Release Identification',
+            icon: FileDigit,
+            description: 'Managing ISRC, UPC, artist identifiers, record label attribution and verified streaming destinations while preserving canonical recording identity across all distribution endpoints.'
         }
     ];
 
@@ -108,7 +118,7 @@ export default function PlatformDistributionOperations() {
                                 <div className="text-amber-400">→</div>
                                 <div className="flex-1 bg-black/40 p-6 rounded-xl border border-white/5">
                                     <h3 className="text-amber-400 font-bold uppercase tracking-widest text-sm mb-2">Endpoint</h3>
-                                    <p className="text-neutral-400 text-xs">SufiTube, SufiWave &<br/>Authorized Channels (Sufi FM planned)</p>
+                                    <p className="text-neutral-400 text-xs">SufiTube, SufiWave &amp; Authorized Channels<br/>(including SoundOn as the approved digital music distributor supporting external audio streaming destinations; Sufi FM planned)</p>
                                 </div>
                             </div>
                             <p className="text-neutral-500 text-xs mt-6 text-center uppercase tracking-widest">

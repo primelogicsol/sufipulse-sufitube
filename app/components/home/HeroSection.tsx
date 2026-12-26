@@ -18,7 +18,7 @@ interface HeroSectionProps {
 
 export function HeroSection({ kpiStats }: HeroSectionProps) {
   return (
-    <section className="relative w-full min-h-[85vh] md:min-h-[90vh] flex flex-col justify-center overflow-hidden bg-[var(--color-midnight)] pb-16 md:pb-24 border-b border-[var(--color-border)] hero-bleed">
+    <section className="relative w-full min-h-[85vh] md:min-h-[90vh] flex flex-col justify-center overflow-hidden bg-[var(--color-midnight)] pb-8 md:pb-10 border-b border-[var(--color-border)] hero-bleed">
       <HeroHeartbeatStyles />
       {/* Cinematic Background Banner */}
       <div className="absolute inset-0 z-0 pointer-events-none">
@@ -195,6 +195,15 @@ export function HeroSection({ kpiStats }: HeroSectionProps) {
                   Countries Reached
                 </div>
               </Link>
+            </div>
+
+            <div className="mt-6 md:mt-7 text-center">
+              <p className="font-sans text-xs sm:text-sm md:text-base font-semibold text-[var(--color-text-primary)] tracking-wide leading-snug">
+                SufiPulse USA · Independent Record Label
+              </p>
+              <p className="mt-1 font-sans text-[11px] sm:text-xs md:text-sm font-medium text-[var(--color-gold)] tracking-wide leading-snug">
+                Worldwide Music Distribution through SoundOn
+              </p>
             </div>
           </div>
         </PageContainer>
