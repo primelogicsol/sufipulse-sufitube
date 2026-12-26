@@ -292,6 +292,180 @@ export function OfficialChannelPlatformIcon({
           />
         </svg>
       );
+
+    case 'x':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+          <path
+            d="M4.5 4.5h4.3l3.95 5.42L17.3 4.5h2.1l-5.65 6.56L20 19.5h-4.3l-4.28-5.88L6.35 19.5h-2.1l6.02-6.98L4.5 4.5Z"
+            stroke="currentColor"
+            strokeWidth="1.65"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
+    case 'meta_audio_library':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+          <path
+            d="M7.2 15.8c-1.9 0-3.2-1.45-3.2-3.45 0-2.55 2-5.15 4.3-5.15 1.65 0 2.85 1.1 3.7 2.55.85-1.45 2.05-2.55 3.7-2.55 2.3 0 4.3 2.6 4.3 5.15 0 2-1.3 3.45-3.2 3.45-1.55 0-2.75-1.05-4.8-3.85-2.05 2.8-3.25 3.85-4.8 3.85Z"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
+    case 'kkbox':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+          <rect x="3.5" y="3.5" width="17" height="17" rx="4.25" stroke="currentColor" strokeWidth="1.75" />
+          <path
+            d="M8.5 8v8M14.8 8l-4.5 4 4.8 4"
+            stroke="currentColor"
+            strokeWidth="1.85"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
+    case 'joox':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+          <circle cx="12" cy="12" r="9.25" stroke="currentColor" strokeWidth="1.75" />
+          <path
+            d="M14 7.5v6.1a2.6 2.6 0 0 1-5.2 0"
+            stroke="currentColor"
+            strokeWidth="1.85"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+
+    case 'netease_cloud_music':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+          <circle cx="12" cy="12" r="9.25" stroke="currentColor" strokeWidth="1.75" />
+          <path
+            d="M14.5 8.2c-2.6-.6-5.3 1.1-5.6 3.8-.25 2.2 1.4 4.1 3.6 4.1 1.7 0 3-1.2 3-2.8 0-1.3-1-2.3-2.3-2.3-1.1 0-1.9.8-1.9 1.8"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+
+    case 'tencent_music':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+          <circle cx="10.8" cy="13.5" r="4.3" stroke="currentColor" strokeWidth="1.75" />
+          <path
+            d="M15.1 13.5V6.5l4.1 1.4"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
+    case 'line_music':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+          <path
+            d="M12 4.5c-4.97 0-9 3.22-9 7.2 0 3.55 3.2 6.52 7.53 7.1l-.45 2.2 2.75-2.12c4.58-.2 8.17-3.33 8.17-7.18 0-3.98-4.03-7.2-9-7.2Z"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M10.5 9.5v4.2a1.3 1.3 0 1 1-1-.95M14 9.5v4.2"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+
+    case 'awa':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+          <path
+            d="M4.5 16.5L8 7.5l3.5 9L15 7.5l4.5 9"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
+    case 'melon':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+          <circle cx="12" cy="12.5" r="7.75" stroke="currentColor" strokeWidth="1.75" />
+          <path d="M12 4.75c1.1-1.5 2.6-1.8 4-1.25" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+          <circle cx="9.8" cy="12.5" r="1" fill="currentColor" />
+          <circle cx="14.2" cy="12.5" r="1" fill="currentColor" />
+        </svg>
+      );
+
+    case 'flo':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+          <path
+            d="M7 17V7h9M7 12h6.5"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="16.5" cy="15" r="2.5" stroke="currentColor" strokeWidth="1.75" />
+        </svg>
+      );
+
+    case 'genie':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+          <circle cx="12" cy="12" r="9.25" stroke="currentColor" strokeWidth="1.75" />
+          <path
+            d="M15 9.8a3.6 3.6 0 1 0 .6 2.4H12.4"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
+    case 'claro_musica':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+          <circle cx="12" cy="12" r="9.25" stroke="currentColor" strokeWidth="1.75" />
+          <path
+            d="M14.8 9.2a4 4 0 1 0 0 5.6"
+            stroke="currentColor"
+            strokeWidth="1.85"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+
+    case 'yandex_music':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" className={className}>
+          <circle cx="12" cy="12" r="9.25" stroke="currentColor" strokeWidth="1.75" />
+          <path
+            d="M9 7.8l3 4.7v4.2M15 7.8l-3 4.7"
+            stroke="currentColor"
+            strokeWidth="1.85"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
   }
 
   switch (iconKey) {

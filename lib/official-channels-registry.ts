@@ -28,7 +28,7 @@ import {
 } from './official-channels-types';
 
 const OFFICIAL_CHANNELS_FILE = path.join(DATA_DIR, 'official-channels.json');
-const REGISTRY_SCHEMA_VERSION = 5;
+const REGISTRY_SCHEMA_VERSION = 6;
 
 interface PersistedOfficialChannelsPayload {
   version: number;
@@ -77,7 +77,7 @@ const SOUNDON_DESTINATION_CATALOG: CatalogDestinationSeed[] = [
     evidenceSource: 'Approved SoundOn Distribution Selection + SufiPulse CMS Release Registry',
     analyticsReference: 'Spotify for Artists (pending first live release & artist profile claim)',
     isVisibleByDefault: true,
-    defaultStatus: 'Distribution Scheduled',
+    defaultStatus: 'Distribution Destination',
     defaultRelationship: 'selected_for_distribution',
   },
   {
@@ -97,7 +97,7 @@ const SOUNDON_DESTINATION_CATALOG: CatalogDestinationSeed[] = [
     evidenceSource: 'Approved SoundOn Distribution Selection + SufiPulse CMS Release Registry',
     analyticsReference: 'Apple Music for Artists (pending first live release & artist profile claim)',
     isVisibleByDefault: true,
-    defaultStatus: 'Distribution Scheduled',
+    defaultStatus: 'Distribution Destination',
     defaultRelationship: 'selected_for_distribution',
   },
   {
@@ -116,8 +116,8 @@ const SOUNDON_DESTINATION_CATALOG: CatalogDestinationSeed[] = [
       'Structured audio-track streaming, release catalog indexing, and cross-surface music discovery across YouTube Music.',
     evidenceSource: 'Approved SoundOn Distribution Selection + SufiPulse CMS Release Registry',
     analyticsReference: 'YouTube Studio & YouTube Analytics for Artists',
-    isVisibleByDefault: false,
-    defaultStatus: 'Pending Confirmation',
+    isVisibleByDefault: true,
+    defaultStatus: 'Distribution Destination',
     defaultRelationship: 'selected_for_distribution',
   },
   {
@@ -136,8 +136,8 @@ const SOUNDON_DESTINATION_CATALOG: CatalogDestinationSeed[] = [
       'Worldwide streaming catalog distribution and structured listener access across Amazon Music web, mobile, and smart-speaker endpoints.',
     evidenceSource: 'Approved SoundOn Distribution Selection + SufiPulse CMS Release Registry',
     analyticsReference: 'Amazon Music for Artists (pending first live release & profile claim)',
-    isVisibleByDefault: false,
-    defaultStatus: 'Pending Confirmation',
+    isVisibleByDefault: true,
+    defaultStatus: 'Distribution Destination',
     defaultRelationship: 'selected_for_distribution',
   },
   {
@@ -156,8 +156,8 @@ const SOUNDON_DESTINATION_CATALOG: CatalogDestinationSeed[] = [
       'Canonical audio attribution, official artist sound indexing, and governed short-form cultural discovery.',
     evidenceSource: 'Approved SoundOn Distribution Selection + SufiPulse CMS Release Registry',
     analyticsReference: 'SoundOn Short-Form Audio Telemetry',
-    isVisibleByDefault: false,
-    defaultStatus: 'Pending Confirmation',
+    isVisibleByDefault: true,
+    defaultStatus: 'Distribution Destination',
     defaultRelationship: 'selected_for_distribution',
   },
 
@@ -178,7 +178,8 @@ const SOUNDON_DESTINATION_CATALOG: CatalogDestinationSeed[] = [
     evidenceSource: 'SoundOn Official Partner Network & Apple Music Delivery Specification',
     analyticsReference:
       'Apple Music for Artists — Shazam Recognition Analytics (activates upon Apple Music artist profile verification)',
-    defaultStatus: 'Distributor Supported',
+    isVisibleByDefault: true,
+    defaultStatus: 'Availability Pending Confirmation',
     defaultRelationship: 'distributor_supported',
   },
   {
@@ -189,14 +190,15 @@ const SOUNDON_DESTINATION_CATALOG: CatalogDestinationSeed[] = [
     cmsPlatformKey: 'gracenote',
     sortOrder: 72,
     buttonText: 'View Metadata Record',
-    territories: 'Worldwide',
+    territories: 'Supported Global Ecosystem',
     strategicRegionOrRole: 'Music metadata & recognition infrastructure',
     description:
       'Global recording identification, structured music metadata registry, and cross-device discovery infrastructure supported within the SoundOn distribution ecosystem.',
     purpose: 'Recording identification, music metadata and discovery infrastructure',
     evidenceSource: 'SoundOn Official Distribution Network Documentation',
     analyticsReference: null,
-    defaultStatus: 'Distributor Supported',
+    isVisibleByDefault: true,
+    defaultStatus: 'Availability Pending Confirmation',
     defaultRelationship: 'distributor_supported',
   },
 
@@ -209,14 +211,15 @@ const SOUNDON_DESTINATION_CATALOG: CatalogDestinationSeed[] = [
     cmsPlatformKey: 'deezer',
     sortOrder: 73,
     buttonText: 'Open Deezer',
-    territories: 'Worldwide',
+    territories: 'Supported International Territories',
     strategicRegionOrRole: 'International streaming & editorial discovery',
     description:
       'International digital music streaming service supported through SoundOn for global catalog access and editorial discovery of SufiPulse USA recordings.',
     purpose: 'International music streaming and discovery',
     evidenceSource: 'SoundOn Official Distribution Network Documentation',
     analyticsReference: 'Deezer for Creators (pending delivery & profile claim)',
-    defaultStatus: 'Distributor Supported',
+    isVisibleByDefault: true,
+    defaultStatus: 'Availability Pending Confirmation',
     defaultRelationship: 'distributor_supported',
   },
   {
@@ -234,7 +237,8 @@ const SOUNDON_DESTINATION_CATALOG: CatalogDestinationSeed[] = [
     purpose: 'United States music streaming and personalized listening',
     evidenceSource: 'SoundOn Official Distribution Network Documentation',
     analyticsReference: 'Pandora AMP (Artist Marketing Platform — pending catalog delivery)',
-    defaultStatus: 'Distributor Supported',
+    isVisibleByDefault: true,
+    defaultStatus: 'Availability Pending Confirmation',
     defaultRelationship: 'distributor_supported',
   },
   {
@@ -252,7 +256,8 @@ const SOUNDON_DESTINATION_CATALOG: CatalogDestinationSeed[] = [
     purpose: 'International high-fidelity music streaming',
     evidenceSource: 'SoundOn Official Distribution Network Documentation',
     analyticsReference: 'TIDAL Artist Home (pending catalog delivery & profile claim)',
-    defaultStatus: 'Distributor Supported',
+    isVisibleByDefault: true,
+    defaultStatus: 'Availability Pending Confirmation',
     defaultRelationship: 'distributor_supported',
   },
   {
@@ -270,7 +275,8 @@ const SOUNDON_DESTINATION_CATALOG: CatalogDestinationSeed[] = [
     purpose: 'Independent music streaming and creator discovery',
     evidenceSource: 'SoundOn Official Distribution Network Documentation',
     analyticsReference: 'SoundCloud for Artists Insights (pending delivery)',
-    defaultStatus: 'Distributor Supported',
+    isVisibleByDefault: true,
+    defaultStatus: 'Availability Pending Confirmation',
     defaultRelationship: 'distributor_supported',
   },
   {
@@ -288,7 +294,8 @@ const SOUNDON_DESTINATION_CATALOG: CatalogDestinationSeed[] = [
     purpose: 'Digital audio distribution and audience discovery',
     evidenceSource: 'SoundOn Official Distribution Network Documentation',
     analyticsReference: null,
-    defaultStatus: 'Distributor Supported',
+    isVisibleByDefault: true,
+    defaultStatus: 'Availability Pending Confirmation',
     defaultRelationship: 'distributor_supported',
   },
   {
@@ -306,7 +313,8 @@ const SOUNDON_DESTINATION_CATALOG: CatalogDestinationSeed[] = [
     purpose: 'High-resolution audio streaming and music discovery',
     evidenceSource: 'SoundOn Official Distribution Network Documentation',
     analyticsReference: null,
-    defaultStatus: 'Distributor Supported',
+    isVisibleByDefault: true,
+    defaultStatus: 'Availability Pending Confirmation',
     defaultRelationship: 'distributor_supported',
   },
   {
@@ -324,7 +332,8 @@ const SOUNDON_DESTINATION_CATALOG: CatalogDestinationSeed[] = [
     purpose: 'International digital music catalog access',
     evidenceSource: 'SoundOn Official Distribution Network Documentation',
     analyticsReference: null,
-    defaultStatus: 'Distributor Supported',
+    isVisibleByDefault: true,
+    defaultStatus: 'Availability Pending Confirmation',
     defaultRelationship: 'distributor_supported',
   },
   {
@@ -342,7 +351,8 @@ const SOUNDON_DESTINATION_CATALOG: CatalogDestinationSeed[] = [
     purpose: 'Independent artist streaming and music discovery',
     evidenceSource: 'SoundOn Official Distribution Network Documentation',
     analyticsReference: 'Audiomack Creator Dashboard (pending delivery)',
-    defaultStatus: 'Distributor Supported',
+    isVisibleByDefault: true,
+    defaultStatus: 'Availability Pending Confirmation',
     defaultRelationship: 'distributor_supported',
   },
 
@@ -362,7 +372,8 @@ const SOUNDON_DESTINATION_CATALOG: CatalogDestinationSeed[] = [
     purpose: 'South Asian music discovery and regional audience access',
     evidenceSource: 'SoundOn Official Distribution Network Documentation',
     analyticsReference: 'JioSaavn ArtistOne (pending delivery & profile claim)',
-    defaultStatus: 'Distributor Supported',
+    isVisibleByDefault: true,
+    defaultStatus: 'Availability Pending Confirmation',
     defaultRelationship: 'distributor_supported',
   },
   {
@@ -380,7 +391,8 @@ const SOUNDON_DESTINATION_CATALOG: CatalogDestinationSeed[] = [
     purpose: 'Middle Eastern and North African music distribution',
     evidenceSource: 'SoundOn Official Distribution Network Documentation',
     analyticsReference: 'Anghami for Artists (pending delivery & profile claim)',
-    defaultStatus: 'Distributor Supported',
+    isVisibleByDefault: true,
+    defaultStatus: 'Availability Pending Confirmation',
     defaultRelationship: 'distributor_supported',
   },
   {
@@ -398,7 +410,8 @@ const SOUNDON_DESTINATION_CATALOG: CatalogDestinationSeed[] = [
     purpose: 'African music streaming and international audience discovery',
     evidenceSource: 'SoundOn Official Distribution Network Documentation',
     analyticsReference: 'Boomplay for Artists (pending delivery & profile claim)',
-    defaultStatus: 'Distributor Supported',
+    isVisibleByDefault: true,
+    defaultStatus: 'Availability Pending Confirmation',
     defaultRelationship: 'distributor_supported',
   },
 
@@ -418,7 +431,8 @@ const SOUNDON_DESTINATION_CATALOG: CatalogDestinationSeed[] = [
     purpose: 'Authorized music usage within short-form audiovisual creation workflows',
     evidenceSource: 'SoundOn Official Distribution Network Documentation',
     analyticsReference: 'SoundOn Commercial Music Library Telemetry',
-    defaultStatus: 'Distributor Supported',
+    isVisibleByDefault: true,
+    defaultStatus: 'Availability Pending Confirmation',
     defaultRelationship: 'distributor_supported',
   },
 
@@ -1060,6 +1074,29 @@ function syncCanonicalMetadataForRecord(
   record: OfficialChannelRecord,
   fallbackMetadata: OfficialChannelMetadataItem[]
 ): OfficialChannelMetadataItem[] {
+  if (record.category === 'music_recognition') {
+    if (record.id === 'gracenote') {
+      return [
+        { label: 'Catalog Identity', value: (record.primaryArtist || 'SufiPulse USA').trim() },
+        { label: 'Service Role', value: 'Metadata & Identification' },
+        { label: 'Coverage', value: (record.territories || 'Supported Global Ecosystem').trim() },
+      ];
+    }
+    return [
+      { label: 'Primary Artist', value: (record.primaryArtist || 'SufiPulse USA').trim() },
+      { label: 'Service Role', value: 'Audio Recognition & Discovery' },
+      { label: 'Territories', value: (record.territories || 'Worldwide').trim() },
+    ];
+  }
+
+  if (record.category === 'short_form_creative') {
+    return [
+      { label: 'Primary Artist', value: (record.primaryArtist || 'SufiPulse USA').trim() },
+      { label: 'Record Label', value: (record.recordLabel || 'SufiPulse USA').trim() },
+      { label: 'Ecosystem Scope', value: (record.territories || 'Worldwide').trim() },
+    ];
+  }
+
   if (isRecordingDistributionCategory(record.category)) {
     return buildRecordingDistributionMetadata(
       record.primaryArtist,
@@ -1135,11 +1172,37 @@ function readPersistedRecords(): OfficialChannelRecord[] {
           ? item.distributionRelationship
           : seed?.distributionRelationship || 'distributor_supported';
 
+      const rawStatus = String(item.status || '');
+      const normalizedItemStatus: OfficialChannelStatus =
+        rawStatus === 'Distribution Scheduled'
+          ? 'Distribution Destination'
+          : (OFFICIAL_CHANNEL_STATUSES as readonly string[]).includes(rawStatus)
+          ? (rawStatus as OfficialChannelStatus)
+          : seed?.status || 'Availability Pending Confirmation';
+
+      const upgradedStatus: OfficialChannelStatus =
+        schemaUpgrading && seed && !item.statusLockedByAdmin
+          ? seed.status
+          : normalizedItemStatus;
+
+      const upgradedVisibility =
+        schemaUpgrading && seed && !item.visibilityLockedByAdmin
+          ? seed.isVisible
+          : item.isVisible;
+
+      const upgradedInactiveButtonText =
+        schemaUpgrading && seed && !item.statusLockedByAdmin
+          ? seed.inactiveButtonText
+          : item.inactiveButtonText;
+
       const mergedRecord: OfficialChannelRecord = {
         ...(seed || ({} as OfficialChannelRecord)),
         ...item,
         name: nextName,
         buttonText: nextButtonText,
+        inactiveButtonText: upgradedInactiveButtonText,
+        status: upgradedStatus,
+        isVisible: upgradedVisibility,
         category: normalizedCategory,
         placement: item.placement || seed?.placement || 'directory_grid',
         isDistributionDestination:
@@ -1226,6 +1289,7 @@ function persistRecords(channels: OfficialChannelRecord[]): void {
  * and links Shazam's associated Apple Music artist identity when Apple Music's artist ID is verified.
  */
 export function getReconciledOfficialChannels(): OfficialChannelRecord[] {
+  const seedIds = new Set(buildSeedChannels(new Date().toISOString()).map((s) => s.id));
   const records = readPersistedRecords();
   const confirmedDestinations = inspectConfirmedSoundOnDestinations();
   const appleMusicRecord = records.find((r) => r.id === 'apple_music');
@@ -1237,15 +1301,20 @@ export function getReconciledOfficialChannels(): OfficialChannelRecord[] {
 
   return records
     .map((channel) => {
-      if (channel.category === 'distributor') {
+      const withBuiltInFlag: OfficialChannelRecord = {
+        ...channel,
+        isBuiltInChannel: seedIds.has(channel.id),
+      };
+
+      if (withBuiltInFlag.category === 'distributor') {
         return {
-          ...channel,
+          ...withBuiltInFlag,
           url: null,
           urlVerified: false,
         };
       }
 
-      let working = channel;
+      let working = withBuiltInFlag;
 
       // Support Shazam <-> Apple Music artist identity linkage when verified
       if (working.id === 'shazam' && !working.associatedAppleMusicArtistId && verifiedAppleArtistId) {
@@ -1262,9 +1331,11 @@ export function getReconciledOfficialChannels(): OfficialChannelRecord[] {
           let nextStatus: OfficialChannelStatus = working.status;
           if (
             !working.statusLockedByAdmin &&
-            (working.status === 'Pending Confirmation' || working.status === 'Distributor Supported')
+            (working.status === 'Pending Confirmation' ||
+              working.status === 'Distributor Supported' ||
+              working.status === 'Availability Pending Confirmation')
           ) {
-            nextStatus = 'Distribution Scheduled';
+            nextStatus = 'Distribution Destination';
           }
           const nextRelationship: DistributionRelationshipState =
             working.distributionRelationship === 'distributor_supported'
@@ -1283,7 +1354,8 @@ export function getReconciledOfficialChannels(): OfficialChannelRecord[] {
           const nextInactiveLabel =
             !working.inactiveButtonText ||
             working.inactiveButtonText === 'Confirmation Pending' ||
-            working.inactiveButtonText === 'Supported · Not Yet Selected'
+            working.inactiveButtonText === 'Supported · Not Yet Selected' ||
+            working.inactiveButtonText === 'Availability Pending Confirmation'
               ? resolveInactiveButtonLabel({
                   category: working.category,
                   status: nextStatus,
@@ -1448,11 +1520,6 @@ export function updateOfficialChannelByAdmin(
       category === 'distributor' ? false : Boolean(patch.urlVerified && effectiveUrl);
 
     if (
-      requiresVerifiedLiveDestinationGate({
-        category,
-        isDistributionDestination: isDistDest,
-        cmsPlatformKey: patch.cmsPlatformKey ?? cleanId,
-      }) &&
       (nextStatus === 'Live' ||
         nextStatus === 'Artist Profile Established' ||
         nextStatus === 'Artist Profile Claimed' ||
@@ -1527,12 +1594,10 @@ export function updateOfficialChannelByAdmin(
       updatedBy: actorEmail,
     };
 
-    created.metadata = isRecordingDistributionCategory(created.category)
-      ? buildRecordingDistributionMetadata(created.primaryArtist, created.recordLabel, created.territories)
-      : sanitizeMetadataItems(
-          patch.metadata,
-          buildRecordingDistributionMetadata(created.primaryArtist, created.recordLabel, created.territories)
-        );
+    created.metadata = syncCanonicalMetadataForRecord(
+      { ...created, metadata: patch.metadata || [] },
+      buildRecordingDistributionMetadata(created.primaryArtist, created.recordLabel, created.territories)
+    );
 
     records.push(created);
     persistRecords(records);
@@ -1540,10 +1605,6 @@ export function updateOfficialChannelByAdmin(
   }
 
   const nextCategory = patch.category ?? existing.category;
-  const nextIsDistDest =
-    patch.isDistributionDestination !== undefined
-      ? patch.isDistributionDestination
-      : existing.isDistributionDestination;
   const effectiveUrl =
     nextCategory === 'distributor'
       ? null
@@ -1560,11 +1621,8 @@ export function updateOfficialChannelByAdmin(
 
   const nextStatus = patch.status ?? existing.status;
   if (
-    requiresVerifiedLiveDestinationGate({
-      category: nextCategory,
-      isDistributionDestination: nextIsDistDest,
-      cmsPlatformKey: patch.cmsPlatformKey !== undefined ? patch.cmsPlatformKey : existing.cmsPlatformKey,
-    }) &&
+    existing.placement !== 'owned_banner' &&
+    nextCategory !== 'distributor' &&
     (nextStatus === 'Live' ||
       nextStatus === 'Artist Profile Established' ||
       nextStatus === 'Artist Profile Claimed' ||
@@ -1678,17 +1736,39 @@ export function updateOfficialChannelByAdmin(
     updatedBy: actorEmail,
   };
 
-  updated.metadata = isRecordingDistributionCategory(updated.category)
-    ? buildRecordingDistributionMetadata(
-        updated.primaryArtist,
-        updated.recordLabel,
-        updated.territories
-      )
-    : patch.metadata !== undefined
-    ? sanitizeMetadataItems(patch.metadata, existing.metadata)
-    : existing.metadata;
+  updated.metadata = syncCanonicalMetadataForRecord(
+    {
+      ...updated,
+      metadata: patch.metadata !== undefined ? patch.metadata : existing.metadata,
+    },
+    existing.metadata
+  );
 
   records[idx] = updated;
   persistRecords(records);
   return getReconciledOfficialChannels().find((r) => r.id === cleanId) || updated;
+}
+
+export function deleteCustomOfficialChannelByAdmin(id: string): void {
+  const cleanId = String(id || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '');
+  if (!cleanId) {
+    throw new Error('Valid canonical platform identifier is required.');
+  }
+
+  const seedIds = new Set(buildSeedChannels(new Date().toISOString()).map((s) => s.id));
+  if (seedIds.has(cleanId)) {
+    throw new Error(
+      'Core registry channels cannot be deleted; disable public visibility in the editor instead.'
+    );
+  }
+
+  const records = readPersistedRecords();
+  const next = records.filter((r) => r.id !== cleanId);
+  if (next.length === records.length) {
+    throw new Error(`Channel "${cleanId}" was not found.`);
+  }
+  persistRecords(next);
 }

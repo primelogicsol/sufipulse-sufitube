@@ -34,7 +34,7 @@ function ChannelInstitutionalMetadataPanel({
     return (
         <dl
             data-institutional-metadata="true"
-            className={`p-5 ${surfaceClassName} border border-white/5 rounded-2xl h-full grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-3`}
+            className={`p-5 ${surfaceClassName} border border-white/5 rounded-2xl h-full flex-1 grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-3`}
         >
             {items.map((item) => (
                 <div key={item.label} className="min-w-0">
@@ -98,7 +98,7 @@ function OfficialChannelCard({ platform }: { platform: PublicOfficialChannelCard
             <div data-zone="zone-04" className="flex flex-col">
                 <div
                     data-purpose-panel="true"
-                    className="p-6 bg-black/20 border border-white/5 rounded-2xl h-full flex flex-col justify-start"
+                    className="p-6 bg-black/20 border border-white/5 rounded-2xl h-full flex-1 flex flex-col justify-start"
                 >
                     <p className="text-[9px] text-neutral-600 font-black uppercase tracking-[0.4em] mb-2">
                         Distribution Purpose
@@ -112,7 +112,7 @@ function OfficialChannelCard({ platform }: { platform: PublicOfficialChannelCard
             {/* Zone 05: Institutional metadata panel (consistent across every card) */}
             <div data-zone="zone-05" className="flex flex-col">
                 {hasMetadata ? (
-                    <div className="pt-4 h-full flex flex-col">
+                    <div className="pt-4 h-full flex-1 flex flex-col">
                         <ChannelInstitutionalMetadataPanel items={platform.metadata} />
                     </div>
                 ) : null}
@@ -128,13 +128,13 @@ function OfficialChannelCard({ platform }: { platform: PublicOfficialChannelCard
                             href={trackUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="w-full h-full py-4 px-4 text-center bg-white/[0.03] hover:bg-white/5 border border-white/10 rounded-xl flex items-center justify-center gap-3 text-[10px] font-black uppercase tracking-[0.3em] text-neutral-400 hover:text-white transition-all"
+                            className="w-full h-full flex-1 py-4 px-4 text-center bg-white/[0.03] hover:bg-white/5 border border-white/10 rounded-xl flex items-center justify-center gap-3 text-[10px] font-black uppercase tracking-[0.3em] text-neutral-400 hover:text-white transition-all"
                         >
                             <span>{platform.buttonText}</span> <ExternalLink size={12} className="shrink-0" />
                         </a>
                     );
                 })() : (
-                    <div className="w-full h-full py-4 px-4 text-center bg-white/[0.02] border border-white/5 rounded-xl flex items-center justify-center gap-3 text-[10px] font-black uppercase tracking-[0.3em] text-neutral-600 cursor-not-allowed">
+                    <div className="w-full h-full flex-1 py-4 px-4 text-center bg-white/[0.02] border border-white/5 rounded-xl flex items-center justify-center gap-3 text-[10px] font-black uppercase tracking-[0.3em] text-neutral-600 cursor-not-allowed">
                         <span>{platform.inactiveButtonText}</span>
                     </div>
                 )}
@@ -283,7 +283,7 @@ export default function OfficialChannelsClient({ ownedRadioBanner, platforms }: 
                     <div className="max-w-6xl mx-auto">
                         <StudioSectionHeader 
                             title="Verified Distribution Platforms"
-                            subtitle="Owned and authorized channels for SufiPulse content"
+                            subtitle="Owned and verified institutional channels alongside distribution destinations pending individual availability confirmation"
                         />
 
                         <div className="space-y-8">

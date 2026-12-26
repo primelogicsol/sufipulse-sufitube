@@ -58,7 +58,7 @@ export default function AdminOfficialChannelsPage() {
   const [formDistributorPartner, setFormDistributorPartner] = useState('SoundOn');
   const [formIsDistDest, setFormIsDistDest] = useState(true);
   const [formIconKey, setFormIconKey] = useState<OfficialChannelIconKey>('music');
-  const [formStatus, setFormStatus] = useState<OfficialChannelStatus>('Distributor Supported');
+  const [formStatus, setFormStatus] = useState<OfficialChannelStatus>('Availability Pending Confirmation');
   const [formDescription, setFormDescription] = useState('');
   const [formPurpose, setFormPurpose] = useState('');
   const [formPrimaryArtist, setFormPrimaryArtist] = useState('SufiPulse USA');
@@ -78,6 +78,7 @@ export default function AdminOfficialChannelsPage() {
   const [formInactiveButtonText, setFormInactiveButtonText] = useState('');
   const [formIsVisible, setFormIsVisible] = useState(false);
   const [formSortOrder, setFormSortOrder] = useState(98);
+  const [formCmsPlatformKey, setFormCmsPlatformKey] = useState('');
   const [formStrategicRole, setFormStrategicRole] = useState('');
 
   const loadChannels = async () => {
@@ -162,6 +163,7 @@ export default function AdminOfficialChannelsPage() {
     setFormInactiveButtonText(ch.inactiveButtonText || '');
     setFormIsVisible(ch.isVisible);
     setFormSortOrder(ch.sortOrder);
+    setFormCmsPlatformKey(ch.cmsPlatformKey || '');
     setFormStrategicRole(ch.strategicRegionOrRole || '');
   };
 
@@ -177,7 +179,7 @@ export default function AdminOfficialChannelsPage() {
     setFormDistributorPartner('SoundOn');
     setFormIsDistDest(true);
     setFormIconKey('music');
-    setFormStatus('Distributor Supported');
+    setFormStatus('Availability Pending Confirmation');
     setFormDescription('');
     setFormPurpose('');
     setFormPrimaryArtist('SufiPulse USA');
@@ -195,6 +197,7 @@ export default function AdminOfficialChannelsPage() {
     setFormInactiveButtonText('Supported · Not Yet Selected');
     setFormIsVisible(false);
     setFormSortOrder(98);
+    setFormCmsPlatformKey('');
     setFormStrategicRole('');
   };
 
@@ -259,6 +262,7 @@ export default function AdminOfficialChannelsPage() {
         inactiveButtonText: formInactiveButtonText.trim() || null,
         isVisible: formIsVisible,
         sortOrder: Number(formSortOrder) || 98,
+        cmsPlatformKey: formCmsPlatformKey.trim() || null,
         strategicRegionOrRole: formStrategicRole.trim() || null,
       };
 
@@ -277,6 +281,30 @@ export default function AdminOfficialChannelsPage() {
       setSuccess(`Saved "${formName.trim()}" official channel governance record.`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to save channel');
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handleDeleteCustom = async () => {
+    if (!selected || selected.isBuiltInChannel) return;
+    setSavingId(selected.id);
+    setError(null);
+    setSuccess(null);
+    try {
+      const res = await fetch(
+        `/api/admin/official-channels?id=${encodeURIComponent(selected.id)}`,
+        { method: 'DELETE' }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to delete custom destination');
+      setChannels(Array.isArray(data.channels) ? data.channels : []);
+      const removedName = selected.name;
+      setSelected(null);
+      setIsCreating(false);
+      setSuccess(`Removed custom destination "${removedName}".`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Failed to delete custom destination');
     } finally {
       setSavingId(null);
     }
@@ -723,6 +751,18 @@ export default function AdminOfficialChannelsPage() {
                         </button>
                       </div>
                     ))}
+                    <div className="pt-1">
+                      <label className="block text-[10px] text-[var(--dash-text-muted)] mb-0.5">
+                        Territorial Coverage
+                      </label>
+                      <input
+                        type="text"
+                        value={formTerritories}
+                        onChange={(e) => setFormTerritories(e.target.value)}
+                        placeholder="Worldwide"
+                        className="dashboard-input w-full text-xs"
+                      />
+                    </div>
                   </div>
                 )}
 
@@ -848,6 +888,33 @@ export default function AdminOfficialChannelsPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold mb-1 text-[var(--dash-text-secondary)]">
+                      CMS Distribution Key (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={formCmsPlatformKey}
+                      onChange={(e) => setFormCmsPlatformKey(e.target.value)}
+                      placeholder="e.g. shazam, jiosaavn"
+                      className="dashboard-input w-full font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1 text-[var(--dash-text-secondary)]">
+                      Strategic Region / Role (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={formStrategicRole}
+                      onChange={(e) => setFormStrategicRole(e.target.value)}
+                      placeholder="e.g. South Asian audiences"
+                      className="dashboard-input w-full"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold mb-1 text-[var(--dash-text-secondary)]">
                       Active Action Button Text
                     </label>
                     <input
@@ -898,6 +965,17 @@ export default function AdminOfficialChannelsPage() {
                   >
                     <Save size={14} /> {savingId ? 'Saving...' : 'Save Registry Record'}
                   </button>
+                  {!isCreating && selected && !selected.isBuiltInChannel && (
+                    <button
+                      type="button"
+                      onClick={handleDeleteCustom}
+                      disabled={Boolean(savingId)}
+                      className="px-3 py-2.5 rounded-lg border border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20 transition flex items-center gap-1"
+                      title="Delete custom destination"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {

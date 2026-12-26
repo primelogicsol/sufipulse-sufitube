@@ -15,10 +15,11 @@
 export const OFFICIAL_CHANNEL_STATUSES = [
   'Approved Distributor Account',
   'Awaiting Broadcast Clearance',
+  'Distribution Destination',
+  'Availability Pending Confirmation',
   'Distributor Supported',
   'Pending Confirmation',
   'Selected for Distribution',
-  'Distribution Scheduled',
   'Delivered',
   'Live',
   'Artist Profile Established',
@@ -145,6 +146,7 @@ export interface OfficialChannelRecord {
   inactiveButtonText: string | null;
   cmsPlatformKey?: string | null;
   strategicRegionOrRole?: string | null;
+  isBuiltInChannel?: boolean;
   updatedAt: string;
   updatedBy?: string | null;
 }
@@ -284,9 +286,10 @@ export function requiresVerifiedLiveDestinationGate(
 /**
  * Determines whether a public outbound listening / visit button may be activated.
  * - Distributor accounts never expose private administrative or commercial portal links.
- * - Recording distribution, regional, music recognition, and short-form sound destinations require BOTH
- *   an independently verified HTTPS URL AND a Live / Artist Profile Established / Claimed / Verified status.
- * - Owned institutional and established social channels activate when a valid public URL is configured.
+ * - Every channel requires `urlVerified === true` so no unverified URL can ever become active.
+ * - Directory grid channels (recording distribution, recognition, regional, short-form, social, and owned)
+ *   additionally require a verified HTTPS URL and an active Live / Established / Claimed / Verified status.
+ * - The owned radio banner (`placement === 'owned_banner'`) permits a verified internal route (e.g. `/sufi-fm`).
  */
 export function canActivatePublicChannelLink(
   channel: Pick<
@@ -303,15 +306,15 @@ export function canActivatePublicChannelLink(
     return false;
   }
 
-  if (requiresVerifiedLiveDestinationGate(channel)) {
-    return (
-      isValidHttpsPublicUrl(channel.url) &&
-      channel.urlVerified === true &&
-      LIVE_DESTINATION_STATUSES.has(channel.status)
-    );
+  if (channel.urlVerified !== true) {
+    return false;
   }
 
-  return true;
+  if (allowInternal) {
+    return true;
+  }
+
+  return isValidHttpsPublicUrl(channel.url) && LIVE_DESTINATION_STATUSES.has(channel.status);
 }
 
 export function resolveInactiveButtonLabel(
@@ -324,12 +327,14 @@ export function resolveInactiveButtonLabel(
   switch (channel.status) {
     case 'Approved Distributor Account':
       return 'Authorized Distribution Account';
-    case 'Distributor Supported':
-      return 'Supported · Not Yet Selected';
+    case 'Distribution Destination':
     case 'Selected for Distribution':
-    case 'Distribution Scheduled':
     case 'Delivered':
       return 'Listening Link Pending Verification';
+    case 'Availability Pending Confirmation':
+      return 'Availability Pending Confirmation';
+    case 'Distributor Supported':
+      return 'Supported · Not Yet Selected';
     case 'Pending Confirmation':
       return 'Confirmation Pending';
     default:

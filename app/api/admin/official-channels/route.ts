@@ -8,6 +8,7 @@ import {
   OFFICIAL_CHANNEL_STATUSES,
 } from '@/lib/official-channels-types';
 import {
+  deleteCustomOfficialChannelByAdmin,
   getReconciledOfficialChannels,
   updateOfficialChannelByAdmin,
 } from '@/lib/official-channels-registry';
@@ -81,6 +82,21 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ channel: updated, channels });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to update channel';
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const authResult = await requireAdmin(request);
+  if (authResult instanceof NextResponse) return authResult;
+
+  try {
+    const id = request.nextUrl.searchParams.get('id') || '';
+    deleteCustomOfficialChannelByAdmin(id);
+    const channels = getReconciledOfficialChannels();
+    return NextResponse.json({ deletedId: id, channels });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to delete channel';
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }
